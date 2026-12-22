@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="jargon-ticker" content="off">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read Together</title>
+<style>
+:root{--bg:#fff8ec;--ink:#26243a;--card:#ffffff;--line:#e8dcc8;--good:#1f8f4d;--soft:#fff0d6;
+--c1:#e8590c;--c2:#c77d00;--c3:#2f9e44;--c4:#1c7ed6;--c5:#9c36b5;--c6:#d6336c;--c7:#0c8599;--c8:#5f3dc4;--c9:#8a5a3c;
+--font:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:20px;line-height:1.4}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:3px solid var(--ink);background:var(--card);border-radius:22px;min-height:64px;min-width:64px;padding:8px 18px;touch-action:manipulation}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:5px solid #1c7ed6;outline-offset:3px}
+button:active{transform:scale(.97)}
+header.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:#fff;border-bottom:4px solid var(--line)}
+header.top h1{margin:0;font-size:1.5rem}
+.kids{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kids button{display:flex;align-items:center;gap:8px;padding:6px 14px}
+.kids button.on{background:#ffe9a8;border-color:var(--c2)}
+.stars{font-weight:700;padding:6px 12px;background:#fff3bf;border-radius:18px;border:3px solid var(--c2)}
+nav.tabs{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+nav.tabs button{flex:1 1 150px;font-weight:700;color:#fff;border-color:transparent;font-size:1rem}
+nav.tabs button .ti{display:block;font-size:1.5rem}
+nav.tabs button:nth-child(1){background:var(--c1)}nav.tabs button:nth-child(2){background:var(--c4)}
+nav.tabs button:nth-child(3){background:var(--c3)}nav.tabs button:nth-child(4){background:var(--c5)}
+nav.tabs button:nth-child(5){background:var(--c2)}nav.tabs button:nth-child(6){background:var(--c7)}
+nav.tabs button:nth-child(7){background:var(--c6)}nav.tabs button:nth-child(8){background:var(--c8)}
+nav.tabs button:nth-child(9){background:var(--c9)}
+nav.tabs button[aria-current="page"]{outline:5px solid var(--ink);outline-offset:2px}
+main{max-width:1000px;margin:0 auto;padding:10px 14px 60px}
+h2{font-size:1.7rem;margin:.4em 0}
+h3{margin:.6em 0 .3em}
+.tip{background:#e7f5ff;border:3px solid var(--c4);border-radius:20px;padding:10px 16px;margin:10px 0;font-size:1rem}
+.tip b{color:var(--c4)}
+.warn{background:#fff4e6;border:3px solid var(--c1);border-radius:20px;padding:10px 16px;margin:10px 0;font-size:1rem}
+.panel{background:var(--card);border:3px solid var(--line);border-radius:26px;padding:16px;margin:12px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{padding:6px 16px;border-radius:30px;font-weight:700}
+.chip.on{background:var(--ink);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.lcard{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:120px;position:relative}
+.lcard .lg{font-size:3rem;font-weight:800;line-height:1}
+.lcard .lu{position:absolute;top:6px;right:10px;font-size:1rem;opacity:.7}
+.lcard .le{font-size:1.6rem}
+.lcard.known{background:#d3f9d8;border-color:var(--good)}
+.lcard.sel{outline:5px solid var(--c4);outline-offset:2px}
+.big{font-size:1.3rem;font-weight:800;min-height:72px}
+.go{background:var(--c3);color:#fff;border-color:#1b6a30}
+.alt{background:#ffe8cc;border-color:var(--c1)}
+.spk{background:#d0ebff;border-color:var(--c4);font-size:1.5rem;padding:8px 14px}
+.hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:20px;text-align:center}
+.hero .bl{font-size:7rem;font-weight:800;line-height:1}
+.hero .be{font-size:6rem;line-height:1}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:10px 0}
+.tiles{display:flex;gap:14px;justify-content:center;transition:gap .6s}
+.tiles.joined{gap:0}
+.tile .te{display:block;font-size:1.3rem;line-height:1}
+.tile{font-size:4.5rem;font-weight:800;min-width:96px;min-height:110px;padding:0 12px;background:#fff3bf;border-color:var(--c2);transition:background .15s,transform .15s}
+.tile.lit{background:#ffd43b;border-color:var(--c1);transform:scale(1.06)}
+.tiles.joined .tile{border-radius:0}
+.tiles.joined .tile:first-child{border-radius:22px 0 0 22px}.tiles.joined .tile:last-child{border-radius:0 22px 22px 0}
+.fix{background:#d0bfff;border-color:var(--c8)}
+.onset{font-size:2.4rem;font-weight:800;min-width:76px}
+.onset.found{background:#d3f9d8}
+.res{font-size:3.4rem;font-weight:800;text-align:center;min-height:5.5rem}
+.res small{display:block;font-size:1.3rem;font-weight:600}
+.silly{color:var(--c6)}
+.flash{font-size:6rem;font-weight:800;text-align:center;padding:40px 10px;background:#fff;border:4px solid var(--c2);border-radius:30px;touch-action:pan-y;user-select:none}
+.flash.k{background:#d3f9d8}
+.vcard{display:flex;flex-direction:column;align-items:center;min-height:130px}
+.vcard .ve{font-size:3rem;line-height:1.1}.vcard .vw{font-weight:800}
+.vcard.sel{outline:5px solid var(--c4);outline-offset:2px}
+.sent{font-size:2.2rem;font-weight:700;margin:14px 0;line-height:1.9}
+.wchip{font-size:inherit;font-weight:inherit;min-height:64px;padding:2px 12px;margin:2px;background:#fff;border-radius:16px}
+.wchip.hl{background:#ffd43b;border-color:var(--c1)}
+.punct{margin-left:-4px}
+.ans{font-size:3rem;min-width:90px;min-height:90px}
+.ans.ok{background:#d3f9d8;border-color:var(--good)}
+.ans.soft{background:#fff4e6}
+.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#fff;border:5px solid var(--good);border-radius:30px;padding:20px 36px;font-size:2.4rem;font-weight:800;z-index:9;animation:pop .9s ease both;pointer-events:none;text-align:center}
+.toast.soft{border-color:var(--c2);font-size:2rem}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}80%{opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+textarea{width:100%;min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:.9rem;border:3px solid var(--line);border-radius:16px;padding:8px}
+input.nm{font-family:inherit;font-size:1.2rem;padding:10px 14px;border:3px solid var(--ink);border-radius:16px;min-height:56px}
+.star{font-size:2.2rem;opacity:.25}.star.on{opacity:1}
+.pic{font-size:7rem;text-align:center;min-height:8rem}
+.note{font-size:.95rem;opacity:.85}
+.avs button{font-size:1.8rem;padding:4px 10px}
+.avs button.on{background:#ffe9a8}
+ul{padding-left:1.3em}
+@media (max-width:700px){body{font-size:18px}.hero .bl{font-size:5rem}.hero .be{font-size:4.5rem}.tile{font-size:3.5rem;min-width:76px}.sent{font-size:1.8rem}.flash{font-size:4.5rem}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.toast{opacity:1}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Read Together</h1><div class="kids" id="kids"></div></header>
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+<main id="main" tabindex="-1"></main>
+<script id="data">
+/* ===== DATA ===== */
+const GROUPS={1:'Group 1: s a t p i n',2:'Group 2: m d g o c k',3:'Group 3: e u r h b f l',4:'Group 4: j v w x y z qu',5:'Group 5: sh ch th ng ck ee oo ai oa'};
+const LETTERS=[];
+function L(g,grp,word,emoji,st,hint,coach,ex,pos,instr,start){const exs=ex.split(' ');const cap=w=>w[0].toUpperCase()+w.slice(1);LETTERS.push({id:g,g,grp,word,emoji,st,hint,coach,ex:exs,pos,spoken:exs.map(cap).join('. ')+'. '+instr,start:start===undefined?1:start});}
+/* g, group, keyword, emoji, stretched keyword (WRITTEN hint for the parent only, never spoken), mouth hint, how-to-say coach (written), 3 example words (keyword first), position of the sound in them (start|mid|end), spoken coach instruction (plain words, no sound-spellings), starts-the-word */
+L('s',1,'snake','🐍','sss-nake','Hiss like a snake. Teeth close together, tongue behind them, air flows out.','Say just a hiss: sss. Do not add a vowel at the end (not "suh", not "ess").','snake sun sock','start','Hiss like a snake, with your teeth close together. Do not add a vowel at the end.');
+L('a',1,'apple','🍎','aaa-pple','Open your mouth wide, jaw down, like taking a bite of an apple.','Short a as in apple, not "ay" and not "ah". Open wide and keep it short: a, a, apple.','apple ant alligator','start','Open your mouth wide, like taking a bite of an apple. Keep it short. Do not say the name of the letter.');
+L('t',1,'tiger','🐯','tuh-tiger','Tongue tip taps the ridge behind the top teeth. A tiny puff of air, no voice.','A quick tap, as short as possible: t, not "tuh" or "tee". Hold your hand near your mouth and feel a small puff.','tiger tent top','start','Tap your tongue behind your top teeth. Let out a tiny puff of air, with no voice. Keep it very short.');
+L('p',1,'pig','🐷','puh-pig','Lips press together and pop open with a puff of air. No voice.','A quick pop: p, not "pee" or "puh". Hold a tissue near your mouth: it should move.','pig pan pen','start','Press your lips together and pop them open with a puff of air. Keep it very short.');
+L('i',1,'ink','🖋️','iii-nk','Mouth only a little open, tongue relaxed and forward. Short and relaxed.','Short i as in ink, not "eye" and not "ee". Relax your mouth: i, i, ink. Different from long ee.','ink igloo insect','start','Open your mouth only a little and relax. Keep it short. It is not the long sound in bee.');
+L('n',1,'nest','🪺','nnn-est','Tongue tip up behind the top teeth. Hum through your nose.','Hum it: nnn. Put a finger on your nose and feel it buzz. Do not add "uh".','nest nose net','start','Put your tongue behind your top teeth and hum through your nose.');
+L('m',2,'moon','🌙','mmm-oon','Lips together and hum, like when food tastes yummy.','Hum with closed lips: mmm. Do not add "uh" at the end.','moon mouse milk','start','Close your lips and hum, like when food tastes yummy.');
+L('d',2,'dog','🐶','duh-dog','Tongue taps behind the top teeth, with voice. Like t but your throat hums.','Touch your throat: d buzzes, t does not. Quick and short, not "dee".','dog duck door','start','Tap your tongue behind your top teeth and let your throat hum. Keep it short.');
+L('g',2,'goat','🐐','guh-goat','Back of the tongue lifts to the soft palate, then drops, with voice.','Hard g as in goat, not "j". Quick and short, not "gee". Touch your throat: it buzzes.','goat gift gum','start','Lift the back of your tongue and drop it, with your voice. It is the hard sound, not the one in jet.');
+L('o',2,'octopus','🐙','ooo-ctopus','Mouth open and rounded a little, jaw low, like at the doctor.','Short o as in octopus and hot, not "oh". Open your jaw: o, o, octopus.','octopus olive ostrich','start','Open your mouth and your jaw wide, with a little round shape. Keep it short.');
+L('c',2,'cat','🐱','kuh-cat','Back of the tongue lifts, then drops, no voice. Same sound as k.','c says k here (cat, cap). Not "see". Quick and short.','cat cup cow','start','Lift the back of your tongue and drop it, with no voice. It is the same sound as at the start of kite.');
+L('k',2,'kite','🪁','kuh-kite','Back of the tongue lifts, then drops, no voice. Same as c.','k is a quick click in the throat, not "kay". Same sound as c in cat.','kite king key','start','Lift the back of your tongue and drop it, with no voice. It is the same sound as at the start of cat.');
+L('e',3,'egg','🥚','eee-gg','Mouth half open, smile a little, tongue forward.','Short e as in egg, not "ee" and not "ay". Half smile: e, e, egg.','egg elf elbow','start','Open your mouth halfway and smile a little. Keep it short.');
+L('u',3,'umbrella','☂️','uuu-mbrella','Mouth relaxed and half open, a short grunt from the middle of the mouth.','Short u as in up and umbrella, not "oo" and not "you". Relaxed: u, u, up.','umbrella up under','start','Keep your mouth relaxed and half open. Keep it short.');
+L('r',3,'rabbit','🐰','rrr-abbit','Lips a little round, tongue pulled back and curled, not touching anything.','Do not roll the r and do not tap it. Tongue does not touch the mouth: rrr, like a growl.','rabbit rain red','start','Pull your tongue back and do not let it touch anything. Do not roll it.');
+L('h',3,'hat','🎩','hhh-at','Just a breath out, mouth already shaped for the next sound. Like fogging a mirror.','h is a breath, never silent. Put your hand in front of your mouth and feel warm air: h, h, hat.','hat hen horse','start','Breathe out warm air, like fogging a mirror. It is never silent.');
+L('b',3,'ball','⚽','buh-ball','Lips press together and pop open, with voice.','Like p but with voice: touch your throat, it buzzes. Quick, not "bee".','ball bat bus','start','Press your lips together and pop them open, with your voice.');
+L('f',3,'fish','🐟','fff-ish','Top teeth rest on the bottom lip, blow air out. No voice.','Teeth on the lower lip and blow: fff. Not "p" and not "eff". No voice.','fish fan frog','start','Rest your top teeth on your bottom lip and blow air out, with no voice.');
+L('l',3,'lion','🦁','lll-ion','Tongue tip touches the ridge behind the top teeth, voice flows around the sides.','Tongue tip up, then sing: lll. Not "el". Do not add "uh".','lion leg lamp','start','Touch your tongue to the ridge behind your top teeth, and let your voice flow.');
+L('j',4,'jet','✈️','juh-jet','Lips a little round, tongue touches the roof then releases, with voice.','j as in jet, a jumping sound. Not "ch" (no voice) and not "y". Throat buzzes.','jet jam jump','start','Touch your tongue to the roof of your mouth, then let go, with your voice.');
+L('v',4,'van','🚐','vvv-an','Top teeth rest on the bottom lip, and your voice buzzes.','Top teeth on lower lip, buzz: vvv. Not "w": w uses round lips and no teeth.','van vest violin','start','Rest your top teeth on your bottom lip and make your voice buzz.');
+L('w',4,'web','🕸️','www-eb','Lips make a small round circle, then open quickly, with voice.','Round lips, no teeth: w, w, web. Not "v": v uses teeth on the lip. Not "double-u".','web wet worm','start','Make your lips into a small circle, then open them. Your teeth do not touch your lip.');
+L('x',4,'fox','🦊','fo-ks','Two sounds together: k then s. Tongue clicks, then hisses.','x says k-s, like the end of fox and box. It almost never starts a word.','fox box six','end','It is two sounds quickly together, at the end of the word. Listen to the end of each word.',0);
+L('y',4,'yellow','💛','yyy-ellow','Tongue rises near the roof of the mouth, then glides down, with voice.','y as in yes. Not "j" and not "ee". Smile slightly then open.','yellow yes yogurt','start','Raise your tongue near the roof of your mouth and glide down, with your voice.');
+L('z',4,'zebra','🦓','zzz-ebra','Teeth close together and your voice buzzes, like a bee.','Like s but with voice: touch your throat, it buzzes: zzz. Not "zed" or "zee".','zebra zoo zip','start','Close your teeth and make your voice buzz, like a bee.');
+L('qu',4,'queen','👑','kwww-een','Two sounds: k then w. q is always followed by u.','qu is k-w together, as in queen. Not "koo". Lips round after the k.','queen quilt quack','start','It is two sounds together. Start at the back of your mouth, then round your lips. The letter q is always followed by u.');
+L('sh',5,'ship','🚢','shhh-ip','Round your lips a little, teeth close, tongue back, push air out softly.','Like asking someone to be quiet: shhh. Not "s" and not "ch". No voice.','ship shell sheep','start','Round your lips a little and push air out softly, like asking someone to be quiet.');
+L('ch',5,'chick','🐤','chuh-ick','Tongue touches the roof, then releases air with a puff, like a train: ch, ch.','ch as in chick, not "sh" (sh keeps flowing, ch stops and pops). No voice.','chick cheese chair','start','Touch your tongue to the roof of your mouth, then let a puff of air out, like a train.');
+L('th',5,'thumb','👍','thhh-umb','Tongue tip sits gently between the top and bottom teeth. Blow air softly.','The tongue goes between the teeth. Not "d", not "t" and not "f". Look in a mirror and see your tongue tip. In small common words like the, this, and they, the same letters make a buzzing sound with your voice.','thumb three thin','start','Put the tip of your tongue gently between your teeth and blow air softly. Look in a mirror and see your tongue. In words like the, this, and they, use your voice too so it buzzes.');
+L('ng',5,'ring','💍','ri-ng','Back of the tongue rises to the soft palate, hum through your nose. It ends a word.','Say the end of "ring" and keep humming: ng. Do not add a hard g at the end (not "ring-guh").','ring king sing','end','Hum through your nose with the back of your tongue up. It comes at the end of a word. Do not add a hard g.',0);
+L('ck',5,'duck','🦆','du-ck','Same sound as k, used at the end of a short word after a short vowel.','ck is just one k sound: duck, sock, back. Say it once, not twice.','duck sock back','end','It is one sound, the same as at the start of kite. Say it once, at the end of the word.',0);
+L('ee',5,'bee','🐝','b-eee','Smile wide, tongue high and forward, hold the sound longer.','Long ee, not short i. Smile and hold: eee, as in bee. Compare ship (short i) and sheep (ee).','bee tree see','end','Smile wide and hold it a little longer. It is not the short sound in ink.',0);
+L('oo',5,'spoon','🥄','sp-ooo-n','Lips make a small round circle, tongue back, hold the sound.','Long oo as in moon and spoon: lips round and tight. Not "o" as in hot.','spoon moon food','mid','Make your lips into a small, tight circle and hold the sound.',0);
+L('ai',5,'rain','🌧️','r-ay-n','Start with the mouth open a little, then glide to a smile. Two letters, one sound.','ai says the name of the letter a: ay. Do not say "a-i" as two sounds.','rain snail tail','mid','Start with your mouth a little open and glide to a smile. Two letters make one sound.',0);
+L('oa',5,'boat','⛵','b-oh-t','Lips round and glide a little. Two letters, one sound.','oa says the name of the letter o: oh. Do not say "o-a" as two sounds.','boat coat goat','mid','Round your lips and glide a little. Two letters make one sound.',0);
+
+/* picture lookup for CVC words */
+const PIC={sat:'🪑',sit:'🪑',pin:'📌',tap:'🚰',pat:'🖐️',nap:'😴',tin:'🥫',sip:'🥤',pit:'🕳️',ant:'🐜',pan:'🍳',tip:'👆',
+mad:'😠',sad:'😢',dog:'🐶',dig:'⛏️',cat:'🐱',cap:'🧢',mop:'🧹',pig:'🐷',dot:'⚫',dad:'👨',map:'🗺️',man:'🧔',cop:'👮',kit:'🧰',kid:'🧒',pot:'🍲',top:'🔝',tag:'🏷️',cod:'🐟',
+bed:'🛏️',hen:'🐔',pen:'🖊️',red:'🔴',leg:'🦵',net:'🥅',bus:'🚌',sun:'☀️',cup:'🍵',bug:'🐛',hut:'🛖',mud:'🟤',hug:'🤗',run:'🏃',fun:'🎉',hat:'🎩',bat:'🦇',rat:'🐀',hot:'🔥',hop:'🐇',log:'🪵',lip:'👄',bin:'🗑️',bag:'👜',nut:'🥜',cub:'🐻',pup:'🐕',tub:'🛁',fan:'💨',mug:'☕',fin:'🦈',
+can:'🥫',van:'🚐',zap:'⚡',win:'🏆',pop:'🍿',jug:'🏺',bun:'🍞',jet:'✈️',pet:'🐾',vet:'👩‍⚕️',wet:'💧',ten:'🔟',cot:'🏕️'};
+
+/* Blend it words by group (all letters from that group or earlier) */
+const BLEND={
+1:'sat sit pin tap pat nap tin sip pit ant pan tip',
+2:'mad sad dog dig cat cap mop pig dot dad map man cop kit kid pot top tag cod',
+3:'bed hen pen red leg net bus sun cup bug hut mud hug run fun hat bat rat hot hop log lip bin bag nut cub pup tub fan mug fin'};
+const BLENDW=[];for(const g of [1,2,3])BLEND[g].split(' ').forEach(w=>BLENDW.push({w,grp:g}));
+
+/* Word families: real and silly onsets */
+const FAMS=[
+{e:'at',real:'b c f h m p r s v',silly:'z g'},
+{e:'an',real:'b c f m p r t v',silly:'z g'},
+{e:'ap',real:'c g l m n t z s',silly:'d v'},
+{e:'ig',real:'b d f g j p w',silly:'m l'},
+{e:'in',real:'b d f k p t w',silly:'z h'},
+{e:'it',real:'b f h k p s',silly:'d v m'},
+{e:'op',real:'c h m p t',silly:'g z'},
+{e:'ot',real:'c d g h l n p r',silly:'z v'},
+{e:'ug',real:'b d h j m p r t',silly:'z n'},
+{e:'un',real:'b f r s p',silly:'z m v'},
+{e:'et',real:'b g j l m n p s v w y',silly:'z f'},
+{e:'en',real:'t h d m p',silly:'v r'}];
+
+/* Tricky words by level */
+const TRICKY=[];
+function T(lv,s){s.split(' ').forEach(w=>TRICKY.push({w,lv}));}
+T(1,'the a I to is it in on up');
+T(2,'was he she we me be my for said');
+T(3,'you they are of have like with this');
+T(4,'come some do go no so');
+T(5,'here there what where one all look see can and');
+
+/* Vocabulary themes: [emoji, word, meaning, example] */
+const VOCAB=[
+{t:'Animals',e:'🐶',talk:'Which animal is bigger, a dog or an elephant? Why? Which one would you like as a pet?',w:[
+['🐶','dog','a furry pet that barks','The dog runs in the park.'],['🐱','cat','a furry pet that purrs','The cat sleeps on the sofa.'],['🐘','elephant','a huge animal with a long trunk','The elephant drinks with its trunk.'],['🦁','lion','a big wild cat with a loud roar','The lion roars very loudly.'],['🐒','monkey','an animal that climbs trees','The monkey climbs up the tree.'],['🐸','frog','a small green animal that hops','The frog hops into the pond.'],['🐟','fish','an animal that swims in water','The fish swims in the sea.'],['🐦','bird','an animal with wings and feathers','The bird sings in the tree.'],['🐄','cow','a farm animal that gives us milk','The cow eats green grass.'],['🐢','turtle','a slow animal with a hard shell','The turtle walks very slowly.'],['🦒','giraffe','the tallest animal, with a long neck','The giraffe eats leaves from tall trees.'],['🐝','bee','a small insect that makes honey','The bee flies from flower to flower.']]},
+{t:'Food',e:'🍎',talk:'What is your favorite food? Is it sweet, sour or salty? What do we eat for breakfast?',w:[
+['🍎','apple','a round, crunchy fruit','I eat a red apple.'],['🍌','banana','a long yellow fruit','The banana is soft and sweet.'],['🍞','bread','food made from flour and baked in an oven','We make a sandwich with bread.'],['🥛','milk','a white drink that comes from cows','I drink milk at breakfast.'],['🧀','cheese','a food made from milk','The mouse likes cheese.'],['🥕','carrot','an orange vegetable that grows in the ground','The rabbit eats a carrot.'],['🍚','rice','small white grains that we cook and eat','We eat rice for dinner.'],['🥚','egg','a food that a hen lays','The hen laid an egg.'],['🍇','grapes','small round fruits that grow in bunches','The grapes are sweet.'],['🍕','pizza','a round food with cheese on top','We share a pizza.'],['🍦','ice cream','a cold, sweet treat','The ice cream is cold.'],['💧','water','a clear drink that we need every day','I drink water when I am thirsty.']]},
+{t:'Family',e:'👨‍👩‍👧‍👦',talk:'Who is in your family? Who do you hug at bedtime? What do you like to do with them?',w:[
+['👩','mom','your mother','My mom reads me a story.'],['👨','dad','your father','My dad plays with me.'],['👶','baby','a very young child','The baby is asleep.'],['👦','brother','a boy who has the same parents as you','My brother is my friend.'],['👧','sister','a girl who has the same parents as you','My sister likes to sing.'],['👵','grandma','the mother of your mom or dad','Grandma tells good stories.'],['👴','grandpa','the father of your mom or dad','Grandpa makes me laugh.'],['👩‍🦱','aunt','the sister of your mom or dad','My aunt gives me a hug.'],['🧔','uncle','the brother of your mom or dad','My uncle plays the drum.'],['🧒','cousin','the child of your aunt or uncle','My cousin comes to play.'],['🧑‍🤝‍🧑','friend','someone you like to play with','I play with my friend.'],['🧑‍🏫','teacher','a person who helps you learn','My teacher is kind.']]},
+{t:'Body',e:'🖐️',talk:'What do we use our eyes for? Our ears? Can you touch your nose, then your toes?',w:[
+['👀','eyes','we use them to see','I see with my eyes.'],['👂','ear','we use it to hear','I hear music with my ear.'],['👃','nose','we use it to smell','I smell a flower with my nose.'],['👄','mouth','we use it to eat and talk','I open my mouth to eat.'],['🦷','tooth','a small white part in your mouth for biting','I brush every tooth.'],['🖐️','hand','the part at the end of your arm','I wave my hand.'],['🦶','foot','the part at the end of your leg','My foot is in my shoe.'],['🦵','leg','we use it to walk and run','I run on my legs.'],['💪','arm','it joins your hand to your shoulder','I lift the box with my arm.'],['🧠','brain','it is inside your head and helps you think','My brain helps me learn.'],['❤️','heart','it pumps blood around your body','I can feel my heart beat.'],['🧑‍🦱','hair','it grows on your head','I brush my hair.']]},
+{t:'Colors',e:'🌈',talk:'Can you find three red things in the room? What is your favorite color? Why?',w:[
+['🔴','red','the color of a ripe tomato','The apple is red.'],['🟠','orange','the color of a carrot','The carrot is orange.'],['🟡','yellow','the color of the sun','The sun is yellow.'],['🟢','green','the color of grass','The grass is green.'],['🔵','blue','the color of the sky on a sunny day','The sky is blue.'],['🟣','purple','the color of a grape','The grape is purple.'],['🟤','brown','the color of chocolate','The bear is brown.'],['⚫','black','the color of the night sky','The cat is black.'],['⚪','white','the color of snow','The snow is white.'],['🌸','pink','the color of many flowers','The flower is pink.'],['🌫️','gray','the color of rain clouds','The cloud is gray.'],['🌈','rainbow','many colors in the sky after rain','I see a rainbow after the rain.']]},
+{t:'Home',e:'🏠',talk:'Which room do you like best? What do we do in the kitchen? What do we do in the bedroom?',w:[
+['🛏️','bed','the place where we sleep','I sleep in my bed.'],['🪑','chair','a seat for one person','I sit on a chair.'],['🛋️','sofa','a long soft seat for many people','We sit on the sofa.'],['🚪','door','we open it to go in or out','I open the door.'],['🪟','window','a glass part of a wall that lets in light','I look out of the window.'],['🍳','kitchen','the room where we cook','Mom cooks in the kitchen.'],['🛁','bath','a big tub where we wash','I have a bath at night.'],['💡','light','it helps us see in the dark','Turn on the light.'],['🪞','mirror','a glass where you can see yourself','I see my face in the mirror.'],['🕐','clock','it tells us the time','The clock is on the wall.'],['🔑','key','it opens a lock','Dad has the key.'],['🏠','house','a building where people live','We live in a house.']]},
+{t:'Weather',e:'⛅',talk:'What is the weather today? What should we wear when it is cold? When it rains?',w:[
+['☀️','sunny','bright, with the sun in the sky','It is a sunny day.'],['🌧️','rainy','when water falls from the clouds','It is a rainy day.'],['☁️','cloudy','when clouds cover the sky','The sky is cloudy.'],['💨','windy','when the wind blows hard','It is windy today.'],['❄️','snowy','when white snow falls from the sky','It is a snowy day.'],['🌫️','foggy','when thick mist makes it hard to see','It is foggy this morning.'],['⛈️','stormy','with strong wind, rain and thunder','The night is stormy.'],['🌈','rainbow','many colors in the sky after rain','Look at the rainbow!'],['🥵','hot','very warm','The sun makes me hot.'],['🥶','cold','not warm at all','I wear a coat when it is cold.'],['⚡','lightning','a bright flash in the sky in a storm','I see lightning in the sky.'],['☂️','umbrella','we hold it over our head in the rain','I open my umbrella.']]},
+{t:'Feelings',e:'😀',talk:'How do you feel right now? What makes you feel happy? What can we do when we feel sad?',w:[
+['😀','happy','feeling good and glad','I am happy to see you.'],['😢','sad','feeling unhappy, like you want to cry','I feel sad when I lose my toy.'],['😠','angry','feeling very mad','He is angry about the mess.'],['😨','scared','feeling afraid','I feel scared in the dark.'],['😴','sleepy','feeling ready for bed','I am sleepy at night.'],['😲','surprised','feeling something you did not expect','I am surprised by the gift.'],['😊','shy','feeling nervous with new people','The shy girl says hello.'],['🤒','sick','feeling ill in your body','I stay in bed when I am sick.'],['😋','hungry','needing something to eat','I am hungry for lunch.'],['🥰','loved','feeling that people care about you','I feel loved when you hug me.'],['🤩','excited','feeling very happy about something coming','I am excited about the party.'],['😌','calm','feeling quiet and peaceful','I am calm when I breathe slowly.']]},
+{t:'Transport',e:'🚗',talk:'Which goes the fastest? Which can swim? Which can fly? How did we get here today?',w:[
+['🚗','car','a road vehicle with four wheels','We go in the car.'],['🚌','bus','a big vehicle that carries many people','The bus stops at the school.'],['🚲','bike','a vehicle with two wheels that you pedal','I ride my bike.'],['✈️','plane','a vehicle that flies in the sky','The plane flies high.'],['🚂','train','a long vehicle that runs on tracks','The train goes choo choo.'],['🚢','ship','a big boat that sails on the sea','The ship sails on the sea.'],['🚁','helicopter','a vehicle with spinning blades that flies','The helicopter spins its blades.'],['🚑','ambulance','a vehicle that takes sick people to the hospital','The ambulance is fast.'],['🚒','fire truck','a red truck that puts out fires','The fire truck has a loud siren.'],['🚜','tractor','a strong farm vehicle','The tractor works on the farm.'],['🚀','rocket','a vehicle that goes up to space','The rocket goes to space.'],['🛴','scooter','a small vehicle you push with one foot','I ride my scooter.']]},
+{t:'Opposites',e:'↔️',talk:'What is the opposite of big? Can you think of another pair, like hot and cold?',w:[
+['🐘','big','large in size; the opposite of small','An elephant is big.'],['🐭','small','little in size; the opposite of big','A mouse is small.'],['🐇','fast','quick; the opposite of slow','The rabbit is fast.'],['🐢','slow','not quick; the opposite of fast','The turtle is slow.'],['⬆️','up','toward the sky; the opposite of down','The balloon goes up.'],['⬇️','down','toward the ground; the opposite of up','The ball falls down.'],['🔥','hot','very warm; the opposite of cold','The soup is hot.'],['🧊','cold','not warm; the opposite of hot','The ice is cold.'],['☀️','day','when it is light outside','We play in the day.'],['🌙','night','when it is dark outside','We sleep at night.'],['📢','loud','making a big noise; the opposite of quiet','The drum is loud.'],['🤫','quiet','making very little noise; the opposite of loud','The library is quiet.']]},
+{t:'Action words',e:'🏃',talk:'Can you act out run, jump and swim? Which action is the hardest? Which one makes you tired?',w:[
+['🏃','run','to move fast on your feet','I run in the park.'],['🚶','walk','to move on your feet, not fast','I walk to school.'],['🦘','jump','to push yourself up into the air','The kangaroo can jump.'],['🏊','swim','to move through water','I swim in the pool.'],['🧗','climb','to go up using your hands and feet','I climb the ladder.'],['😴','sleep','to rest with your eyes closed','I sleep at night.'],['🍽️','eat','to put food in your mouth','I eat my lunch.'],['🥤','drink','to take a liquid into your mouth','I drink some water.'],['📖','read','to look at words and say them','I read a book.'],['✍️','write','to make letters with a pen','I write my name.'],['🎨','paint','to make a picture with colors','I paint a big sun.'],['💃','dance','to move your body to music','I dance to the music.']]}
+];
+
+/* Stories: level 1-5. q: question, a: [emoji, label, correct] */
+const STORIES=[
+{id:'cat',lv:1,t:'A Cat',e:'🐱',s:['a cat sat.','pat the cat.','the cat is in a tin.'],q:[{q:'Where is the cat?',a:[['🥫','in a tin',1],['🛏️','in a bed',0],['🌳','in a tree',0]]}]},
+{id:'pig',lv:1,t:'The Pig',e:'🐷',s:['a pig and a dog.','the dog can dig.','the dog is in a pit.','the pig sat on top.'],q:[{q:'Who can dig?',a:[['🐶','the dog',1],['🐷','the pig',0],['🐱','the cat',0]]}]},
+{id:'ben',lv:2,t:'Ben and the Bug',e:'🐛',s:['Ben has a red hat.','a bug sat on the hat.','Ben said, run, bug, run!','the bug did not run.'],q:[{q:'What sat on the hat?',a:[['🐛','a bug',1],['🐶','a dog',0],['🐟','a fish',0]]}]},
+{id:'hen',lv:2,t:'The Hen',e:'🐔',s:['the hen is in a pen.','the hen has a bed.','she sat in the bed and had a nap.'],q:[{q:'What did the hen do?',a:[['😴','had a nap',1],['🏃','ran',0],['🏊','swam',0]]}]},
+{id:'van',lv:3,t:'Zed and the Van',e:'🚐',s:['Zed has a red van.','Jim and Zed hop in the van.','the van went on and on.','it went up and up.'],q:[{q:'What has Zed got?',a:[['🚐','a van',1],['🚲','a bike',0],['🚢','a ship',0]]}]},
+{id:'fox',lv:3,t:'The Fox',e:'🦊',s:['a fox is in a box.','zip, zap! the fox can jump.','the fox is on a log.','Jim can pat the fox.'],q:[{q:'What is the fox on?',a:[['🪵','a log',1],['🌊','the sea',0],['⛰️','a hill',0]]}]},
+{id:'duck',lv:4,t:'The Duck',e:'🦆',s:['a duck sat on a rock.','a chick sat with the duck.','they had a chat.','the duck and the chick had fish and chips!'],q:[{q:'What did they eat?',a:[['🐟','fish and chips',1],['🍕','pizza',0],['🍦','ice cream',0]]}]},
+{id:'ship',lv:4,t:'Seth and the Ship',e:'🚢',s:['Seth has a big ship.','the ship has a bell.','ding, dong! the ship went on a long trip.'],q:[{q:'What has the ship got?',a:[['🔔','a bell',1],['🍎','an apple',0],['🎸','a guitar',0]]}]},
+{id:'goat',lv:5,t:'The Goat in the Boat',e:'🐐',s:['a goat sat in a boat.','the goat can see the moon.','soon the rain fell on the boat.','the goat got wet, but the goat had fun!'],q:[{q:'What fell on the boat?',a:[['🌧️','rain',1],['☀️','sun',0],['❄️','snow',0]]},{q:'Who sat in the boat?',a:[['🐐','a goat',1],['🐘','an elephant',0],['🦒','a giraffe',0]]}]},
+{id:'sheep',lv:5,t:'Sheep and Frog',e:'🐑',s:['a sheep is in the green grass.','a frog sat in a deep pool.','the frog can jump, and the sheep can run.','they go on a trip, and have fun!'],q:[{q:'Who sat in a deep pool?',a:[['🐸','the frog',1],['🐑','the sheep',0],['🐘','an elephant',0]]}]}
+];
+const LEVEL_NOTE={1:'Level 1 uses groups 1 and 2',2:'Level 2 uses groups 1 to 3',3:'Level 3 uses groups 1 to 4',4:'Level 4 adds sh ch th ng ck',5:'Level 5 adds ee oo ai oa'};
+
+/* Parent tips (also read aloud by the Listen button) */
+const TIPS={
+letters:'Teach one group at a time. Press Hear it: the voice says the keyword slowly, then normally. Press Same sound words when you want three words that share the sound. Listen and copy the voice. Press How to say it for a note about the mouth and the common mistakes. Press Got it only when the child can say the sound without help.',
+blend:'First tap each letter: the voice says the keyword of that letter. Let the child find the first sound of the keyword. Then press Blend to join the letters and hear the word. If blending is hard, press Say it slowly to highlight each letter left to right and hear the whole word slowly then normally. Slide your finger under the letters from left to right.',
+fam:'Keep the ending fixed and change only the first letter. Let the child tap a letter, listen, and then say the new word. If the voice says silly word, laugh together. Silly words are part of the game.',
+tricky:'These words do not follow the usual sound rules, or are used so often that they should be known by sight. Show a few at a time. Press I know it once the child reads the word without help on four days in a row.',
+vocab:'Say the word, then the meaning, then the sentence, and let the voice do it first. Then use Talk about it. Talking about words and their meanings builds the language children need for reading.',
+read:'Let the child try before the voice. Press Read to me to hear the sentence with each word lit up, then ask the child to read it again. Use Your turn, and press Read it only when the child has read it by themselves. Praise effort, not speed.',
+games:'Keep it short and happy. Wrong answers just try again. Stop while the child is still having fun.',
+prog:'Progress is saved in this browser on this device only. Use the backup box to copy the progress to a note and load it on another device.'};
+</script>
+<script id="app">
+/* ===== APP ===== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const AVATARS=['🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐳','🐰','🐻','🦉','🐝'];
+const PKEY='readtogether.v1',VKEY='readtogether.voice.v1';
+
+/* ---- progress ---- */
+function mk(n,a){return {name:n,av:a,sounds:{},tricky:{},stories:{},found:{},stars:0};}
+function normKid(k){
+  k.sounds=(k.sounds&&typeof k.sounds==='object')?k.sounds:{};
+  k.tricky=(k.tricky&&typeof k.tricky==='object')?k.tricky:{};
+  k.stories=(k.stories&&typeof k.stories==='object')?k.stories:{};
+  k.found=(k.found&&typeof k.found==='object')?k.found:{};
+  k.stars=+k.stars||0;
+  k.name=String(k.name||'Child');
+  k.av=k.av||'🦊';
+  return k;
+}
+function defState(){return {cur:0,kids:[mk('Child 1','🦊'),mk('Child 2','🐼')]};}
+function load(){try{const j=JSON.parse(localStorage.getItem(PKEY));if(j&&Array.isArray(j.kids)&&j.kids.length===2){j.kids=j.kids.map(normKid);j.cur=j.cur===1?1:0;return j;}}catch(e){}return defState();}
+let P=load();
+function save(){try{localStorage.setItem(PKEY,JSON.stringify(P));}catch(e){}}
+const kid=()=>P.kids[P.cur];
+
+/* ---- voice settings ---- */
+let VS={voice:'',rate:0.8,auto:true};
+try{const v=JSON.parse(localStorage.getItem(VKEY));if(v)VS=Object.assign(VS,v);}catch(e){}
+function saveVS(){try{localStorage.setItem(VKEY,JSON.stringify(VS));}catch(e){}}
+const SS='speechSynthesis' in window&&'SpeechSynthesisUtterance' in window;
+let VOICES=[],VOICE=null;
+function langRank(l){l=(l||'').replace('_','-');return /^en-US$/i.test(l)?0:/^en-GB$/i.test(l)?1:/^en-AU$/i.test(l)?2:3;}
+function loadVoices(){
+  if(!SS)return;
+  VOICES=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>langRank(a.lang)-langRank(b.lang)||a.name.localeCompare(b.name));
+  VOICE=VOICES.find(v=>v.name===VS.voice)||VOICES.find(v=>/^en[-_]US$/i.test(v.lang)&&/samantha/i.test(v.name))||VOICES.find(v=>/^en[-_]US$/i.test(v.lang)&&/(premium|enhanced)/i.test(v.name))||VOICES.find(v=>/^en[-_]US$/i.test(v.lang))||VOICES[0]||null;
+  const sel=$('#vsel');if(sel)fillVoiceSelect();
+}
+if(SS){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;setTimeout(loadVoices,500);}
+
+let TOK=0;
+function say1(text,rate,pitch){
+  return new Promise(res=>{
+    if(!SS||!text){res();return;}
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='en-US';if(VOICE){u.voice=VOICE;u.lang=VOICE.lang;}
+    u.rate=Math.min(2,Math.max(.1,rate||VS.rate));u.pitch=pitch||1.05;
+    let done=false;let t=null;
+    const fin=()=>{if(!done){done=true;clearTimeout(t);res();}};
+    u.onend=fin;u.onerror=fin;
+    t=setTimeout(fin,Math.max(1800,text.length*260/u.rate));
+    speechSynthesis.speak(u);
+  });
+}
+/* parts: string | number (pause ms) | {t,r} where r is a rate multiplier */
+async function speakSeq(parts){
+  const my=++TOK;
+  if(!SS)return false;
+  speechSynthesis.cancel();
+  await sleep(80);
+  if(my!==TOK)return false;
+  for(const p of parts){
+    if(my!==TOK)return false;
+    if(typeof p==='number'){await sleep(p);continue;}
+    const o=typeof p==='string'?{t:p}:p;
+    await say1(o.t,o.r?VS.rate*o.r:VS.rate);
+  }
+  return my===TOK;
+}
+const speak=t=>speakSeq([t]);
+function stopSpeech(){TOK++;if(SS)speechSynthesis.cancel();}
+function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
+const LBY=Object.fromEntries(LETTERS.map(l=>[l.id,l]));
+function slowParts(w){return [{t:w,r:.55},500,{t:w,r:1}];}
+function hearParts(x){return [{t:x.word,r:.55},600,{t:x.word,r:1}];}
+function sameParts(x){const e=x.ex,tail=x.pos==='start'?'They all start with the same sound.':x.pos==='end'?'They all end with the same sound.':'They all have the same sound in the middle.';return [e[0]+', '+e[1]+', '+e[2]+'. '+tail];}
+
+/* ---- toast ---- */
+function toast(msg,soft){const d=document.createElement('div');d.className='toast'+(soft?' soft':'');d.setAttribute('role','status');d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),1000);}
+const PRAISE=['Great job!','Well done!','Super!','Fantastic!'];
+function cheer(extra){const m=pick(PRAISE);toast('🌟 '+m,false);return speakSeq(extra?[m,200,extra]:[m]);}
+function gentle(){toast('Try again 🙂',true);speakSeq(['Try again']);}
+function star(n){kid().stars+=n||1;save();hdr();}
+
+/* ---- UI state ---- */
+const U={tab:'start',grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,story:null,turn:false,slow:false,gm:null,G:null,bk:''};
+const TABS=[['start','Start here','🏠'],['letters','Letter sounds','🔤'],['blend','Blend it','🧩'],['fam','Word families','👪'],['tricky','Tricky words','⭐'],['vocab','Words and meanings','🖼️'],['read','Read sentences','📖'],['games','Games','🎮'],['prog','Progress','🏆']];
+
+function hdr(){
+  $('#kids').innerHTML=P.kids.map((k,i)=>`<button data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-label="Switch to ${esc(k.name)}"><span aria-hidden="true">${k.av}</span>${esc(k.name)}</button>`).join('')+
+   `<span class="stars" aria-label="${kid().stars} stars">⭐ ${kid().stars}</span><button data-a="gear" aria-label="Voice settings" title="Voice settings">⚙️</button>`;
+  $('#tabs').innerHTML=TABS.map(t=>`<button data-a="tab" data-t="${t[0]}" ${U.tab===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`).join('');
+}
+const spk=(t,label)=>`<button class="spk" data-a="say" data-t="${esc(t)}" aria-label="${esc(label||'Hear it')}">🔊</button>`;
+const tip=(k,extra)=>`<div class="tip"><b>Parent tip.</b> ${esc(TIPS[k])} ${extra||''}<div class="row" style="justify-content:flex-start"><button class="spk" data-a="listen" data-k="${k}" aria-label="Listen to this parent tip">🔊 Listen</button></div></div>`;
+
+function known(id){return !!kid().sounds[id];}
+function knownSingles(){const s=new Set();LETTERS.forEach(l=>{if(l.g.length===1&&known(l.id))s.add(l.g);});return s;}
+function taught(){const s=knownSingles();if(s.size<6){U.defaultTaught=true;return new Set('satpinmdgock'.split(''));}U.defaultTaught=false;return s;}
+function decodable(w,set){return w.split('').every(c=>set.has(c));}
+
+/* ---- sections ---- */
+const START_TEXT='Welcome. Phonics means teaching a child the sounds that letters make, so they can blend the sounds to read words. Each day, take about fifteen minutes. Two minutes to review. Five minutes for one new sound. Five minutes to blend and read. Three minutes for a game. Listen to the voice and copy it. Praise effort, and stop while it is still fun. Move on when the child knows a set four days in a row. Many children start to read between five and seven. If you have ongoing worries, talk to their teacher or doctor.';
+function rStart(){
+  const k=kid();
+  return `<h2>Start here</h2>
+  <div class="tip"><b>Parent guide.</b> The computer voice is your model. Tap any speaker button and copy what you hear, then let your child copy it. You do not need to know the sounds yourself.
+  <div class="row" style="justify-content:flex-start"><button class="spk" data-a="say" data-t="${esc(START_TEXT)}" aria-label="Listen to the whole parent guide">🔊 Listen to the guide</button></div></div>
+  <div class="panel"><h3>What is phonics?</h3><p>Phonics teaches the sounds that letters make, then how to blend sounds into words. First sounds, then blending, then word families, then tricky words, then meanings, then reading little stories.</p></div>
+  <div class="panel"><h3>The daily 15 minutes</h3><ul><li><b>2 minutes:</b> review the sounds and words from before (Letter sounds, Tricky words).</li><li><b>5 minutes:</b> one new sound (Letter sounds). Hear it, say it, Got it.</li><li><b>5 minutes:</b> blend and read (Blend it, Word families, Read sentences).</li><li><b>3 minutes:</b> a game (Games).</li></ul></div>
+  <div class="panel"><h3>How to say sounds</h3><p>${esc('The computer voice cannot say a sound on its own, so it says words that share the sound. Listen to the words, notice the sound they share, and stretch just that sound with your child.')}</p>
+  <p>Every sound has a How to say it box with notes about the mouth and the common mistakes, and a Listen button. Keep your own sounds short and clean, and do not add an extra vowel at the end.</p></div>
+  <div class="panel"><h3>Praise effort, and stop while it is fun</h3><p>Say "I like how you tried." Short and happy sessions work better than long ones. Move on to the next group when the child knows the current one four days in a row.</p></div>
+  <div class="panel"><h3>A gentle note</h3><p>Many children start reading between 5 and 7. Every child is different. If you have ongoing worries, it is worth raising them with their teacher or pediatrician.</p></div>
+  <div class="panel"><h3>Who is learning today?</h3><div class="row" style="justify-content:flex-start">${P.kids.map((c,i)=>`<button data-a="kid" data-i="${i}" class="chip ${i===P.cur?'on':''}">${c.av} ${esc(c.name)}</button>`).join('')}</div>
+  <p><label for="nm">Name</label><br><input class="nm" id="nm" maxlength="20" value="${esc(k.name)}" data-a-in="name"></p>
+  <p>Picture:</p><div class="avs row" style="justify-content:flex-start">${AVATARS.map(a=>`<button data-a="avatar" data-v="${a}" class="${a===k.av?'on':''}" aria-label="Choose ${a}">${a}</button>`).join('')}</div>
+  <p class="note">Progress is saved for each child in this browser only. No accounts, no tracking.</p></div>`;
+}
+
+function rLetters(){
+  const g=U.grp,list=LETTERS.filter(x=>x.grp===g);
+  let h=`<h2>Letter sounds</h2>${tip('letters')}
+  <div class="warn">The computer voice cannot say a sound on its own, so it says words that share the sound. Listen to the words, notice the sound they share, and stretch just that sound with your child.</div>
+  <div class="chips" role="group" aria-label="Letter groups">${[1,2,3,4,5].map(n=>`<button class="chip ${n===g?'on':''}" data-a="grp" data-n="${n}">Group ${n}</button>`).join('')}</div>
+  <p><b>${GROUPS[g]}</b></p>
+  <div class="grid">${list.map(x=>`<button class="lcard ${known(x.id)?'known':''} ${U.letter===x.id?'sel':''}" data-a="letter" data-id="${x.id}" aria-label="${x.g}, ${x.word}"><span class="lg">${x.g}</span><span class="lu" aria-hidden="true">${x.g.toUpperCase()}</span><span class="le" aria-hidden="true">${x.emoji}</span></button>`).join('')}</div>`;
+  const x=U.letter&&LBY[U.letter];
+  if(x&&x.grp===g){
+    h+=`<div class="panel" id="ldet"><div class="hero"><div class="bl">${x.g}<span style="font-size:3rem;opacity:.6"> ${x.g.toUpperCase()}</span></div><div class="be" aria-hidden="true">${x.emoji}</div></div>
+    <p style="text-align:center;font-size:1.6rem"><b>${x.g}</b> is for <b>${x.word}</b></p>
+    <div class="row"><button class="big alt" data-a="hear3" data-id="${x.id}" aria-label="Hear the keyword slowly, then normally">🔊 Hear it</button><button class="big alt" data-a="same" data-id="${x.id}" aria-label="Hear three words that share this sound">🔊 Same sound words</button><button class="spk" data-a="say" data-t="${esc(x.word)}" aria-label="Hear the word ${esc(x.word)}">🔊 ${x.word}</button>
+    <button class="big ${known(x.id)?'go':''}" data-a="got" data-id="${x.id}" aria-pressed="${known(x.id)}">${known(x.id)?'✅ Got it':'Got it'}</button></div>
+    <div class="row">${x.ex.map(w=>`<button class="spk" data-a="say" data-t="${esc(w)}" aria-label="Hear the word ${esc(w)}">🔊 ${esc(w)}</button>`).join('')}</div>
+    <p class="note" style="text-align:center">Hear it: the keyword slowly, then normally. Same sound words: three words that share the sound (only when you press it). For you only, not spoken: say ${esc(x.st)}.</p>
+    <div class="tip"><b>How to say it.</b> ${esc(x.hint)} ${esc(x.coach)}
+    <div class="row" style="justify-content:flex-start"><button class="spk" data-a="say" data-t="${esc(x.spoken)}" aria-label="Listen to how to say it">🔊 Listen</button></div></div></div>`;
+  }
+  return h;
+}
+
+function rBlend(){
+  const list=BLENDW.filter(w=>U.bgrp===0||w.grp<=U.bgrp);
+  if(!U.word||!list.find(w=>w.w===U.word))U.word=list[0].w;
+  const w=U.word;
+  return `<h2>Blend it</h2>${tip('blend')}
+  <div class="chips" role="group" aria-label="Word groups">${[[0,'All'],[1,'Group 1'],[2,'Groups 1-2'],[3,'Groups 1-3']].map(c=>`<button class="chip ${U.bgrp===c[0]?'on':''}" data-a="bgrp" data-n="${c[0]}">${c[1]}</button>`).join('')}</div>
+  <div class="chips" role="group" aria-label="Words">${list.map(x=>`<button class="chip ${x.w===w?'on':''}" data-a="bword" data-w="${x.w}">${x.w}</button>`).join('')}</div>
+  <div class="panel"><p class="note" style="text-align:center">Tap a letter to hear its keyword word. Then press Blend or Say it slowly.</p>
+  <div class="tiles" id="tiles">${w.split('').map(c=>`<button class="tile" data-a="tile" data-c="${c}" aria-label="Letter ${c}, say ${LBY[c]?LBY[c].word:c}">${c}<small class="te" aria-hidden="true">${LBY[c]?LBY[c].emoji:''}</small></button>`).join('')}</div>
+  <div class="row"><button class="big go" data-a="blend">Blend</button><button class="big alt" data-a="slowblend">Say it slowly</button><button class="spk" data-a="say" data-t="${w}" aria-label="Hear the word at normal speed">🔊 normal</button><button data-a="unblend">Again</button><button data-a="nextword" class="big">Next word</button></div>
+  <div class="pic" id="pic" aria-live="polite"></div></div>`;
+}
+async function doBlend(slow){
+  const w=U.word,t=$('#tiles');if(!t)return;
+  const tiles=[...t.querySelectorAll('.tile')];
+  t.classList.add('joined');
+  if(slow){
+    const my=++TOK;if(SS)speechSynthesis.cancel();await sleep(80);if(my!==TOK)return;
+    for(const tl of tiles){
+      if(my!==TOK)return;
+      tiles.forEach(x=>x.classList.remove('lit'));tl.classList.add('lit');
+      await sleep(220);
+    }
+    tiles.forEach(x=>x.classList.remove('lit'));
+    if(!SS||my!==TOK)return;
+    await say1(w,VS.rate*.55);if(my!==TOK)return;
+    await sleep(500);if(my!==TOK)return;
+    await say1(w,VS.rate);if(my!==TOK)return;
+  }else{
+    if(SS){const ok=await speakSeq([{t:w,r:1}]);if(!ok)return;}
+  }
+  const p=$('#pic');if(p&&PIC[w])p.innerHTML=`<span aria-label="${w}">${PIC[w]}</span>`;
+}
+
+function rFam(){
+  const f=FAMS[U.fam],real=f.real.split(' '),silly=f.silly.split(' ');
+  const on=shuffleStable(real.concat(silly));
+  const fd=kid().found[f.e]||[];
+  return `<h2>Word families</h2>${tip('fam')}
+  <div class="chips" role="group" aria-label="Families">${FAMS.map((x,i)=>`<button class="chip ${i===U.fam?'on':''}" data-a="fam" data-i="${i}">-${x.e}</button>`).join('')}</div>
+  <div class="panel"><div class="row"><span class="note">change the first letter:</span><button class="tile fix" data-a="say" data-t="${real[0]+f.e}" aria-label="The ending ${f.e}. Tap to hear a word with it: ${real[0]+f.e}.">-${f.e}</button></div>
+  <div class="row">${on.map(c=>`<button class="onset ${fd.includes(c)?'found':''}" data-a="onset" data-c="${c}" aria-label="Make the word ${c}${f.e}">${c}</button>`).join('')}</div>
+  <div class="res" id="famres" aria-live="polite">${U.famres&&U.famres.e===f.e?famResHtml(U.famres):''}</div>
+  <p class="note" style="text-align:center">Real words found: ${fd.filter(c=>real.includes(c)).length} of ${real.length}</p></div>`;
+}
+function shuffleStable(a){return a.slice().sort();}
+function famResHtml(r){const w=r.w;return `${r.real&&PIC[w]?`<div style="font-size:5rem">${PIC[w]}</div>`:''}<span class="${r.real?'':'silly'}">${r.c} + ${r.e} = ${w}</span><small>${r.real?'a real word!':'<span class="silly">silly word!</span>'}</small>
+  <div class="row"><button class="spk" data-a="say" data-t="${w}" aria-label="Hear ${w}">🔊</button><button class="spk" data-a="slow" data-w="${w}" data-s="1" aria-label="Say ${w} slowly">🐢 slowly</button></div>`;}
+
+function deck(){return TRICKY.filter(t=>U.tl===0||t.lv===U.tl);}
+function rTricky(){
+  const d=deck();if(U.ti>=d.length)U.ti=0;if(U.ti<0)U.ti=d.length-1;
+  const t=d[U.ti],st=kid().tricky[t.w];
+  const kn=TRICKY.filter(x=>kid().tricky[x.w]==='k').length;
+  return `<h2>Tricky words</h2>${tip('tricky')}
+  <div class="chips" role="group" aria-label="Levels"><button class="chip ${U.tl===0?'on':''}" data-a="tl" data-n="0">All</button>${[1,2,3,4,5].map(n=>`<button class="chip ${U.tl===n?'on':''}" data-a="tl" data-n="${n}">Level ${n}</button>`).join('')}</div>
+  <p class="note">Known: ${kn} of ${TRICKY.length}. Card ${U.ti+1} of ${d.length}. Swipe left or right, or use the arrows.</p>
+  <div class="flash ${st==='k'?'k':''}" id="flash" data-a="sayword" data-w="${t.w}" role="button" tabindex="0" aria-label="${t.w}. Tap to hear.">${t.w}</div>
+  <div class="row"><button data-a="tprev" aria-label="Previous word">◀</button>${spk(t.w,'Hear the word')}<button class="spk" data-a="slow" data-w="${t.w}" aria-label="Say slowly">🐢 slowly</button><button data-a="tnext" aria-label="Next word">▶</button></div>
+  <div class="row"><button class="big go" data-a="tknow">I know it</button><button class="big alt" data-a="tagain">Practice again</button></div>
+  ${st?`<p style="text-align:center">${st==='k'?'✅ marked as known':'🔁 marked to practice'}</p>`:''}`;
+}
+
+function rVocab(){
+  const th=VOCAB[U.theme];
+  const c=U.vcard!==null?th.w[U.vcard]:null;
+  return `<h2>Words and meanings</h2>${tip('vocab')}
+  <div class="chips" role="group" aria-label="Themes">${VOCAB.map((x,i)=>`<button class="chip ${i===U.theme?'on':''}" data-a="theme" data-i="${i}">${x.e} ${x.t}</button>`).join('')}</div>
+  <div class="grid">${th.w.map((x,i)=>`<button class="vcard ${U.vcard===i?'sel':''}" data-a="vcard" data-i="${i}" aria-label="${x[1]}"><span class="ve" aria-hidden="true">${x[0]}</span><span class="vw">${x[1]}</span></button>`).join('')}</div>
+  ${c?`<div class="panel"><div class="hero"><div class="be">${c[0]}</div><div><div style="font-size:3rem;font-weight:800">${c[1]}</div><p>${esc(c[2])}</p><p><i>${esc(c[3])}</i></p></div></div>
+  <div class="row"><button class="big alt" data-a="vsay" aria-label="Hear the word, the meaning and the sentence">🔊 Hear it all</button><button class="spk" data-a="say" data-t="${esc(c[1])}" aria-label="Hear the word">🔊 word</button><button class="spk" data-a="say" data-t="${esc(c[2])}" aria-label="Hear the meaning">🔊 meaning</button><button class="spk" data-a="say" data-t="${esc(c[3])}" aria-label="Hear the sentence">🔊 sentence</button><button class="spk" data-a="slow" data-w="${esc(c[1])}" aria-label="Say the word slowly">🐢 slowly</button></div></div>`:''}
+  <div class="tip"><b>Talk about it.</b> ${esc(th.talk)}<div class="row" style="justify-content:flex-start"><button class="spk" data-a="say" data-t="${esc(th.talk)}" aria-label="Listen to the prompt">🔊 Listen</button></div></div>`;
+}
+
+function cleanW(w){const c=w.toLowerCase().replace(/[^a-z']/g,'');return c==='i'?'I':c;}
+function rRead(){
+  if(!U.story)return `<h2>Read sentences</h2>${tip('read')}`+[1,2,3,4,5].map(lv=>`<h3>Level ${lv} <span class="note">${LEVEL_NOTE[lv]}</span></h3><div class="grid">${STORIES.filter(s=>s.lv===lv).map(s=>`<button class="vcard" data-a="story" data-id="${s.id}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span>${'⭐'.repeat(Math.min(3,kid().stories[s.id]||0))}</span></button>`).join('')}</div>`).join('');
+  const s=STORIES.find(x=>x.id===U.story);
+  let n=0;
+  const sents=s.s.map(line=>`<p class="sent">${line.split(' ').map(tok=>{const m=tok.match(/^(.*?)([.,!?]*)$/);const w=cleanW(m[1]);const html=`<button class="wchip" data-a="wchip" data-w="${esc(w)}" data-n="${n}" id="wc${n}" aria-label="${esc(m[1])}">${esc(m[1])}</button><span class="punct">${esc(m[2])}</span>`;n++;return html;}).join(' ')}</p>`).join('');
+  return `<h2><button data-a="sback" aria-label="Back to the story list">◀</button> ${s.e} ${esc(s.t)}</h2>
+  <p class="note">Level ${s.lv}. ${LEVEL_NOTE[s.lv]}.</p>
+  <div class="panel">${sents}
+  <div class="row">${U.turn?`<button class="big go" data-a="readit">Read it! ⭐</button><button data-a="turnoff">Back to help</button><p class="note">Your turn: no audio help. When the child has read it, the parent taps Read it.</p>`:`<button class="big go" data-a="readme">🔊 Read to me</button><button class="big alt" data-a="turnon">Your turn</button><button class="spk" data-a="slowtog" aria-pressed="${!!U.slow}">🐢 Slow words: ${U.slow?'on':'off'}</button><button class="spk" data-a="stopsp" aria-label="Stop the voice">⏹</button>`}</div></div>
+  ${s.q.map((q,qi)=>`<div class="panel"><p style="font-size:1.4rem"><b>${esc(q.q)}</b> ${spk(q.q,'Hear the question')}</p><div class="row">${q.a.map((a,ai)=>`<button class="ans" data-a="qans" data-q="${qi}" data-i="${ai}" aria-label="${esc(a[1])}">${a[0]}</button>`).join('')}</div></div>`).join('')}`;
+}
+async function readToMe(){
+  const my=++TOK;if(SS)speechSynthesis.cancel();await sleep(80);
+  const chips=[...document.querySelectorAll('.wchip')];
+  for(let i=0;i<chips.length;i++){
+    if(my!==TOK)break;
+    chips.forEach(c=>c.classList.remove('hl'));chips[i].classList.add('hl');
+    await say1(chips[i].dataset.w,VS.rate*.9);
+    const last=/[.!?]/.test(chips[i].nextElementSibling&&chips[i].nextElementSibling.textContent);
+    await sleep(last?600:250);
+  }
+  chips.forEach(c=>c.classList.remove('hl'));
+}
+
+/* ---- games ---- */
+function rGames(){
+  const G=U.G;
+  const menu=`<div class="chips" role="group" aria-label="Games">${[['sound','Which sound?'],['pic','Find the picture'],['rhyme','Rhyme time']].map(g=>`<button class="chip ${U.gm===g[0]?'on':''}" data-a="game" data-k="${g[0]}">${g[1]}</button>`).join('')}</div>`;
+  let body='<p>Pick a game. The games only use the sounds you have marked as known (or groups 1 and 2 at first).</p>';
+  if(G&&U.gm){
+    body=`<div class="panel"><p class="note">Score: ${G.score}${U.defaultTaught?' (using groups 1 and 2 until more sounds are marked as known)':''}</p>
+    <p style="font-size:1.6rem;text-align:center"><b>${esc(G.prompt)}</b></p>
+    <div class="row"><button class="spk" data-a="gsay" aria-label="Hear the question again">🔊 Hear it again</button></div>
+    <div class="row">${G.choices.map((c,i)=>`<button class="ans ${G.state[i]||''}" data-a="gans" data-i="${i}" aria-label="${esc(c.label)}" style="${c.txt?'font-size:2.6rem;font-weight:800':''}">${c.html}</button>`).join('')}</div>
+    ${G.done?`<div class="row"><button class="big go" data-a="gnext">Next ▶</button></div>`:''}</div>`;
+  }
+  return `<h2>Games</h2>${tip('games')}${menu}${body}`;
+}
+function newQ(kind){
+  const T=taught();let q=null;
+  if(kind==='sound'){
+    let pool=LETTERS.filter(l=>l.start&&(l.g.length===1?T.has(l.g):(known(l.id)||false)));
+    if(pool.length<3)pool=LETTERS.filter(l=>l.start&&l.g.length===1&&'satpinmdgock'.includes(l.g));
+    const t=pick(pool),others=shuffle(pool.filter(l=>l!==t)).slice(0,2);
+    const ch=shuffle([t,...others]).map(l=>({html:l.g,label:l.g,ok:l===t,txt:1}));
+    const startDesc=t.g.length===1?`the letter ${t.g}`:`the letters ${t.g.split('').join(' ')}`;
+    q={prompt:`Tap the letter that starts ${t.word}`,say:[`Tap the letter that starts`,{t:t.word,r:.8},500,t.word],choices:ch,after:[`${t.word} starts with ${startDesc}.`]};
+  }else if(kind==='pic'){
+    let words=BLENDW.map(x=>x.w).filter(w=>decodable(w,T));
+    if(words.length<3)words=BLENDW.filter(x=>x.grp<=2).map(x=>x.w);
+    const t=pick(words),oth=shuffle(words.filter(w=>PIC[w]!==PIC[t])).slice(0,2);
+    const ch=shuffle([t,...oth]).map(w=>({html:PIC[w],label:w,ok:w===t}));
+    q={prompt:`Which picture is ${t}?`,word:t,say:['Find the picture for',{t:t,r:.8},500,t],choices:ch,after:[`${t}.`]};
+  }else{
+    const fam=FAMS.map(f=>({e:f.e,ws:f.real.split(' ').filter(c=>T.has(c)).map(c=>c+f.e)})).filter(f=>f.e.split('').every(c=>T.has(c))&&f.ws.length);
+    const big=fam.filter(f=>f.ws.length>=2);
+    if(big.length<1||fam.length<3){return newRhymeDefault();}
+    const f=pick(big);const two=shuffle(f.ws).slice(0,2),t=two[0],c=two[1];
+    const wr=shuffle(fam.filter(x=>x!==f)).slice(0,2).map(x=>pick(x.ws));
+    const choices=shuffle([c,...wr]).map(w=>({html:w,label:w,ok:w===c,txt:1}));
+    q={prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
+  }
+  return q;
+}
+function newRhymeDefault(){
+  const T=new Set('satpinmdgockeurhbfl'.split(''));
+  const fam=FAMS.map(f=>({e:f.e,ws:f.real.split(' ').filter(c=>T.has(c)).map(c=>c+f.e)})).filter(f=>f.e.split('').every(c=>T.has(c))&&f.ws.length>=2);
+  const f=pick(fam),two=shuffle(f.ws).slice(0,2),t=two[0],c=two[1];
+  const wr=shuffle(fam.filter(x=>x!==f)).slice(0,2).map(x=>pick(x.ws));
+  const choices=shuffle([c,...wr]).map(w=>({html:w,label:w,ok:w===c,txt:1}));
+  return {prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
+}
+function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.G.kind===k)?U.G.score:0,kind:k,state:{},done:false});go();autoSpeak(U.G.say);}
+
+/* ---- progress screen ---- */
+function rProg(){
+  const k=kid();
+  const sk=LETTERS.filter(l=>known(l.id)).length,tk=TRICKY.filter(t=>k.tricky[t.w]==='k').length,sr=Object.keys(k.stories).length;
+  const fTotal=FAMS.reduce((a,f)=>a+f.real.split(' ').length,0);
+  const fFound=FAMS.reduce((a,f)=>{const real=f.real.split(' ');return a+(k.found[f.e]||[]).filter(c=>real.includes(c)).length;},0);
+  const slots=30;
+  const STK=['🐶','🐱','🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐳','🐰','🐻','🦉','🐝','🚀','🌈'];
+  return `<h2>Progress for ${k.av} ${esc(k.name)}</h2>${tip('prog')}
+  <div class="panel"><h3>Sounds known: ${sk} of ${LETTERS.length}</h3>
+  ${[1,2,3,4,5].map(g=>`<p class="note">${GROUPS[g]}</p><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(70px,1fr))">${LETTERS.filter(l=>l.grp===g).map(l=>`<div class="lcard ${known(l.id)?'known':''}" style="min-height:70px;border:3px solid var(--line);border-radius:18px"><span class="lg" style="font-size:2rem">${l.g}</span></div>`).join('')}</div>`).join('')}</div>
+  <div class="panel"><h3>Word family real words found: ${fFound} of ${fTotal}</h3><p class="note">${FAMS.map(f=>{const real=f.real.split(' ');const n=(k.found[f.e]||[]).filter(c=>real.includes(c)).length;return `<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${n===real.length?'var(--good)':'var(--line)'};background:${n===real.length?'#d3f9d8':'#fff'}">-${f.e}: ${n}/${real.length}</span>`;}).join('')}</p></div>
+  <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3><p>${TRICKY.map(t=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.tricky[t.w]==='k'?'var(--good)':'var(--line)'};background:${k.tricky[t.w]==='k'?'#d3f9d8':'#fff'}">${t.w}</span>`).join('')}</p></div>
+  <div class="panel"><h3>Stories read: ${sr} of ${STORIES.length}</h3><p>${STORIES.map(s=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.stories[s.id]?'var(--good)':'var(--line)'}">${s.e} ${esc(s.t)}</span>`).join('')}</p></div>
+  <div class="panel"><h3>Star chart: ${k.stars} stars</h3><div>${Array.from({length:Math.max(slots,Math.ceil(k.stars/10)*10)},(_,i)=>`<span class="star ${i<k.stars?'on':''}" aria-hidden="true">⭐</span>`).join('')}</div>
+  <h3>Stickers</h3><div style="font-size:2.4rem">${Math.floor(k.stars/3)?STK.slice(0,Math.min(STK.length,Math.floor(k.stars/3))).join(' '):'<span class="note">Every 3 stars earns a sticker.</span>'}</div></div>
+  <div class="panel"><h3>Backup</h3><p class="note">Press Show backup to see the text for both children. Copy it to a safe place. To restore, paste the text here and press Load.</p>
+  <textarea id="bk" aria-label="Backup text" spellcheck="false">${esc(U.bk)}</textarea>
+  <div class="row"><button data-a="bkshow">Show backup</button><button data-a="bkcopy">Copy</button><button data-a="bkload">Load from text</button></div><p id="bkmsg" class="note" role="status"></p></div>
+  <div class="panel"><button data-a="reset" class="alt">Reset ${esc(k.name)}</button></div>`;
+}
+
+/* ---- render ---- */
+const R={start:rStart,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,vocab:rVocab,read:rRead,games:rGames,prog:rProg};
+function go(){hdr();$('#main').innerHTML=R[U.tab]();}
+function setTab(t){stopSpeech();U.tab=t;U.story=null;U.turn=false;go();window.scrollTo(0,0);}
+
+/* ---- voice panel ---- */
+function fillVoiceSelect(){
+  const sel=$('#vsel');if(!sel)return;
+  sel.innerHTML=VOICES.map(v=>`<option value="${esc(v.name)}" ${VOICE&&v.name===VOICE.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+  const m=$('#vmsg');if(m)m.innerHTML=VOICES.length?'':'<b>No English voice found.</b> On iPad or Mac: Settings &gt; Accessibility &gt; Spoken Content &gt; Voices &gt; English, and download "Samantha" or an enhanced or premium voice. Then reload this page.';
+}
+function openGear(){
+  let d=$('#gear');if(d){d.remove();const gb=$('[data-a="gear"]');if(gb)gb.focus();return;}
+  d=document.createElement('div');d.id='gear';d.className='panel';d.setAttribute('role','dialog');d.setAttribute('aria-label','Voice settings');
+  d.style.cssText='position:fixed;right:10px;top:70px;z-index:8;max-width:420px;width:calc(100% - 20px);box-shadow:0 8px 30px #0004;border-color:var(--ink)';
+  d.innerHTML=`<h3>Voice settings</h3><p><label for="vsel">Voice</label><br><select id="vsel" style="font-size:1.1rem;min-height:56px;width:100%;border-radius:14px"></select></p>
+  <p><label for="vrate">Speed: <span id="vr">${VS.rate}</span></label><br><input type="range" id="vrate" min="0.5" max="1.2" step="0.05" value="${VS.rate}" style="width:100%;height:40px"></p>
+  <p><label><input type="checkbox" id="vauto" ${VS.auto?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Auto-speak new cards and game questions</label></p>
+  <div class="row"><button class="big go" data-a="vtest">Test voice</button><button data-a="gear">Close</button></div>
+  <p id="vmsg" class="note"></p><p class="note">Enhanced or premium voices sound much more natural. If the voice is hard to understand, try another one.</p>`;
+  document.body.appendChild(d);fillVoiceSelect();
+}
+
+/* ---- events ---- */
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;
+  const a=el.dataset.a,d=el.dataset;
+  switch(a){
+  case 'tab':setTab(d.t);break;
+  case 'kid':P.cur=+d.i;save();go();break;
+  case 'avatar':kid().av=d.v;save();go();break;
+  case 'gear':openGear();break;
+  case 'vtest':speakSeq(['Hello. This is how I sound. Snake. Sun. Sock.']);break;
+  case 'say':speak(d.t);break;
+  case 'listen':speak(d.k==='start'?START_TEXT:TIPS[d.k]);break;
+  case 'slow':speakSeq(slowParts(d.w));break;
+  case 'sayword':speak(d.w);break;
+  /* letters */
+  case 'grp':U.grp=+d.n;U.letter=null;go();break;
+  case 'letter':{U.letter=d.id;go();const x=LBY[d.id];autoSpeak(hearParts(x));const p=$('#ldet');if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',behavior:'smooth'});break;}
+  case 'hear3':{const x=LBY[d.id];speakSeq(hearParts(x));break;}
+  case 'same':{const x=LBY[d.id];speakSeq(sameParts(x));break;}
+  case 'got':{const k=kid();if(k.sounds[d.id])delete k.sounds[d.id];else{k.sounds[d.id]=true;cheer();}save();go();break;}
+  /* blend */
+  case 'bgrp':U.bgrp=+d.n;U.word=null;go();break;
+  case 'bword':U.word=d.w;go();autoSpeak([{t:U.word,r:1}]);break;
+  case 'tile':speak(LBY[d.c].word);break;
+  case 'blend':doBlend(false);break;
+  case 'slowblend':doBlend(true);break;
+  case 'unblend':stopSpeech();go();break;
+  case 'nextword':{const l=BLENDW.filter(w=>U.bgrp===0||w.grp<=U.bgrp);const i=l.findIndex(w=>w.w===U.word);U.word=l[(i+1)%l.length].w;go();break;}
+  /* families */
+  case 'fam':U.fam=+d.i;U.famres=null;go();break;
+  case 'onset':{const f=FAMS[U.fam],real=f.real.split(' ').includes(d.c),w=d.c+f.e;U.famres={e:f.e,c:d.c,w,real};const fd=(kid().found[f.e]=kid().found[f.e]||[]);if(!fd.includes(d.c)){fd.push(d.c);save();}go();speakSeq([{t:w,r:.55},500,real?w:'silly word!']);break;}
+  /* tricky */
+  case 'tl':U.tl=+d.n;U.ti=0;go();autoSpeak([deck()[0].w]);break;
+  case 'tnext':case 'tprev':{U.ti+=a==='tnext'?1:-1;go();autoSpeak([deck()[U.ti].w]);break;}
+  case 'tknow':{const t=deck()[U.ti];kid().tricky[t.w]='k';save();cheer();U.ti++;go();break;}
+  case 'tagain':{const t=deck()[U.ti];kid().tricky[t.w]='a';save();U.ti++;go();autoSpeak([deck()[U.ti].w]);break;}
+  /* vocab */
+  case 'theme':U.theme=+d.i;U.vcard=null;go();break;
+  case 'vcard':{U.vcard=+d.i;go();const c=VOCAB[U.theme].w[U.vcard];autoSpeak([c[1],400,c[2],400,c[3]]);break;}
+  case 'vsay':{const c=VOCAB[U.theme].w[U.vcard];speakSeq([c[1],500,c[2],500,c[3]]);break;}
+  /* read */
+  case 'story':U.story=d.id;U.turn=false;go();window.scrollTo(0,0);break;
+  case 'sback':stopSpeech();U.story=null;U.turn=false;go();break;
+  case 'wchip':if(!U.turn){if(U.slow)speakSeq(slowParts(d.w));else speak(d.w);}break;
+  case 'slowtog':U.slow=!U.slow;go();break;
+  case 'readme':readToMe();break;
+  case 'stopsp':stopSpeech();document.querySelectorAll('.wchip.hl').forEach(c=>c.classList.remove('hl'));break;
+  case 'turnon':stopSpeech();U.turn=true;go();break;
+  case 'turnoff':U.turn=false;go();break;
+  case 'readit':{const k=kid();k.stories[U.story]=(k.stories[U.story]||0)+1;star(1);save();cheer();U.turn=false;go();break;}
+  case 'qans':{const s=STORIES.find(x=>x.id===U.story),a2=s.q[+d.q].a[+d.i];if(a2[2]){el.classList.add('ok');cheer(a2[1]);}else{el.classList.add('soft');gentle();}break;}
+  /* games */
+  case 'game':U.G=null;startGame(d.k);break;
+  case 'gsay':if(U.G)speakSeq(U.G.say);break;
+  case 'gnext':startGame(U.gm);break;
+  case 'gans':{const G=U.G;if(G.done)break;const c=G.choices[+d.i];if(c.ok){G.state[+d.i]='ok';G.done=true;G.score++;if(G.score%5===0)star(1);go();cheer(G.after.join(' '));}else{G.state[+d.i]='soft';go();gentle();}break;}
+  /* progress */
+  case 'bkshow':U.bk=JSON.stringify(P);$('#bk').value=U.bk;break;
+  case 'bkcopy':{const t=$('#bk');if(!t.value){U.bk=JSON.stringify(P);t.value=U.bk;}t.select();let ok=false;try{if(navigator.clipboard){await navigator.clipboard.writeText(t.value);ok=true;}}catch(err){}if(!ok){try{ok=document.execCommand('copy');}catch(err){}}$('#bkmsg').textContent=ok?'Copied.':'Select the text and copy it by hand.';break;}
+  case 'bkload':{try{const j=JSON.parse($('#bk').value);if(!j||!Array.isArray(j.kids)||j.kids.length!==2)throw 0;j.kids=j.kids.map(normKid);j.cur=j.cur===1?1:0;P=j;save();U.bk='';go();$('#bkmsg').textContent='Loaded.';}catch(err){$('#bkmsg').textContent='That text is not a valid backup.';}break;}
+  case 'reset':if(confirm('Reset all progress for '+kid().name+'? This cannot be undone.')){const k=kid();P.kids[P.cur]=mk(k.name,k.av);save();go();}break;
+  }
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.aIn==='name'){kid().name=t.value.slice(0,20)||'Child';save();hdr();}
+  if(t.id==='vrate'){VS.rate=+t.value;$('#vr').textContent=VS.rate;saveVS();}
+  if(t.id==='vauto'){VS.auto=t.checked;saveVS();}
+});
+document.addEventListener('change',e=>{if(e.target.id==='vsel'){VS.voice=e.target.value;saveVS();loadVoices();speakSeq(['Hello. This is how I sound.']);}});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('#gear')){$('#gear').remove();const gb=$('[data-a="gear"]');if(gb)gb.focus();return;}
+  if((e.key==='Enter'||e.key===' ')&&e.target.id==='flash'){e.preventDefault();speak(e.target.dataset.w);}
+});
+/* swipe on flashcards */
+let sx=null;
+document.addEventListener('touchstart',e=>{sx=e.target.closest('#flash')?e.touches[0].clientX:null;},{passive:true});
+document.addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>60){U.ti+=dx<0?1:-1;go();const d=deck();if(U.ti<0)U.ti=d.length-1;if(U.ti>=d.length)U.ti=0;autoSpeak([d[U.ti].w]);}});
+
+/* ---- boot with Tap to start (audio unlock) ---- */
+function boot(){
+  go();
+  const o=document.createElement('div');o.id='start';
+  o.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;text-align:center;padding:20px';
+  o.innerHTML=`<div style="font-size:6rem" aria-hidden="true">📖</div><h1 style="margin:0">Read Together</h1><button id="tapstart" class="big go" style="font-size:2rem;min-height:100px;padding:10px 40px">Tap to start</button><p class="note">This turns on the sound.${SS?'':' <b>This browser has no speech voice, so the site will be silent.</b>'}</p>`;
+  document.body.appendChild(o);
+  const b=$('#tapstart');b.focus();
+  b.addEventListener('click',()=>{o.remove();if(SS){loadVoices();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);setTimeout(()=>speakSeq(['Welcome. Let us read together.']),150);}});
+}
+boot();
+</script>
+</body>
+</html>
