@@ -13,7 +13,7 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:20px;line-height:1.4}
 button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:3px solid var(--ink);background:var(--card);border-radius:22px;min-height:64px;min-width:64px;padding:8px 18px;touch-action:manipulation}
-button:focus-visible,textarea:focus-visible,input:focus-visible{outline:5px solid #1c7ed6;outline-offset:3px}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:5px solid #1c7ed6;outline-offset:3px}
 button:active{transform:scale(.97)}
 header.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:#fff;border-bottom:4px solid var(--line)}
 header.top h1{margin:0;font-size:1.5rem}
@@ -36,8 +36,8 @@ nav.tabs button[data-t="read"]{background:var(--c6)}
 nav.tabs button[data-t="games"]{background:var(--c8)}
 nav.tabs button[data-t="prog"]{background:var(--c9)}
 nav.tabs button[aria-current="page"], nav.tabs .dd > button.active{outline:5px solid var(--ink);outline-offset:2px}
-.dd-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:250px;width:100%;background:#fff;border:4px solid var(--ink);border-radius:22px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.18);z-index:20;display:flex;flex-direction:column;gap:8px}
-.dd-menu button{width:100%;background:#e6fcf5;color:var(--ink);border:3px solid var(--c10);font-weight:800;display:flex;align-items:center;gap:10px;justify-content:flex-start;min-height:60px;padding:8px 14px;border-radius:16px;text-align:left}
+.dd-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:240px;width:100%;background:#fff;border:4px solid var(--ink);border-radius:22px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.18);z-index:20;display:flex;flex-direction:column;gap:8px}
+.dd-menu button{width:100%;background:#e6fcf5;color:var(--ink);border:3px solid var(--c10);font-weight:800;display:flex;align-items:center;gap:10px;justify-content:flex-start;min-height:60px;padding:8px 14px;border-radius:16px}
 .dd-menu button:hover,.dd-menu button.sel{background:var(--c10);color:#fff}
 main{max-width:1000px;margin:0 auto;padding:10px 14px 60px}
 h2{font-size:1.7rem;margin:.4em 0}
@@ -89,31 +89,6 @@ h3{margin:.6em 0 .3em}
 .spot-head{font-size:1.2rem;font-weight:800}
 .wchip.tw{background:#fff3bf;border-color:var(--c2)}
 .rp-btn{background:#f3f0ff;border-color:var(--c8);font-size:1.05rem;font-weight:700;text-align:left}
-.bt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:12px 0}
-.bt-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(180deg,#23294d 0%,#1a1f3a 100%);color:#fff8ec;border:4px solid #3c4578;border-radius:26px;min-height:175px;padding:18px 16px;gap:6px}
-.bt-pick.done{border-color:#ffd43b}
-.bt-pick .ve{font-size:3.5rem;line-height:1.1}
-.bt-pick .vw{font-size:1.25rem;font-weight:800}
-.bt-pick .bt-sub{font-size:.95rem;color:#d0d7f5}
-.bt-pick .bt-meta{font-size:.9rem;color:#ffe9a8;font-weight:700}
-.bt-card{background:linear-gradient(180deg,#23294d 0%,#1a1f3a 100%);color:#fff8ec;border:4px solid #3c4578;border-radius:28px;padding:24px 20px;margin:14px 0;text-align:center}
-.bt-card .bt-pg{font-size:.95rem;color:#ffe9a8;font-weight:700;letter-spacing:.03em}
-.bt-card .bt-e{font-size:5.2rem;line-height:1.15;margin:10px 0}
-.bt-card .bt-text{font-size:1.45rem;line-height:1.7;max-width:680px;margin:12px auto 16px;font-weight:500}
-.bt-dots{display:flex;gap:8px;justify-content:center;margin:8px 0 14px}
-.bt-dot{width:14px;height:14px;border-radius:50%;background:#4a538a;border:2px solid #7d87bf}
-.bt-dot.on{background:#ffd43b;border-color:#fff8ec;transform:scale(1.15)}
-.bt-card button{color:var(--ink)}
-.bt-card button:focus-visible{outline:5px solid #ffd43b;outline-offset:3px}
-.bt-card button.bt-nav{background:#fff8ec;border-color:#ffd43b;font-weight:800}
-.bt-card button.bt-nav:disabled{opacity:.4;cursor:default}
-.bt-card button.bt-play{background:#ffd43b;border-color:#fff8ec;color:#1a1f3a;font-weight:800}
-.bt-card button.bt-stop{background:#e7f5ff;border-color:#74c0fc;color:#1a1f3a;font-weight:700}
-.bt-card button.bt-slow{background:#323b6c;border-color:#a5b4fc;color:#fff8ec;font-weight:700}
-.bt-card button.bt-slow.on{background:#5f3dc4;border-color:#ffd43b;color:#fff}
-.bt-card .bt-note{font-size:.95rem;color:#d0d7f5;margin:10px 0 0}
-.bt-words{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;margin:8px 0}
-.bt-wbtn{background:#f3f0ff;border:3px solid var(--c8);border-radius:18px;padding:8px 14px;font-weight:700;font-size:1rem;text-align:left}
 .sent{font-size:2.2rem;font-weight:700;margin:14px 0;line-height:1.9}
 .wchip{font-size:inherit;font-weight:inherit;min-height:64px;padding:2px 12px;margin:2px;background:#fff;border-radius:16px}
 .wchip.hl{background:#ffd43b;border-color:var(--c1)}
@@ -121,7 +96,7 @@ h3{margin:.6em 0 .3em}
 .ans{font-size:3rem;min-width:90px;min-height:90px}
 .ans.ok{background:#d3f9d8;border-color:var(--good)}
 .ans.soft{background:#fff4e6}
-.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#fff;border:5px solid var(--good);border-radius:30px;padding:20px 36px;font-size:2.4rem;font-weight:800;z-index:9;animation:pop .9s ease both;pointer-events:none;text-align:center}
+.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#fff;border:5px solid var(--good);border-radius:30px;padding:20px 36px;font-size:2.4rem;font-weight:800;z-index:10050;animation:pop .9s ease both;pointer-events:none;text-align:center}
 .toast.soft{border-color:var(--c2);font-size:2rem}
 @keyframes pop{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}80%{opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 textarea{width:100%;min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:.9rem;border:3px solid var(--line);border-radius:16px;padding:8px}
@@ -137,16 +112,78 @@ ul{padding-left:1.3em}
 .boot .bi{font-size:5rem;line-height:1}
 .boot p{max-width:460px;font-size:1.2rem;margin:0}
 .boot button{min-height:74px;font-size:1.4rem;font-weight:800;padding:12px 32px}
-@media (max-width:700px){body{font-size:18px}.hero .bl{font-size:5rem}.hero .be{font-size:4.5rem}.tile{font-size:3.5rem;min-width:76px}.sent{font-size:1.8rem}.flash{font-size:4.5rem}.bt-card .bt-text{font-size:1.25rem}.bt-card .bt-e{font-size:4.2rem}}
+
+/* ===== BEDTIME STORIES (Cozy Night Mode + Full Screen + Lullaby Controls) ===== */
+.bs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin:10px 0 18px}
+.bs-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 14px;border-radius:26px;background:linear-gradient(160deg,#1f2847,#2d3561);color:#fef6e4;border:3px solid #48548c;min-height:175px;transition:transform .15s,border-color .15s}
+.bs-card:hover,.bs-card:focus-visible{border-color:#ffd97d;transform:translateY(-2px)}
+.bs-card .bse{font-size:3.2rem;line-height:1.1}
+.bs-card .bst{font-size:1.2rem;font-weight:800;color:#fff7e6}
+.bs-card .bsb{font-size:.85rem;color:#c9d4f5}
+.bs-card .bsbadge{font-size:.78rem;font-weight:800;padding:3px 10px;border-radius:20px;background:#3a467a;color:#ffe699}
+.bs-stage{position:relative;border-radius:28px;background:radial-gradient(ellipse at top,#242f59 0%,#141b36 58%,#0d1226 100%);color:#f7f1e3;border:4px solid #3c4878;padding:20px;overflow:hidden;box-shadow:0 12px 32px rgba(13,18,38,.35)}
+.bs-stars{position:absolute;inset:0;pointer-events:none;background-image:
+  radial-gradient(2px 2px at 12% 18%, rgba(255,244,196,.85), transparent 60%),
+  radial-gradient(2.5px 2.5px at 28% 8%, rgba(255,255,255,.7), transparent 60%),
+  radial-gradient(1.8px 1.8px at 48% 22%, rgba(255,232,163,.75), transparent 60%),
+  radial-gradient(2.2px 2.2px at 67% 12%, rgba(255,255,255,.8), transparent 60%),
+  radial-gradient(1.6px 1.6px at 84% 24%, rgba(255,240,190,.7), transparent 60%),
+  radial-gradient(2px 2px at 92% 10%, rgba(255,255,255,.65), transparent 60%),
+  radial-gradient(1.5px 1.5px at 18% 44%, rgba(255,255,255,.45), transparent 60%),
+  radial-gradient(1.8px 1.8px at 78% 48%, rgba(255,240,190,.5), transparent 60%);
+  animation:bsTwinkle 5.5s ease-in-out infinite alternate}
+@keyframes bsTwinkle{from{opacity:.55}to{opacity:1}}
+.bs-stage > *:not(.bs-stars):not(.bs-dimmer){position:relative;z-index:2}
+.bs-dimmer{position:absolute;inset:0;background:#05070f;pointer-events:none;z-index:5;transition:opacity .2s}
+.bs-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.bs-top-left{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bs-btn{background:rgba(255,255,255,.11);color:#fef6e4;border:2px solid rgba(255,233,168,.42);border-radius:18px;min-height:48px;min-width:48px;padding:6px 14px;font-size:.98rem;font-weight:700}
+.bs-btn:hover{background:rgba(255,255,255,.2)}
+.bs-btn.pri{background:#ffd97d;color:#1b2038;border-color:#ffd97d;font-weight:800}
+.bs-btn.on{background:#4b6cb7;border-color:#ffe699;color:#fff}
+.bs-btn.stop{background:rgba(235,94,85,.28);border-color:#ff9e98;color:#fff}
+.bs-meta{font-size:.92rem;color:#c9d4f5}
+.bs-art{display:flex;justify-content:center;align-items:center;margin:8px auto 12px;max-width:340px}
+.bs-art svg{width:100%;height:auto;max-height:190px;filter:drop-shadow(0 8px 20px rgba(0,0,0,.35))}
+.bs-text-wrap{max-width:740px;margin:0 auto;text-align:center;padding:8px 6px 14px;min-height:130px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.bs-sent{font-size:clamp(1.45rem,3.4vw,2.15rem);line-height:1.65;font-weight:600;color:#f7f1e3;padding:10px 14px;border-radius:20px;transition:background .35s,color .35s}
+.bs-sent.hl{background:rgba(255,217,125,.18);color:#fff6d6;box-shadow:0 0 0 2px rgba(255,217,125,.35)}
+.bs-word{display:inline-block;padding:0 4px;border-radius:10px;cursor:pointer;transition:background .15s}
+.bs-word:hover{background:rgba(255,217,125,.22)}
+.bs-dots{display:flex;gap:8px;justify-content:center;align-items:center;margin:6px 0 12px}
+.bs-dot{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.28);border:none;min-width:12px;min-height:12px;padding:0}
+.bs-dot.on{background:#ffd97d;width:28px;border-radius:8px}
+.bs-controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:10px 0}
+.bs-drawer{background:rgba(13,18,38,.52);border:2px solid rgba(255,233,168,.24);border-radius:22px;padding:12px 14px;margin-top:12px;display:flex;flex-direction:column;gap:12px}
+.bs-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;font-size:.95rem;color:#dde5fb}
+.bs-row label{display:flex;align-items:center;gap:8px}
+.bs-row input[type="range"]{width:140px;accent-color:#ffd97d;height:28px}
+.bs-chip{background:rgba(255,255,255,.09);color:#eaf0ff;border:2px solid rgba(255,255,255,.22);border-radius:24px;min-height:42px;min-width:auto;padding:4px 13px;font-size:.9rem;font-weight:700}
+.bs-chip.on{background:#ffd97d;color:#1b2038;border-color:#ffd97d}
+.bs-extras{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+.bs-extra-box{background:rgba(255,255,255,.07);border:2px solid rgba(255,233,168,.22);border-radius:20px;padding:12px 14px;color:#f1ebdd;font-size:.96rem}
+.bs-extra-box h4{margin:0 0 8px;color:#ffe699;font-size:1.05rem}
+.bs-wlist{display:flex;flex-wrap:wrap;gap:8px}
+.bs-wbtn{background:rgba(255,217,125,.14);color:#fff6d6;border:2px solid rgba(255,217,125,.35);border-radius:16px;min-height:42px;min-width:auto;padding:5px 12px;font-size:.92rem;font-weight:700}
+.bs-mean{margin-top:8px;padding:8px 10px;background:rgba(255,255,255,.08);border-radius:12px;color:#ffeec2;font-size:.94rem}
+.bs-stage.bs-fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));overflow-y:auto}
+.bs-stage.bs-fs .bs-art svg{max-height:240px}
+.bs-stage.bs-fs .bs-sent{font-size:clamp(1.75rem,4.6vw,2.85rem);line-height:1.6}
+.bs-stage.bs-fs .bs-text-wrap{max-width:900px;min-height:200px}
+.bs-stage.bs-fs .bs-extras{max-width:900px;margin:10px auto 0;width:100%}
+.bs-stage.bs-fs .bs-drawer{max-width:900px;margin:10px auto 0;width:100%}
+.bs-stage.bs-fs .bs-top,.bs-stage.bs-fs .bs-controls,.bs-stage.bs-fs .bs-dots{max-width:980px;margin-left:auto;margin-right:auto;width:100%}
+.bs-exit-float{position:relative;z-index:6}
+@media (max-width:700px){body{font-size:18px}.hero .bl{font-size:5rem}.hero .be{font-size:4.5rem}.tile{font-size:3.5rem;min-width:76px}.sent{font-size:1.8rem}.flash{font-size:4.5rem}.bs-btn{min-height:46px;padding:6px 11px;font-size:.92rem}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.toast{opacity:1}}
 </style>
 </head>
 <body>
 <div class="boot" id="boot" role="dialog" aria-modal="true" aria-label="Welcome to Read Together">
-  <div class="bi" aria-hidden="true">📖</div>
-  <h2>Read Together</h2>
-  <p>A calm, parent-led phonics and early-reading site. Tap the button below to turn on the voice.</p>
-  <button class="big go" id="bootBtn">Tap to start 🔊</button>
+ <div class="bi" aria-hidden="true">📖</div>
+ <h2>Read Together</h2>
+ <p>A calm, parent-led phonics and early-reading site. Tap the button below to turn on the voice and gentle lullabies.</p>
+ <button class="big go" id="bootBtn">Tap to start 🔊</button>
 </div>
 <header class="top"><h1>Read Together</h1><div class="kids" id="kids"></div></header>
 <nav class="tabs" id="tabs" aria-label="Sections"></nav>
@@ -183,7 +220,7 @@ L('y',4,'yellow','💛','yyy-ellow','Tongue rises near the roof of the mouth, th
 L('z',4,'zebra','🦓','zzz-ebra','Teeth close together and your voice buzzes, like a bee.','Like s but with voice: touch your throat, it buzzes: zzz. Not "zed" or "zee".','zebra zoo zip','start','Close your teeth and make your voice buzz, like a bee.');
 L('qu',4,'queen','👑','kwww-een','Two sounds: k then w. q is always followed by u.','qu is k-w together, as in queen. Not "koo". Lips round after the k.','queen quilt quack','start','It is two sounds together. Start at the back of your mouth, then round your lips. The letter q is always followed by u.');
 L('sh',5,'ship','🚢','shhh-ip','Round your lips a little, teeth close, tongue back, push air out softly.','Like asking someone to be quiet: shhh. Not "s" and not "ch". No voice.','ship shell sheep','start','Round your lips a little and push air out softly, like asking someone to be quiet.');
-L('ch',5,'chick','🐤','chuh-ick','Tongue touches the roof, then releases air with a puff, like a train: ch, ch.','ch as in chick, not "sh" (sh keeps flowing, ch stops and pops). No voice.','chick cheese chair','start','Touch your tongue to the roof of your mouth, then let a puff of air out, like a train.');
+L('ch',5,'chick','🐥','chuh-ick','Tongue touches the roof, then releases air with a puff, like a train: ch, ch.','ch as in chick, not "sh" (sh keeps flowing, ch stops and pops). No voice.','chick cheese chair','start','Touch your tongue to the roof of your mouth, then let a puff of air out, like a train.');
 L('th',5,'thumb','👍','thhh-umb','Tongue tip sits gently between the top and bottom teeth. Blow air softly.','The tongue goes between the teeth. Not "d", not "t" and not "f". Look in a mirror and see your tongue tip. In small common words like the, this, and they, the same letters make a buzzing sound with your voice.','thumb three thin','start','Put the tip of your tongue gently between your teeth and blow air softly. Look in a mirror and see your tongue. In words like the, this, and they, use your voice too so it buzzes.');
 L('ng',5,'ring','💍','ri-ng','Back of the tongue rises to the soft palate, hum through your nose. It ends a word.','Say the end of "ring" and keep humming: ng. Do not add a hard g at the end (not "ring-guh").','ring king sing','end','Hum through your nose with the back of your tongue up. It comes at the end of a word. Do not add a hard g.',0);
 L('ck',5,'duck','🦆','du-ck','Same sound as k, used at the end of a short word after a short vowel.','ck is just one k sound: duck, sock, back. Say it once, not twice.','duck sock back','end','It is one sound, the same as at the start of kite. Say it once, at the end of the word.',0);
@@ -194,7 +231,7 @@ L('oa',5,'boat','⛵','b-oh-t','Lips round and glide a little. Two letters, one 
 
 const PIC={sat:'🪑',sit:'🪑',pin:'📌',tap:'🚰',pat:'🖐️',nap:'😴',tin:'🥫',sip:'🥤',pit:'🕳️',ant:'🐜',pan:'🍳',tip:'👆',
 mad:'😠',sad:'😢',dog:'🐶',dig:'⛏️',cat:'🐱',cap:'🧢',mop:'🧹',pig:'🐷',dot:'⚫',dad:'👨',map:'🗺️',man:'🧔',cop:'👮',kit:'🧰',kid:'🧒',pot:'🍲',top:'🔝',tag:'🏷️',cod:'🐟',
-bed:'🛏️',hen:'🐔',pen:'🖊️',red:'🔴',leg:'🦵',net:'🥅',bus:'🚌',sun:'☀️',cup:'🍵',bug:'🐛',hut:'🛖',mud:'🟤',hug:'🤗',run:'🏃',fun:'🎉',hat:'🎩',bat:'🦇',rat:'🐀',hot:'🔥',hop:'🐇',log:'🪵',lip:'👄',bin:'🗑️',bag:'👜',nut:'🥜',cub:'🐻',pup:'🐕',tub:'🛁',fan:'💨',mug:'☕',fin:'🦈',
+bed:'🛏️',hen:'🐔',pen:'🖋️',red:'🔴',leg:'🦵',net:'🥅',bus:'🚌',sun:'☀️',cup:'🍵',bug:'🐛',hut:'🛖',mud:'🟤',hug:'🤗',run:'🏃',fun:'🎉',hat:'🎩',bat:'🦇',rat:'🐀',hot:'🔥',hop:'🐇',log:'🪵',lip:'👄',bin:'🗑️',bag:'👜',nut:'🥜',cub:'🐻',pup:'🐕',tub:'🛁',fan:'💨',mug:'☕',fin:'🦈',
 can:'🥫',van:'🚐',zap:'⚡',win:'🏆',pop:'🍿',jug:'🏺',bun:'🍞',jet:'✈️',pet:'🐾',vet:'👩‍⚕️',wet:'💧',ten:'🔟',cot:'🏕️'};
 
 const BLEND={
@@ -270,159 +307,205 @@ blend:'First tap each letter: the voice says the keyword of that letter. Let the
 fam:'Keep the ending fixed and change only the first letter. Let the child tap a letter, listen, and then say the new word. If the voice says silly word, laugh together. Silly words are part of the game.',
 tricky:'These words do not follow the usual sound rules, or are used so often that they should be known by sight. Show a few at a time. Press I know it once the child reads the word without help on four days in a row.',
 vocab:'Say the word, then the meaning, then the sentence, and let the voice do it first. Then use Talk about it. Talking about words and their meanings builds the language children need for reading.',
-bedtime:'Dim the screen brightness a little and cozy up together. Read aloud softly at an unhurried pace, or press Read whole story to listen page by page. Tap the purple words at the end to explore new meanings, then share the quiet bedtime question before turning out the lights.',
 greet:'Start with one greeting a day and use it in real life too. Press Hear it to listen together, clap the beats, and spot familiar sounds in the yellow box. Yellow words in sentences are Tricky words you already know. Practice the short talk at the bottom, then press We practiced it only after saying it aloud together.',
+bedtime:'Pick Level 1 for extra short, gentle sentences or Level 2 for cozy wind-down tales. Tap Play Story for slow narration (at least 30% slower than regular reading) with soft built-in lullaby music. Tap Full Screen to dim the room and hide menus.',
 read:'Let the child try before the voice. Press Read to me to hear the sentence with each word lit up, then ask the child to read it again. Use Your turn, and press Read it only when the child has read it by themselves. Praise effort, not speed.',
 games:'Keep it short and happy. Wrong answers just try again. Stop while the child is still having fun.',
 prog:'Progress is saved in this browser on this device only. Use the backup box to copy the progress to a note and load it on another device.'};
 
-/* Greetings: 3 levels, each with syllables, phonics spotlight, sentences, and parent-child roleplay */
+/* Greetings: 3 levels */
 const GREET_LV={1:'Level 1: Hello and goodbye',2:'Level 2: Warm greetings',3:'Level 3: Kind and polite'};
 const GREETINGS=[
-  {id:'gm',lv:1,e:'🌅',phrase:'Good morning',
-    claps:[{w:'Good',b:['good']},{w:'morning',b:['morn','ing']}],
-    spot:[
-      {p:'g · oo · d',n:'Short oo (like book and foot), different from the long oo in spoon (Group 5).'},
-      {p:'m · or · n · i · ng',n:'Spot ng from Group 5 (ring). The team or is a new sound, like in fork and corn.'}
-    ],
-    sents:['Good morning, Mom! Good morning, Dad!','Are you ready? I am happy to see you.'],
-    ask:'Good morning! How are you today?',
-    replies:['Good morning! I am good, thank you.','I feel excited to play!','I slept well. How are you?']},
-  {id:'ga',lv:1,e:'☀️',phrase:'Good afternoon',
-    claps:[{w:'Good',b:['good']},{w:'afternoon',b:['af','ter','noon']}],
-    spot:[
-      {p:'af · ter',n:'The team er is a new sound, like at the end of sister and water.'},
-      {p:'n · oo · n',n:'Long oo matches spoon (Group 5)!'}
-    ],
-    sents:['Good afternoon, teacher.','I like this book. Can we read it?'],
-    ask:'Good afternoon! What are you doing right now?',
-    replies:['Good afternoon! I am reading a book.','I am playing with my toys.','I am eating a snack.']},
-  {id:'ge',lv:1,e:'🌆',phrase:'Good evening',
-    claps:[{w:'Good',b:['good']},{w:'evening',b:['eve','ning']}],
-    spot:[
-      {p:'e · ve',n:'The first e says its letter name, and the last e is quiet.'},
-      {p:'n · i · ng',n:'Spot ng from Group 5 (ring).'}
-    ],
-    sents:['Good evening! Let us eat together.','What did you like today?'],
-    ask:'Good evening! What was the best part of your day?',
-    replies:['Good evening! I liked playing outside.','I had fun with my family.','My best part was dinner!']},
-  {id:'gn',lv:1,e:'🌙',phrase:'Good night',
-    claps:[{w:'Good',b:['good']},{w:'night',b:['night']}],
-    spot:[
-      {p:'g · oo · d',n:'Short oo again (like book), softer than spoon.'},
-      {p:'n · igh · t',n:'Three letters (igh) make the long i sound, like light and high.'}
-    ],
-    sents:['Good night! See you in the morning.','I love you. Sleep well!'],
-    ask:'Good night! Are you ready for bed?',
-    replies:['Good night! See you tomorrow.','Yes, I am sleepy now.','Good night! One hug, please.']},
-  {id:'hi',lv:2,e:'👋',phrase:'Hello',alt:'Hi',
-    claps:[{w:'Hello',b:['hel','lo']}],
-    spot:[
-      {p:'h · e · l · l · o',n:'Double l makes one l sound (lion, Group 3). The final o says its letter name.'},
-      {p:'h · i',n:'In Hi, the single vowel i at the end says its letter name.'}
-    ],
-    sents:['Hello! My name is {name}.','Hi! Come and play with me.'],
-    ask:'Hello! What is your name?',
-    replies:['Hello! My name is {name}.','Hi! Nice to see you!','Hello! Do you want to play?']},
-  {id:'how',lv:2,e:'😊',phrase:'How are you?',
-    claps:[{w:'How',b:['how']},{w:'are',b:['are']},{w:'you',b:['you']}],
-    spot:[
-      {p:'h · ow',n:'The team ow makes the sound in cow and now.'},
-      {p:'are · you',n:'Both are Tricky words from Level 3.'}
-    ],
-    sents:['Hi! How are you today?','I am doing great. What about you?'],
-    ask:'Hi! How are you feeling today?',
-    replies:['I am happy! How are you?','I am calm and ready to read.','I feel a little sleepy today.']},
-  {id:'meet',lv:2,e:'🤝',phrase:'Nice to meet you',
-    claps:[{w:'Nice',b:['nice']},{w:'to',b:['to']},{w:'meet',b:['meet']},{w:'you',b:['you']}],
-    spot:[
-      {p:'m · ee · t',n:'Spot ee from Group 5 (bee)!'},
-      {p:'n · i · c · e',n:'Quiet e makes i say its letter name, and c sounds like s before e.'}
-    ],
-    sents:['Hello! It is nice to meet you.','I am {name}. I like to play!'],
-    ask:'Hello, I am your new neighbor. Nice to meet you!',
-    replies:['Nice to meet you too!','Hello! My name is {name}.','Hi! Welcome to our street!']},
-  {id:'later',lv:2,e:'🙋',phrase:'See you later',
-    claps:[{w:'See',b:['see']},{w:'you',b:['you']},{w:'later',b:['la','ter']}],
-    spot:[
-      {p:'s · ee',n:'Spot ee from Group 5 (bee). Also a Level 5 Tricky word.'},
-      {p:'la · ter',n:'Ends with the er team, just like afternoon and water.'}
-    ],
-    sents:['Goodbye! See you later at home.','We can play again soon.'],
-    ask:'Time to go now. Goodbye!',
-    replies:['See you later!','Goodbye! Have a good day.','Bye! I had fun with you.']},
-  {id:'please',lv:3,e:'🙏',phrase:'Please',
-    claps:[{w:'Please',b:['please']}],
-    spot:[
-      {p:'p · l · ea · se',n:'The team ea makes the long e sound, just like ee in bee (Group 5).'},
-      {p:'p · l',n:'Blend p (pig) and l (lion) quickly together.'}
-    ],
-    sents:['Can I have some water, please?','Please can we read one more?'],
-    ask:'What can you say when you ask for something?',
-    replies:['Can I have an apple, please?','Please may I have a turn?','Help me, please!']},
-  {id:'thanks',lv:3,e:'💛',phrase:'Thank you',
-    claps:[{w:'Thank',b:['thank']},{w:'you',b:['you']}],
-    spot:[
-      {p:'th · a · nk',n:'Spot th from Group 5 (thumb): soft air, tongue between teeth, no voice.'},
-      {p:'n · k',n:'Before k, the n hums at the back of your mouth like ng in ring.'}
-    ],
-    sents:['Thank you for helping me!','Thank you for this gift.'],
-    ask:'Here is a book just for you!',
-    replies:['Thank you! I like it.','Thank you for sharing with me!','Thank you so much!']},
-  {id:'welcome',lv:3,e:'✨',phrase:"You're welcome",
-    claps:[{w:"You're",b:["you're"]},{w:'welcome',b:['wel','come']}],
-    spot:[
-      {p:"you're = you are",n:'The little mark joins two words together into one shorter word.'},
-      {p:'w · e · l · c · o · me',n:'Spot w (web), e (egg), l (lion), c (cat), and m (moon).'}
-    ],
-    sents:["You're welcome! I am glad to help.",'You are a good friend.'],
-    ask:'Thank you for helping me clean up!',
-    replies:["You're welcome!","I am glad I could help!","Anytime! Let's play now."]},
-  {id:'excuse',lv:3,e:'🫶',phrase:'Excuse me',alt:"I'm sorry",
-    claps:[{w:'Excuse',b:['ex','cuse']},{w:'me',b:['me']}],
-    spot:[
-      {p:'e · x',n:'Spot x from Group 4 (fox): it makes the quick k-s sound.'},
-      {p:'m · e',n:'me is a Tricky word from Level 2.'}
-    ],
-    sents:['Excuse me, may I ask a question?','Excuse me, can I pass by?'],
-    ask:'You want to walk past someone in a narrow hall. What do you say?',
-    replies:['Excuse me, can I pass?','Excuse me, please.','I am sorry! Are you okay?']}
+ {id:'gm',lv:1,e:'🌅',phrase:'Good morning',
+ claps:[{w:'Good',b:['good']},{w:'morning',b:['morn','ing']}],
+ spot:[
+ {p:'g · oo · d',n:'Short oo (like book and foot), different from the long oo in spoon (Group 5).'},
+ {p:'m · or · n · i · ng',n:'Spot ng from Group 5 (ring). The team or is a new sound, like in fork and corn.'}
+ ],
+ sents:['Good morning, Mom! Good morning, Dad!','Are you ready? I am happy to see you.'],
+ ask:'Good morning! How are you today?',
+ replies:['Good morning! I am good, thank you.','I feel excited to play!','I slept well. How are you?']},
+ {id:'ga',lv:1,e:'☀️',phrase:'Good afternoon',
+ claps:[{w:'Good',b:['good']},{w:'afternoon',b:['af','ter','noon']}],
+ spot:[
+ {p:'af · ter',n:'The team er is a new sound, like at the end of sister and water.'},
+ {p:'n · oo · n',n:'Long oo matches spoon (Group 5)!'}
+ ],
+ sents:['Good afternoon, teacher.','I like this book. Can we read it?'],
+ ask:'Good afternoon! What are you doing right now?',
+ replies:['Good afternoon! I am reading a book.','I am playing with my toys.','I am eating a snack.']},
+ {id:'ge',lv:1,e:'🌆',phrase:'Good evening',
+ claps:[{w:'Good',b:['good']},{w:'evening',b:['eve','ning']}],
+ spot:[
+ {p:'e · ve',n:'The first e says its letter name, and the last e is quiet.'},
+ {p:'n · i · ng',n:'Spot ng from Group 5 (ring).'}
+ ],
+ sents:['Good evening! Let us eat together.','What did you like today?'],
+ ask:'Good evening! What was the best part of your day?',
+ replies:['Good evening! I liked playing outside.','I had fun with my family.','My best part was dinner!']},
+ {id:'gn',lv:1,e:'🌙',phrase:'Good night',
+ claps:[{w:'Good',b:['good']},{w:'night',b:['night']}],
+ spot:[
+ {p:'g · oo · d',n:'Short oo again (like book), softer than spoon.'},
+ {p:'n · igh · t',n:'Three letters (igh) make the long i sound, like light and high.'}
+ ],
+ sents:['Good night! See you in the morning.','I love you. Sleep well!'],
+ ask:'Good night! Are you ready for bed?',
+ replies:['Good night! See you tomorrow.','Yes, I am sleepy now.','Good night! One hug, please.']},
+ {id:'hi',lv:2,e:'👋',phrase:'Hello',alt:'Hi',
+ claps:[{w:'Hello',b:['hel','lo']}],
+ spot:[
+ {p:'h · e · l · l · o',n:'Double l makes one l sound (lion, Group 3). The final o says its letter name.'},
+ {p:'h · i',n:'In Hi, the single vowel i at the end says its letter name.'}
+ ],
+ sents:['Hello! My name is {name}.','Hi! Come and play with me.'],
+ ask:'Hello! What is your name?',
+ replies:['Hello! My name is {name}.','Hi! Nice to see you!','Hello! Do you want to play?']},
+ {id:'how',lv:2,e:'😊',phrase:'How are you?',
+ claps:[{w:'How',b:['how']},{w:'are',b:['are']},{w:'you',b:['you']}],
+ spot:[
+ {p:'h · ow',n:'The team ow makes the sound in cow and now.'},
+ {p:'are · you',n:'Both are Tricky words from Level 3.'}
+ ],
+ sents:['Hi! How are you today?','I am doing great. What about you?'],
+ ask:'Hi! How are you feeling today?',
+ replies:['I am happy! How are you?','I am calm and ready to read.','I feel a little sleepy today.']},
+ {id:'meet',lv:2,e:'🤝',phrase:'Nice to meet you',
+ claps:[{w:'Nice',b:['nice']},{w:'to',b:['to']},{w:'meet',b:['meet']},{w:'you',b:['you']}],
+ spot:[
+ {p:'m · ee · t',n:'Spot ee from Group 5 (bee)!'},
+ {p:'n · i · c · e',n:'Quiet e makes i say its letter name, and c sounds like s before e.'}
+ ],
+ sents:['Hello! It is nice to meet you.','I am {name}. I like to play!'],
+ ask:'Hello, I am your new neighbor. Nice to meet you!',
+ replies:['Nice to meet you too!','Hello! My name is {name}.','Hi! Welcome to our street!']},
+ {id:'later',lv:2,e:'🙋',phrase:'See you later',
+ claps:[{w:'See',b:['see']},{w:'you',b:['you']},{w:'later',b:['la','ter']}],
+ spot:[
+ {p:'s · ee',n:'Spot ee from Group 5 (bee). Also a Level 5 Tricky word.'},
+ {p:'la · ter',n:'Ends with the er team, just like afternoon and water.'}
+ ],
+ sents:['Goodbye! See you later at home.','We can play again soon.'],
+ ask:'Time to go now. Goodbye!',
+ replies:['See you later!','Goodbye! Have a good day.','Bye! I had fun with you.']},
+ {id:'please',lv:3,e:'🙏',phrase:'Please',
+ claps:[{w:'Please',b:['please']}],
+ spot:[
+ {p:'p · l · ea · se',n:'The team ea makes the long e sound, just like ee in bee (Group 5).'},
+ {p:'p · l',n:'Blend p (pig) and l (lion) quickly together.'}
+ ],
+ sents:['Can I have some water, please?','Please can we read one more?'],
+ ask:'What can you say when you ask for something?',
+ replies:['Can I have an apple, please?','Please may I have a turn?','Help me, please!']},
+ {id:'thanks',lv:3,e:'💛',phrase:'Thank you',
+ claps:[{w:'Thank',b:['thank']},{w:'you',b:['you']}],
+ spot:[
+ {p:'th · a · nk',n:'Spot th from Group 5 (thumb): soft air, tongue between teeth, no voice.'},
+ {p:'n · k',n:'Before k, the n hums at the back of your mouth like ng in ring.'}
+ ],
+ sents:['Thank you for helping me!','Thank you for this gift.'],
+ ask:'Here is a book just for you!',
+ replies:['Thank you! I like it.','Thank you for sharing with me!','Thank you so much!']},
+ {id:'welcome',lv:3,e:'✨',phrase:"You're welcome",
+ claps:[{w:"You're",b:["you're"]},{w:'welcome',b:['wel','come']}],
+ spot:[
+ {p:"you're = you are",n:'The little mark joins two words together into one shorter word.'},
+ {p:'w · e · l · c · o · me',n:'Spot w (web), e (egg), l (lion), c (cat), and m (moon).'}
+ ],
+ sents:["You're welcome! I am glad to help.",'You are a good friend.'],
+ ask:'Thank you for helping me clean up!',
+ replies:["You're welcome!","I am glad I could help!","Anytime! Let's play now."]},
+ {id:'excuse',lv:3,e:'🫶',phrase:'Excuse me',alt:"I'm sorry",
+ claps:[{w:'Excuse',b:['ex','cuse']},{w:'me',b:['me']}],
+ spot:[
+ {p:'e · x',n:'Spot x from Group 4 (fox): it makes the quick k-s sound.'},
+ {p:'m · e',n:'me is a Tricky word from Level 2.'}
+ ],
+ sents:['Excuse me, may I ask a question?','Excuse me, can I pass by?'],
+ ask:'You want to walk past someone in a narrow hall. What do you say?',
+ replies:['Excuse me, can I pass?','Excuse me, please.','I am sorry! Are you okay?']}
+];
+
+/* Bedtime Stories: Level 1 (2 ultra-gentle new stories) + Level 2 (existing 2 stories, softened & slowed down) */
+const BEDTIME_LV={
+ 1:'Level 1: Extra gentle & very simple',
+ 2:'Level 2: Calm & cozy'
+};
+const BEDTIME=[
+ {
+  id:'milo',lv:1,e:'🐭',t:'Milo the Little Mouse',sub:'Tiny words · Cozy bedroom',
+  pages:[
+   ['Milo is a small mouse.','He wears soft red slippers.'],
+   ['The sun goes down.','The room is warm and quiet.'],
+   ['Milo puts his ball in the box.','Good night, red ball.'],
+   ['Milo takes one warm sip.','He gives a big, slow yawn.'],
+   ['He hugs his soft brown bear.','Good night, room.'],
+   ['Milo closes both eyes.','Sweet dreams, {name}. Good night.']
+  ],
+  words:[
+   ['small','tiny, not big'],
+   ['quiet','no loud sounds, peaceful'],
+   ['yawn','open your mouth wide when you are sleepy'],
+   ['sweet dreams','happy, cozy thoughts while you sleep']
+  ],
+  chat:'What cozy toy would you say good night to before closing your eyes?'
+ },
+ {
+  id:'pip',lv:1,e:'🕸️',t:'Pip the Friendly Spider',sub:'Tiny words · Quiet garden',
+  pages:[
+   ['Pip is a kind little spider.','He wears a soft blue hat.'],
+   ['He walks up a low branch.','Step, step, soft and slow.'],
+   ['Pip spins a tiny web.','Night dew shines on it.'],
+   ['A soft breeze rocks his web.','Swing, swing, back and forth.'],
+   ['Warm house lights glow below.','All his friends are safe in bed.'],
+   ['Pip tucks in his tiny feet.','Sleep tight, {name}. Good night.']
+  ],
+  words:[
+   ['kind','sweet, gentle, and helpful'],
+   ['dew','tiny drops of cool water at night'],
+   ['breeze','a soft, gentle wind'],
+   ['safe','warm, cozy, and okay']
+  ],
+  chat:'Can you sway side to side slowly, like Pip rocking on his soft web?'
+ },
+ {
+  id:'cloud',lv:2,e:'☁️',t:'The Sleepy Little Cloud',sub:'Gentle tale · Twilight sky',
+  pages:[
+   ['High in the soft night sky floats a little cloud.','Her name is Puff.'],
+   ['All day long, Puff drifted over green hills.','Now she feels very sleepy.'],
+   ['She waves good night to a tall tree.','The leaves sway softly in the dark.'],
+   ['The silver moon smiles at Puff.','Rest on my quiet light, the moon whispers.'],
+   ['Puff curls up like a warm pillow.','Tiny stars twinkle slow and low.'],
+   ['Everything in the sky is calm and still.','Good night, little cloud. Good night, {name}.']
+  ],
+  words:[
+   ['drifted','floated slowly with the wind'],
+   ['sway','move gently back and forth'],
+   ['twinkle','shine softly on and off'],
+   ['still','quiet and not moving']
+  ],
+  chat:'If you could rest on a sleepy cloud tonight, what color would it be?'
+ },
+ {
+  id:'firefly',lv:2,e:'✨',t:'The Firefly with the Soft Glow',sub:'Gentle tale · Sleepy meadow',
+  pages:[
+   ['In a quiet garden sits a small firefly.','His name is Flick.'],
+   ['His tummy glows like a tiny warm lamp.','Blink. Rest. Blink. Rest.'],
+   ['Flick drifts past sleepy flowers.','They fold their soft petals for bed.'],
+   ['A little frog sits by the calm pond.','Good night, Flick, says the frog softly.'],
+   ['Flick lands on a big cool leaf.','It rocks him like a tiny boat.'],
+   ['His warm light dims down low.','Good night, Flick. Sweet dreams, {name}.']
+  ],
+  words:[
+   ['glows','gives off a soft, warm light'],
+   ['petals','the soft, colorful parts of a flower'],
+   ['dims','gets softer and darker'],
+   ['pond','a small, calm pool of water']
+  ],
+  chat:'Let us take one slow breath in as the firefly blinks on, and breathe out softly as it dims.'
+ }
 ];
 const TRICKY_SET=new Set(TRICKY.map(t=>t.w.toLowerCase()));
-
-/* Bedtime stories: calm, read-aloud picture stories for winding down */
-const BEDTIME=[
-  {id:'cloud',e:'☁️',t:'The Sleepy Little Cloud',sub:'A gentle goodnight journey across the twilight sky',mins:'~2 min',
-    pages:[
-      ['🌅','High above the quiet town, the sun slipped down behind the hills and painted the sky soft orange and lavender. A little fluffy cloud named Pip let out a huge, puffy yawn.'],
-      ['🦉','Pip drifted past a tall oak tree where a baby owl blinked her round golden eyes. Goodnight, little owl, whispered Pip. The owl tucked her soft wings close and fell fast asleep.'],
-      ['🌊','Next, Pip floated slowly over a calm silver river. The water stopped splashing and hummed a quiet lullaby to the smooth stones resting underneath.'],
-      ['🦗','Down in the meadow, a tiny green cricket played three slow, sleepy notes on his fiddle. One, two, three. Then even the grassy meadow grew hush and still.'],
-      ['⭐','One by one, the stars peeked out like warm little lanterns. The big round moon smiled up at Pip and pulled a soft blanket of deep blue sky across the whole world.'],
-      ['🌙','Pip curled up between two glowing stars, cozy and warm, and drifted off into sweet dreams. Goodnight, sky. Goodnight, moon. Goodnight, little sleepers.']
-    ],
-    words:[
-      ['twilight','the soft, dim light right after sunset'],
-      ['drifted','floated slowly and gently through the air'],
-      ['lullaby','a quiet, gentle song that helps you sleep']
-    ],
-    chat:'If you could drift on a soft cloud tonight, what quiet place would you float over first?'},
-  {id:'firefly',e:'✨',t:'The Firefly with the Soft Glow',sub:'A cozy tale about helping a friend in the dark',mins:'~2 min',
-    pages:[
-      ['🌳','When evening rolled into the garden, the big yellow fireflies flashed brightly beside the tall sunflowers. Little Flicker blinked his tiny tail light, which glowed soft and pale like warm butter.'],
-      ['🍀','My light is so small, sighed Flicker, resting on a cool clover leaf. The others shine like lanterns, and mine is only a whisper of gold.'],
-      ['🐌','Just then, Flicker heard a tiny sniffle beneath a fern. A baby snail had wandered too far from her mossy rock before dark and could not see the path home.'],
-      ['✨','Do not worry, said Flicker softly. Follow my gentle glow. He flew slow and low right over the garden pebbles, lighting one tiny step at a time.'],
-      ['🪨','Because his light was soft, it did not wake the sleeping frogs or the resting ladybugs. Soon the baby snail smiled and slid safely onto her cozy mossy rock. Thank you, Flicker, she whispered.'],
-      ['🌙','Flicker floated up to the highest leaf, feeling warm from head to wing. Even a tiny, gentle light can make the night feel safe. He tucked his wings in, dimmed his glow, and went fast asleep.']
-    ],
-    words:[
-      ['lantern','a lamp you carry to shine light in the dark'],
-      ['wandered','walked slowly around without staying on the path'],
-      ['dimmed','turned a light down softer and quieter']
-    ],
-    chat:'What is one small, kind thing you can do tomorrow that helps someone else feel happy?'}
-];
 </script>
 <script id="app">
 /* ===== APP ===== */
@@ -432,7 +515,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const AVATARS=['🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐳','🐰','🐻','🦉','🐝'];
-const PKEY='readtogether.v1',VKEY='readtogether.voice.v1';
+const PKEY='readtogether.v1',VKEY='readtogether.voice.v1',BKEY='readtogether.bedtime.v1';
 
 /* ---- progress ---- */
 function mk(n,a){return {name:n,av:a,sounds:{},tricky:{},stories:{},found:{},greetings:{},bedtime:{},stars:0};}
@@ -458,6 +541,15 @@ const kid=()=>P.kids[P.cur];
 let VS={voice:'',rate:0.8,auto:true};
 try{const v=JSON.parse(localStorage.getItem(VKEY));if(v)VS=Object.assign(VS,v);}catch(e){}
 function saveVS(){try{localStorage.setItem(VKEY,JSON.stringify(VS));}catch(e){}}
+
+/* ---- bedtime settings (default 0.50 = >30% slower than old 0.72 story rate!) ---- */
+let BS={rate:0.50,lullaby:'musicbox',vol:0.22,keepMusic:true,dim:0.12};
+try{const b=JSON.parse(localStorage.getItem(BKEY));if(b)BS=Object.assign(BS,b);}catch(e){}
+BS.rate=Math.min(0.75,Math.max(0.42,+BS.rate||0.50));
+BS.vol=Math.min(0.6,Math.max(0,+BS.vol||0.22));
+BS.dim=Math.min(0.6,Math.max(0,+BS.dim||0.12));
+function saveBS(){try{localStorage.setItem(BKEY,JSON.stringify(BS));}catch(e){}}
+
 const SS='speechSynthesis' in window&&'SpeechSynthesisUtterance' in window;
 let VOICES=[],VOICE=null;
 function langRank(l){l=(l||'').replace('_','-');return /^en-US$/i.test(l)?0:/^en-GB$/i.test(l)?1:/^en-AU$/i.test(l)?2:3;}
@@ -479,7 +571,7 @@ function say1(text,rate,pitch){
  let done=false;let t=null;
  const fin=()=>{if(!done){done=true;clearTimeout(t);res();}};
  u.onend=fin;u.onerror=fin;
- t=setTimeout(fin,Math.max(1800,text.length*260/u.rate));
+ t=setTimeout(fin,Math.max(2200,text.length*320/u.rate));
  speechSynthesis.speak(u);
  });
 }
@@ -493,20 +585,228 @@ async function speakSeq(parts){
  if(my!==TOK)return false;
  if(typeof p==='number'){await sleep(p);continue;}
  const o=typeof p==='string'?{t:p}:p;
- await say1(o.t,o.r?VS.rate*o.r:VS.rate);
+ await say1(o.t,o.r?VS.rate*o.r:VS.rate,o.p);
  }
  return my===TOK;
 }
 const speak=t=>speakSeq([t]);
-function stopSpeech(){TOK++;if(SS)speechSynthesis.cancel();}
+function stopSpeech(){TOK++;if(SS)speechSynthesis.cancel();LULLABY.duck(false);}
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LBY=Object.fromEntries(LETTERS.map(l=>[l.id,l]));
 const GBY=Object.fromEntries(GREETINGS.map(x=>[x.id,x]));
-const BTBY=Object.fromEntries(BEDTIME.map(x=>[x.id,x]));
+const BBY=Object.fromEntries(BEDTIME.map(x=>[x.id,x]));
 const fillName=s=>s.replace(/\{name\}/g,kid().name);
 function slowParts(w){return [{t:w,r:.55},500,{t:w,r:1}];}
 function hearParts(x){return [{t:x.word,r:.55},600,{t:x.word,r:1}];}
 function sameParts(x){const e=x.ex,tail=x.pos==='start'?'They all start with the same sound.':x.pos==='end'?'They all end with the same sound.':'They all have the same sound in the middle.';return [e[0]+', '+e[1]+', '+e[2]+'. '+tail];}
+
+/* ---- Web Audio Lullaby Synthesizer (100% offline, warm low-pass music box) ---- */
+const NOTE_HZ={
+ C3:130.81,D3:146.83,E3:164.81,F3:174.61,G3:196.00,A3:220.00,Bb3:233.08,B3:246.94,
+ C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392.00,A4:440.00,Bb4:466.16,B4:493.88,
+ C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99,A5:880.00
+};
+const LULLABY_TRACKS={
+ musicbox:{
+  name:'Twinkle Box',
+  beatMs:1120,
+  notes:[
+   ['F4',1],['F4',1],['C5',1],['C5',1],['D5',1],['D5',1],['C5',2],
+   ['Bb4',1],['Bb4',1],['A4',1],['A4',1],['G4',1],['G4',1],['F4',2],
+   ['C5',1],['C5',1],['Bb4',1],['Bb4',1],['A4',1],['A4',1],['G4',2],
+   ['C5',1],['C5',1],['Bb4',1],['Bb4',1],['A4',1],['A4',1],['G4',2],
+   ['F4',1],['F4',1],['C5',1],['C5',1],['D5',1],['D5',1],['C5',2],
+   ['Bb4',1],['Bb4',1],['A4',1],['A4',1],['G4',1],['G4',1],['F4',2]
+  ],
+  bass:{0:'F3',8:'Bb3',14:'F3',16:'C3',24:'F3',32:'F3',40:'Bb3',46:'F3'}
+ },
+ cradle:{
+  name:'Cradle Hum',
+  beatMs:1180,
+  notes:[
+   ['E4',1],['E4',1],['G4',2],['E4',1],['E4',1],['G4',2],
+   ['E4',1],['G4',1],['C5',1.5],['B4',0.5],['A4',1],['A4',1],['G4',2],
+   ['D4',1],['E4',1],['F4',1],['D4',1],['D4',1],['E4',1],['F4',2],
+   ['D4',1],['F4',1],['B4',1],['A4',1],['G4',1],['B4',1],['C5',2]
+  ],
+  bass:{0:'C3',4:'C3',8:'C3',12:'F3',16:'G3',22:'G3',26:'C3'}
+ },
+ starlight:{
+  name:'Starlight Pad',
+  beatMs:1900,
+  notes:[
+   ['C4',2],['G4',2],['E4',2],['A4',2],
+   ['F4',2],['C5',2],['G4',2],['D4',2],
+   ['E4',2],['B4',2],['C4',4]
+  ],
+  bass:{0:'C3',4:'A3',8:'F3',12:'G3',16:'C3'}
+ }
+};
+const LULLABY=(()=>{
+ let ctx=null,master=null,filter=null,timer=null,playing=false,trackId='musicbox',stepIdx=0,ducked=false,fadeTimer=null;
+ function ensureCtx(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return false;
+  if(!ctx){
+   ctx=new AC();
+   filter=ctx.createBiquadFilter();
+   filter.type='lowpass';filter.frequency.value=920;filter.Q.value=0.7;
+   master=ctx.createGain();
+   master.gain.value=0.0001;
+   filter.connect(master);master.connect(ctx.destination);
+  }
+  if(ctx.state==='suspended'){ctx.resume().catch(()=>{});}
+  return true;
+ }
+ function targetGain(){return Math.max(0.0001,BS.vol*(ducked?0.68:1.0));}
+ function applyGain(ramp){
+  if(!ctx||!master||!playing)return;
+  const now=ctx.currentTime;
+  master.gain.cancelScheduledValues(now);
+  master.gain.setValueAtTime(Math.max(0.0001,master.gain.value),now);
+  master.gain.exponentialRampToValueAtTime(targetGain(),now+(ramp||0.5));
+ }
+ function playTone(hz,durSec,vel,isBass){
+  if(!ctx||!filter)return;
+  const now=ctx.currentTime;
+  const o1=ctx.createOscillator();
+  const o2=ctx.createOscillator();
+  const g=ctx.createGain();
+  o1.type=isBass?'sine':'sine';
+  o2.type='triangle';
+  o1.frequency.setValueAtTime(hz,now);
+  o2.frequency.setValueAtTime(isBass?hz*1.5:hz*2,now);
+  const g2=ctx.createGain();
+  g2.gain.value=isBass?0.08:0.12;
+  o1.connect(g);o2.connect(g2);g2.connect(g);g.connect(filter);
+  const peak=vel||0.3;
+  const atk=isBass?0.55:0.085;
+  const rel=Math.max(1.2,durSec*(isBass?2.4:1.9));
+  g.gain.setValueAtTime(0.0001,now);
+  g.gain.linearRampToValueAtTime(peak,now+atk);
+  g.gain.exponentialRampToValueAtTime(0.0001,now+atk+rel);
+  o1.start(now);o2.start(now);
+  o1.stop(now+atk+rel+0.08);o2.stop(now+atk+rel+0.08);
+ }
+ function tick(){
+  if(!playing)return;
+  const tr=LULLABY_TRACKS[trackId]||LULLABY_TRACKS.musicbox;
+  if(stepIdx>=tr.notes.length)stepIdx=0;
+  const [nName,beats]=tr.notes[stepIdx];
+  const hz=NOTE_HZ[nName];
+  if(hz)playTone(hz,(beats*tr.beatMs)/1000,0.34,false);
+  const bName=tr.bass[stepIdx];
+  if(bName&&NOTE_HZ[bName])playTone(NOTE_HZ[bName],(tr.beatMs*4)/1000,0.16,true);
+  stepIdx=(stepIdx+1)%tr.notes.length;
+  timer=setTimeout(tick,beats*tr.beatMs);
+ }
+ function start(id){
+  if(id==='off'){stop();return;}
+  trackId=LULLABY_TRACKS[id]?id:'musicbox';
+  if(!ensureCtx())return;
+  if(playing){clearTimeout(timer);stepIdx=0;applyGain(0.4);tick();return;}
+  playing=true;stepIdx=0;
+  applyGain(1.1);
+  tick();
+  updateMusicUI();
+ }
+ function stop(slowFade){
+  clearTimeout(timer);timer=null;clearTimeout(fadeTimer);fadeTimer=null;
+  if(!playing){updateMusicUI();return;}
+  playing=false;
+  if(ctx&&master){
+   const now=ctx.currentTime;
+   const dur=slowFade?2.4:0.9;
+   master.gain.cancelScheduledValues(now);
+   master.gain.setValueAtTime(Math.max(0.0001,master.gain.value),now);
+   master.gain.exponentialRampToValueAtTime(0.0001,now+dur);
+  }
+  updateMusicUI();
+ }
+ function setVol(v){BS.vol=Math.min(0.6,Math.max(0,+v||0));saveBS();applyGain(0.25);}
+ function duck(on){ducked=!!on;applyGain(on?0.35:0.7);}
+ function isPlaying(){return playing;}
+ function setSleepTimer(min){
+  clearTimeout(fadeTimer);fadeTimer=null;
+  if(!min||!playing)return;
+  fadeTimer=setTimeout(()=>stop(true),min*60000);
+ }
+ return {start,stop,setVol,duck,isPlaying,ensureCtx,setSleepTimer};
+})();
+function updateMusicUI(){
+ const b=$('#bsMusicBtn');
+ if(b){b.classList.toggle('on',LULLABY.isPlaying());b.textContent=LULLABY.isPlaying()?'🎵 Lullaby: On':'🔇 Lullaby: Off';}
+}
+
+/* ---- Cozy SVG Storybook Art (100% inline offline) ---- */
+function bsArt(id){
+ if(id==='milo')return `<svg viewBox="0 0 320 180" role="img" aria-label="Little mouse sleeping under the moon">
+  <defs><radialGradient id="mg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff4bd"/><stop offset="100%" stop-color="#ffd97d" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="248" cy="48" r="46" fill="url(#mg)" opacity=".55"/>
+  <path d="M254 22a24 24 0 1 0 16 40 19 19 0 1 1-16-40z" fill="#fff2b8"/>
+  <rect x="26" y="132" width="268" height="18" rx="9" fill="#3a4475"/>
+  <ellipse cx="160" cy="118" rx="74" ry="30" fill="#5c6fb5"/>
+  <rect x="86" y="114" width="148" height="32" rx="16" fill="#d96b6b"/>
+  <circle cx="118" cy="100" r="14" fill="#d6d9e6"/><circle cx="118" cy="100" r="8" fill="#f0b6c2"/>
+  <circle cx="146" cy="96" r="14" fill="#d6d9e6"/><circle cx="146" cy="96" r="8" fill="#f0b6c2"/>
+  <ellipse cx="136" cy="114" rx="22" ry="16" fill="#cfd3e2"/>
+  <path d="M126 112q4 4 8 0" stroke="#2f3554" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M140 112q4 4 8 0" stroke="#2f3554" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <circle cx="137" cy="119" r="3" fill="#e894a3"/>
+  <ellipse cx="198" cy="134" rx="16" ry="9" fill="#c94a4a"/>
+  <ellipse cx="182" cy="138" rx="14" ry="8" fill="#e05a5a"/>
+  <text x="64" y="64" font-size="18" fill="#ffe699" opacity=".8">z</text>
+  <text x="80" y="48" font-size="24" fill="#ffe699" opacity=".9">z</text>
+ </svg>`;
+ if(id==='pip')return `<svg viewBox="0 0 320 180" role="img" aria-label="Friendly spider resting on a dewdrop web">
+  <path d="M16 32 Q110 10 304 42" stroke="#46578f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <line x1="160" y1="24" x2="160" y2="86" stroke="#c8d8ff" stroke-width="2" opacity=".7"/>
+  <path d="M88 30 Q160 112 232 35" stroke="#c8d8ff" stroke-width="1.6" fill="none" opacity=".55"/>
+  <path d="M108 58 Q160 132 212 60" stroke="#c8d8ff" stroke-width="1.6" fill="none" opacity=".55"/>
+  <path d="M126 82 Q160 146 194 82" stroke="#c8d8ff" stroke-width="1.6" fill="none" opacity=".5"/>
+  <circle cx="108" cy="60" r="3.5" fill="#d9ecff"/><circle cx="212" cy="62" r="3.5" fill="#d9ecff"/><circle cx="196" cy="96" r="3" fill="#fff3bf"/>
+  <g stroke="#293a6e" stroke-width="4" fill="none" stroke-linecap="round">
+   <path d="M140 98 Q122 92 118 110"/><path d="M138 106 Q120 112 122 128"/>
+   <path d="M180 98 Q198 92 202 110"/><path d="M182 106 Q200 112 198 128"/>
+  </g>
+  <circle cx="160" cy="100" r="22" fill="#c94b4b"/>
+  <path d="M142 86 Q160 68 178 86 Z" fill="#3a66b8"/>
+  <ellipse cx="160" cy="86" rx="20" ry="5" fill="#5281d6"/>
+  <circle cx="160" cy="68" r="4" fill="#ffe699"/>
+  <path d="M149 101q5 4 9 0" stroke="#1e223d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M162 101q5 4 9 0" stroke="#1e223d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M153 111q7 5 14 0" stroke="#ffd97d" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <circle cx="256" cy="134" r="4" fill="#ffe699" opacity=".6"/><circle cx="272" cy="128" r="3" fill="#ffe699" opacity=".45"/><circle cx="62" cy="130" r="3.5" fill="#ffe699" opacity=".5"/>
+ </svg>`;
+ if(id==='cloud')return `<svg viewBox="0 0 320 180" role="img" aria-label="Sleepy cloud resting under a crescent moon">
+  <defs><radialGradient id="cg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff4c4"/><stop offset="100%" stop-color="#ffd97d" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="232" cy="48" r="44" fill="url(#cg)" opacity=".6"/>
+  <path d="M236 22a22 22 0 1 0 16 38 17 17 0 1 1-16-38z" fill="#fff3c4"/>
+  <circle cx="88" cy="46" r="2.8" fill="#ffe699"/><circle cx="134" cy="30" r="2.2" fill="#fff"/>
+  <circle cx="58" cy="84" r="2" fill="#ffe699"/><circle cx="274" cy="96" r="2.5" fill="#ffe699"/>
+  <g fill="#e9efff">
+   <circle cx="118" cy="108" r="28"/><circle cx="156" cy="92" r="36"/>
+   <circle cx="196" cy="106" r="30"/><rect x="114" y="106" width="84" height="30" rx="15"/>
+  </g>
+  <path d="M138 106q6 6 12 0" stroke="#475580" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M164 106q6 6 12 0" stroke="#475580" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M150 120q7 5 14 0" stroke="#c98080" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <ellipse cx="128" cy="116" rx="8" ry="4" fill="#f3c4cb" opacity=".75"/><ellipse cx="186" cy="116" rx="8" ry="4" fill="#f3c4cb" opacity=".75"/>
+ </svg>`;
+ return `<svg viewBox="0 0 320 180" role="img" aria-label="Firefly glowing gently over a calm leaf">
+  <defs><radialGradient id="fg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff4b0"/><stop offset="45%" stop-color="#ffd966" stop-opacity=".5"/><stop offset="100%" stop-color="#ffd966" stop-opacity="0"/></radialGradient></defs>
+  <path d="M52 146 Q155 110 268 136 Q180 162 52 146Z" fill="#2e6b58"/>
+  <path d="M62 144 Q158 124 258 136" stroke="#4e9e82" stroke-width="2.2" fill="none"/>
+  <circle cx="164" cy="96" r="56" fill="url(#fg)"/>
+  <ellipse cx="144" cy="74" rx="22" ry="11" transform="rotate(-24 144 74)" fill="#d6e4ff" opacity=".65"/>
+  <ellipse cx="182" cy="74" rx="22" ry="11" transform="rotate(24 182 74)" fill="#d6e4ff" opacity=".65"/>
+  <ellipse cx="164" cy="98" rx="18" ry="22" fill="#ffe87c"/>
+  <circle cx="164" cy="78" r="12" fill="#3a3350"/>
+  <path d="M158 77q2 3 4 0" stroke="#fff3c4" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M166 77q2 3 4 0" stroke="#fff3c4" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <circle cx="88" cy="64" r="3" fill="#ffe885" opacity=".7"/><circle cx="242" cy="76" r="3.5" fill="#ffe885" opacity=".55"/>
+ </svg>`;
+}
 
 /* ---- toast ---- */
 function toast(msg,soft){const d=document.createElement('div');d.className='toast'+(soft?' soft':'');d.setAttribute('role','status');d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),1000);}
@@ -516,30 +816,30 @@ function gentle(){toast('Try again 🙂',true);speakSeq(['Try again']);}
 function star(n){kid().stars+=n||1;save();hdr();}
 
 /* ---- UI state ---- */
-const U={tab:'start',ddOpen:false,grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,glv:0,gsel:null,btId:null,btPg:0,btSlow:true,btPlaying:false,story:null,turn:false,slow:false,gm:null,G:null,bk:''};
+const U={tab:'start',ddOpen:false,grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,glv:0,gsel:null,bsLv:0,bsId:null,bsPage:0,bsHl:-1,bsPlaying:false,bsFs:false,bsWordIdx:null,bsTimer:'0',story:null,turn:false,slow:false,gm:null,G:null,bk:''};
 const TABS=[
-  ['start','Start here','🏠'],
-  ['letters','Letter sounds','🔤'],
-  ['blend','Blend it','🧩'],
-  ['fam','Word families','👪'],
-  ['tricky','Tricky words','⭐'],
-  ['vocab','Words and meanings','🖼️'],
-  ['learn','Learning','📚',[['greet','Greetings','👋'],['bedtime','Bedtime stories','🌙']]],
-  ['read','Read sentences','📖'],
-  ['games','Games','🎮'],
-  ['prog','Progress','🏆']
+ ['start','Start here','🏠'],
+ ['letters','Letter sounds','🔤'],
+ ['blend','Blend it','🧩'],
+ ['fam','Word families','👪'],
+ ['tricky','Tricky words','⭐'],
+ ['vocab','Words and meanings','🖼️'],
+ ['learn','Learning','📚',[['greet','Greetings','👋'],['bedtime','Bedtime stories','🌙']]],
+ ['read','Read sentences','📖'],
+ ['games','Games','🎮'],
+ ['prog','Progress','🏆']
 ];
 
 function hdr(){
  $('#kids').innerHTML=P.kids.map((k,i)=>`<button data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-label="Switch to ${esc(k.name)}"><span aria-hidden="true">${k.av}</span>${esc(k.name)}</button>`).join('')+
  `<span class="stars" aria-label="${kid().stars} stars">⭐ ${kid().stars}</span><button data-a="gear" aria-label="Voice settings" title="Voice settings">⚙️</button>`;
  $('#tabs').innerHTML=TABS.map(t=>{
-   if(t[3]){
-     const active=t[3].some(sub=>sub[0]===U.tab);
-     const items=t[3].map(sub=>`<button type="button" role="menuitem" class="${U.tab===sub[0]?'sel':''}" data-a="tab" data-t="${sub[0]}"><span aria-hidden="true">${sub[2]}</span>${sub[1]}</button>`).join('');
-     return `<div class="dd"><button type="button" class="${active?'active':''}" data-a="ddtog" aria-haspopup="menu" aria-expanded="${U.ddOpen}"><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]} ▾</button>${U.ddOpen?`<div class="dd-menu" role="menu">${items}</div>`:''}</div>`;
-   }
-   return `<button type="button" data-a="tab" data-t="${t[0]}" ${U.tab===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`;
+ if(t[3]){
+ const active=t[3].some(sub=>sub[0]===U.tab);
+ const items=t[3].map(sub=>`<button type="button" role="menuitem" class="${U.tab===sub[0]?'sel':''}" data-a="tab" data-t="${sub[0]}"><span aria-hidden="true">${sub[2]}</span>${sub[1]}</button>`).join('');
+ return `<div class="dd"><button type="button" class="${active?'active':''}" data-a="ddtog" aria-haspopup="menu" aria-expanded="${U.ddOpen}"><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]} ▾</button>${U.ddOpen?`<div class="dd-menu" role="menu">${items}</div>`:''}</div>`;
+ }
+ return `<button type="button" data-a="tab" data-t="${t[0]}" ${U.tab===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`;
  }).join('');
 }
 const spk=(t,label)=>`<button class="spk" data-a="say" data-t="${esc(t)}" aria-label="${esc(label||'Hear it')}">🔊</button>`;
@@ -557,8 +857,8 @@ function rStart(){
  return `<h2>Start here</h2>
  <div class="tip"><b>Parent guide.</b> The computer voice is your model. Tap any speaker button and copy what you hear, then let your child copy it. You do not need to know the sounds yourself.
  <div class="row" style="justify-content:flex-start"><button class="spk" data-a="say" data-t="${esc(START_TEXT)}" aria-label="Listen to the whole parent guide">🔊 Listen to the guide</button></div></div>
- <div class="panel"><h3>What is phonics?</h3><p>Phonics teaches the sounds that letters make, then how to blend sounds into words. First sounds, then blending, then word families, then tricky words, then meanings, then everyday greetings and reading little stories.</p></div>
- <div class="panel"><h3>The daily 15 minutes</h3><ul><li><b>2 minutes:</b> Greeting of the day (Learning → Greetings) plus quick review (Letter sounds, Tricky words).</li><li><b>5 minutes:</b> one new sound (Letter sounds). Hear it, say it, Got it.</li><li><b>5 minutes:</b> blend and read (Blend it, Word families, Read sentences).</li><li><b>3 minutes:</b> a game (Games).</li><li><b>At bedtime:</b> cozy up with a calm story (Learning → Bedtime stories).</li></ul></div>
+ <div class="panel"><h3>What is phonics?</h3><p>Phonics teaches the sounds that letters make, then how to blend sounds into words. First sounds, then blending, then word families, then tricky words, then meanings, then everyday greetings, gentle bedtime stories, and reading little stories.</p></div>
+ <div class="panel"><h3>The daily 15 minutes</h3><ul><li><b>2 minutes:</b> Greeting of the day (Learning → Greetings) plus quick review (Letter sounds, Tricky words).</li><li><b>5 minutes:</b> one new sound (Letter sounds). Hear it, say it, Got it.</li><li><b>5 minutes:</b> blend and read (Blend it, Word families, Read sentences).</li><li><b>3 minutes:</b> a game (Games), and wind down at night with Learning → Bedtime stories.</li></ul></div>
  <div class="panel"><h3>How to say sounds</h3><p>The computer voice cannot say a sound on its own, so it says words that share the sound. Listen to the words, notice the sound they share, and stretch just that sound with your child.</p>
  <p>Every sound has a How to say it box with notes about the mouth and the common mistakes, and a Listen button. Keep your own sounds short and clean, and do not add an extra vowel at the end.</p></div>
  <div class="panel"><h3>Praise effort, and stop while it is fun</h3><p>Say "I like how you tried." Short and happy sessions work better than long ones. Move on to the next group when the child knows the current one four days in a row.</p></div>
@@ -666,11 +966,11 @@ function rVocab(){
 
 function gSentHtml(raw){
  return fillName(raw).split(' ').map(tok=>{
-   const m=tok.match(/^(.*?)([.,!?]*)$/);
-   const core=m[1],punct=m[2];
-   const clean=core.toLowerCase().replace(/[^a-z']/g,'');
-   const isT=clean&&TRICKY_SET.has(clean);
-   return `<button class="wchip${isT?' tw':''}" data-a="say" data-t="${esc(core)}" aria-label="${esc(core)}${isT?' (tricky word)':''}">${esc(core)}</button><span class="punct">${esc(punct)}</span>`;
+ const m=tok.match(/^(.*?)([.,!?]*)$/);
+ const core=m[1],punct=m[2];
+ const clean=core.toLowerCase().replace(/[^a-z']/g,'');
+ const isT=clean&&TRICKY_SET.has(clean);
+ return `<button class="wchip${isT?' tw':''}" data-a="say" data-t="${esc(core)}" aria-label="${esc(core)}${isT?' (tricky word)':''}">${esc(core)}</button><span class="punct">${esc(punct)}</span>`;
  }).join(' ');
 }
 function rGreet(){
@@ -678,111 +978,207 @@ function rGreet(){
  const doneCnt=GREETINGS.filter(x=>kid().greetings[x.id]).length;
  let h=`<h2>Greetings</h2>${tip('greet')}
  <div class="chips" role="group" aria-label="Greeting levels">
-   <button class="chip ${U.glv===0?'on':''}" data-a="glv" data-n="0">All</button>
-   ${[1,2,3].map(n=>`<button class="chip ${U.glv===n?'on':''}" data-a="glv" data-n="${n}">Level ${n}</button>`).join('')}
+ <button class="chip ${U.glv===0?'on':''}" data-a="glv" data-n="0">All</button>
+ ${[1,2,3].map(n=>`<button class="chip ${U.glv===n?'on':''}" data-a="glv" data-n="${n}">Level ${n}</button>`).join('')}
  </div>
  <p class="note">${U.glv?GREET_LV[U.glv]+'. ':''}Practiced: ${doneCnt} of ${GREETINGS.length}.</p>
  <div class="grid">${list.map(x=>{const cnt=kid().greetings[x.id]||0;return `<button class="vcard ${cnt?'done':''} ${U.gsel===x.id?'sel':''}" data-a="gsel" data-id="${x.id}" aria-label="${esc(x.phrase)}"><span class="ve" aria-hidden="true">${x.e}</span><span class="vw">${esc(x.phrase)}</span>${cnt?`<span>${'⭐'.repeat(Math.min(3,cnt))}</span>`:''}</button>`;}).join('')}</div>`;
  const x=U.gsel&&GBY[U.gsel];
  if(x){
-   const words=x.phrase.replace(/[.,!?]/g,'').split(' ');
-   h+=`<div class="panel" id="gdet">
-     <div class="hero"><div class="be" aria-hidden="true">${x.e}</div><div><div style="font-size:2.6rem;font-weight:800">${esc(x.phrase)}</div>${x.alt?`<p class="note">Also try: <b>${esc(x.alt)}</b> ${spk(x.alt,'Hear '+x.alt)}</p>`:''}</div></div>
-     <h3>1. See &amp; hear</h3>
-     <div class="row">
-       <button class="big alt" data-a="say" data-t="${esc(x.phrase)}" aria-label="Hear ${esc(x.phrase)}">🔊 Hear it</button>
-       <button class="big alt" data-a="slow" data-w="${esc(x.phrase)}" aria-label="Say ${esc(x.phrase)} slowly">🐢 Slowly</button>
-     </div>
-     <div class="row">${words.map(w=>`<button class="wchip" data-a="say" data-t="${esc(w)}" aria-label="Hear ${esc(w)}">${esc(w)}</button>`).join('')}</div>
-     <h3>2. Clap the beats</h3>
-     <div class="claps">${x.claps.map(cl=>`<button class="clap" data-a="say" data-t="${esc(cl.w)}" aria-label="Hear ${esc(cl.w)} and clap ${cl.b.length} beats">${esc(cl.b.join(' · '))}</button>`).join('')}</div>
-     <p class="note" style="text-align:center">Tap a word to hear it, then clap each beat together.</p>
-     <h3>3. Sound spotter (parent note)</h3>
-     ${x.spot.map(sp=>`<div class="spot"><div class="spot-head">${esc(sp.p)}</div><p style="margin:4px 0 0">${esc(sp.n)}</p></div>`).join('')}
-     <h3>4. Real sentences <span class="note">(yellow = Tricky word)</span></h3>
-     ${x.sents.map(s=>`<div class="sent">${gSentHtml(s)} ${spk(fillName(s),'Hear the sentence')}</div>`).join('')}
-     <h3>5. You say / I say</h3>
-     <div class="tip"><b>Parent asks:</b> ${esc(x.ask)} ${spk(x.ask,'Hear the question')}</div>
-     <div class="row">${x.replies.map(r=>`<button class="rp-btn" data-a="say" data-t="${esc(fillName(r))}" aria-label="Hear reply: ${esc(fillName(r))}">🔊 ${esc(fillName(r))}</button>`).join('')}</div>
-     <div class="row" style="margin-top:16px">
-       <button class="big go" data-a="gdone" data-id="${x.id}">We practiced it! ⭐</button>
-     </div>
-   </div>`;
+ const words=x.phrase.replace(/[.,!?]/g,'').split(' ');
+ h+=`<div class="panel" id="gdet">
+ <div class="hero"><div class="be" aria-hidden="true">${x.e}</div><div><div style="font-size:2.6rem;font-weight:800">${esc(x.phrase)}</div>${x.alt?`<p class="note">Also try: <b>${esc(x.alt)}</b> ${spk(x.alt,'Hear '+x.alt)}</p>`:''}</div></div>
+ <h3>1. See &amp; hear</h3>
+ <div class="row">
+ <button class="big alt" data-a="say" data-t="${esc(x.phrase)}" aria-label="Hear ${esc(x.phrase)}">🔊 Hear it</button>
+ <button class="big alt" data-a="slow" data-w="${esc(x.phrase)}" aria-label="Say ${esc(x.phrase)} slowly">🐢 Slowly</button>
+ </div>
+ <div class="row">${words.map(w=>`<button class="wchip" data-a="say" data-t="${esc(w)}" aria-label="Hear ${esc(w)}">${esc(w)}</button>`).join('')}</div>
+ <h3>2. Clap the beats</h3>
+ <div class="claps">${x.claps.map(cl=>`<button class="clap" data-a="say" data-t="${esc(cl.w)}" aria-label="Hear ${esc(cl.w)} and clap ${cl.b.length} beats">${esc(cl.b.join(' · '))}</button>`).join('')}</div>
+ <p class="note" style="text-align:center">Tap a word to hear it, then clap each beat together.</p>
+ <h3>3. Sound spotter (parent note)</h3>
+ ${x.spot.map(sp=>`<div class="spot"><div class="spot-head">${esc(sp.p)}</div><p style="margin:4px 0 0">${esc(sp.n)}</p></div>`).join('')}
+ <h3>4. Real sentences <span class="note">(yellow = Tricky word)</span></h3>
+ ${x.sents.map(s=>`<div class="sent">${gSentHtml(s)} ${spk(fillName(s),'Hear the sentence')}</div>`).join('')}
+ <h3>5. You say / I say</h3>
+ <div class="tip"><b>Parent asks:</b> ${esc(x.ask)} ${spk(x.ask,'Hear the question')}</div>
+ <div class="row">${x.replies.map(r=>`<button class="rp-btn" data-a="say" data-t="${esc(fillName(r))}" aria-label="Hear reply: ${esc(fillName(r))}">🔊 ${esc(fillName(r))}</button>`).join('')}</div>
+ <div class="row" style="margin-top:16px">
+ <button class="big go" data-a="gdone" data-id="${x.id}">We practiced it! ⭐</button>
+ </div>
+ </div>`;
  }
  return h;
 }
 
+/* ---- Bedtime Stories (Level 1 + Level 2, >=30% slower, Web Audio lullaby, Full Screen + Dimmer) ---- */
+function bsWordsHtml(raw){
+ return fillName(raw).split(' ').map(tok=>{
+  const clean=tok.replace(/[^a-zA-Z']/g,'');
+  return `<span class="bs-word" data-a="bsword" data-w="${esc(clean)}">${esc(tok)}</span>`;
+ }).join(' ');
+}
+function bsSpeedLabel(r){
+ const pctSlow=Math.round((1 - r/0.72)*100);
+ if(r<=0.46)return 'Extra sleepy ('+pctSlow+'% slower)';
+ if(r<=0.52)return 'Sleepy ('+pctSlow+'% slower)';
+ if(r<=0.60)return 'Gentle ('+pctSlow+'% slower)';
+ return 'Calm ('+(pctSlow>0?pctSlow+'% slower':'regular')+')';
+}
 function rBedtime(){
- const k=kid();
- if(!U.btId){
-   const readCnt=BEDTIME.filter(s=>k.bedtime[s.id]).length;
-   return `<h2>Bedtime stories</h2>${tip('bedtime')}
-   <p class="note">Cozy read-aloud stories for winding down. Read together: ${readCnt} of ${BEDTIME.length}.</p>
-   <div class="bt-grid">${BEDTIME.map(s=>{const cnt=k.bedtime[s.id]||0;return `<button class="bt-pick ${cnt?'done':''}" data-a="btsel" data-id="${s.id}" aria-label="${esc(s.t)}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span class="bt-sub">${esc(s.sub)}</span><span class="bt-meta">${esc(s.mins)} · ${s.pages.length} pages${cnt?' · '+'⭐'.repeat(Math.min(3,cnt)):''}</span></button>`;}).join('')}</div>`;
+ if(!U.bsId){
+  const lvs=[1,2].filter(lv=>U.bsLv===0||U.bsLv===lv);
+  return `<h2>🌙 Bedtime stories</h2>${tip('bedtime')}
+  <div class="chips" role="group" aria-label="Bedtime levels">
+   <button class="chip ${U.bsLv===0?'on':''}" data-a="bslv" data-n="0">All levels</button>
+   <button class="chip ${U.bsLv===1?'on':''}" data-a="bslv" data-n="1">Level 1: Extra gentle</button>
+   <button class="chip ${U.bsLv===2?'on':''}" data-a="bslv" data-n="2">Level 2: Calm &amp; cozy</button>
+  </div>
+  ${lvs.map(lv=>`<h3>${BEDTIME_LV[lv]}</h3>
+  <div class="bs-grid">${BEDTIME.filter(s=>s.lv===lv).map(s=>{
+   const cnt=kid().bedtime[s.id]||0;
+   return `<button class="bs-card" data-a="bsopen" data-id="${s.id}">
+    <span class="bsbadge">Level ${s.lv}</span>
+    <span class="bse" aria-hidden="true">${s.e}</span>
+    <span class="bst">${esc(s.t)}</span>
+    <span class="bsb">${esc(s.sub)} · ${s.pages.length} pages</span>
+    ${cnt?`<span>${'⭐'.repeat(Math.min(3,cnt))}</span>`:''}
+   </button>`;
+  }).join('')}</div>`).join('')}`;
  }
- const s=BTBY[U.btId];if(!s){U.btId=null;return rBedtime();}
- if(U.btPg<0)U.btPg=0;if(U.btPg>=s.pages.length)U.btPg=s.pages.length-1;
- const pg=s.pages[U.btPg],isLast=U.btPg===s.pages.length-1,cnt=k.bedtime[s.id]||0;
- let h=`<h2><button data-a="btback" aria-label="Back to bedtime stories">◀</button> ${s.e} ${esc(s.t)}</h2>
- <div class="bt-card">
-   <div class="bt-pg">Page ${U.btPg+1} of ${s.pages.length}</div>
-   <div class="bt-dots" aria-hidden="true">${s.pages.map((_,i)=>`<span class="bt-dot ${i===U.btPg?'on':''}"></span>`).join('')}</div>
-   <div class="bt-e" aria-hidden="true">${pg[0]}</div>
-   <p class="bt-text">${esc(pg[1])}</p>
-   <div class="row">
-     <button class="bt-nav" data-a="btprev" ${U.btPg===0?'disabled':''} aria-label="Previous page">◀ Prev</button>
-     ${U.btPlaying
-       ?`<button class="bt-stop" data-a="btstop" aria-label="Stop reading">⏹ Stop</button>`
-       :`<button class="bt-play" data-a="btpage" aria-label="Read this page aloud">🔊 Read page</button><button class="bt-play" data-a="btall" aria-label="Read whole story from this page">🌙 Read whole story</button>`}
-     <button class="bt-nav" data-a="btnext" ${isLast?'disabled':''} aria-label="Next page">Next ▶</button>
+ const st=BBY[U.bsId];
+ const pg=st.pages[U.bsPage];
+ const wordInfo=U.bsWordIdx!==null?st.words[U.bsWordIdx]:null;
+ return `<div class="bs-stage${U.bsFs?' bs-fs':''}" id="bsStage" role="region" aria-label="${esc(st.t)} bedtime reader">
+  <div class="bs-stars" aria-hidden="true"></div>
+  <div class="bs-dimmer" id="bsDimmer" style="opacity:${BS.dim}"></div>
+  <div class="bs-top">
+   <div class="bs-top-left">
+    <button class="bs-btn bs-exit-float" data-a="bsback" aria-label="Back to bedtime stories">◀ Stories</button>
+    <div>
+     <div style="font-size:1.15rem;font-weight:800;color:#ffe699">${st.e} ${esc(st.t)}</div>
+     <div class="bs-meta">Level ${st.lv} · Page ${U.bsPage+1} of ${st.pages.length} · ${bsSpeedLabel(BS.rate)}</div>
+    </div>
    </div>
-   <div class="row">
-     <button class="bt-slow ${U.btSlow?'on':''}" data-a="btslow" aria-pressed="${!!U.btSlow}">🐢 Soft &amp; slow: ${U.btSlow?'on':'off'}</button>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="bs-btn bs-exit-float${LULLABY.isPlaying()?' on':''}" id="bsMusicBtn" data-a="bsmusictog">${LULLABY.isPlaying()?'🎵 Lullaby: On':'🔇 Lullaby: Off'}</button>
+    <button class="bs-btn bs-exit-float" data-a="bsfs" aria-pressed="${U.bsFs}">${U.bsFs?'✕ Exit full screen':'⛶ Full screen'}</button>
    </div>
-   <p class="bt-note">${U.btPlaying?'Reading softly… tap Stop anytime.':(isLast?'The end. Sweet dreams!':'Turn the page whenever you are ready.')}</p>
+  </div>
+  <div class="bs-art">${bsArt(st.id)}</div>
+  <div class="bs-text-wrap" aria-live="polite">
+   ${pg.map((line,idx)=>`<div class="bs-sent${U.bsHl===idx?' hl':''}" id="bsLine${idx}">${bsWordsHtml(line)}</div>`).join('')}
+  </div>
+  <div class="bs-dots" role="tablist" aria-label="Story pages">
+   ${st.pages.map((_,i)=>`<button class="bs-dot${i===U.bsPage?' on':''}" data-a="bspage" data-i="${i}" aria-label="Go to page ${i+1}"></button>`).join('')}
+  </div>
+  <div class="bs-controls">
+   <button class="bs-btn" data-a="bsprev" ${U.bsPage===0?'disabled':''} aria-label="Previous page">◀ Prev</button>
+   ${U.bsPlaying
+    ?`<button class="bs-btn stop" data-a="bsstop">⏹ Stop reading</button>`
+    :`<button class="bs-btn pri" data-a="bsreadpage">🔊 Read page</button>
+      <button class="bs-btn pri" data-a="bsreadall">🌙 Read whole story</button>`}
+   <button class="bs-btn" data-a="bsnext" ${U.bsPage===st.pages.length-1?'disabled':''} aria-label="Next page">Next ▶</button>
+   ${U.bsPage===st.pages.length-1?`<button class="bs-btn on" data-a="bsdone">Good night ⭐</button>`:''}
+  </div>
+  <div class="bs-drawer">
+   <div class="bs-row">
+    <span>Speed:</span>
+    <button class="bs-chip${BS.rate<=0.46?' on':''}" data-a="bsrate" data-v="0.45">Very slow</button>
+    <button class="bs-chip${BS.rate>0.46&&BS.rate<=0.52?' on':''}" data-a="bsrate" data-v="0.50">Sleepy (-31%)</button>
+    <button class="bs-chip${BS.rate>0.52&&BS.rate<=0.60?' on':''}" data-a="bsrate" data-v="0.58">Gentle</button>
+    <label>Fine <input type="range" id="bsRateRng" min="0.42" max="0.72" step="0.02" value="${BS.rate}"><span id="bsRateVal">${BS.rate.toFixed(2)}</span></label>
+   </div>
+   <div class="bs-row">
+    <span>Lullaby:</span>
+    ${[['musicbox','Twinkle Box'],['cradle','Cradle Hum'],['starlight','Starlight Pad'],['off','Off']].map(([id,nm])=>`<button class="bs-chip${BS.lullaby===id?' on':''}" data-a="bstrack" data-v="${id}">${nm}</button>`).join('')}
+    <label>Music <input type="range" id="bsVolRng" min="0" max="0.55" step="0.02" value="${BS.vol}"><span id="bsVolVal">${Math.round(BS.vol*100)}%</span></label>
+    <label>Dim <input type="range" id="bsDimRng" min="0" max="0.55" step="0.05" value="${BS.dim}"><span id="bsDimVal">${Math.round(BS.dim*100)}%</span></label>
+   </div>
+   <div class="bs-row">
+    <label><input type="checkbox" id="bsKeep" ${BS.keepMusic?'checked':''} style="width:20px;height:20px"> Keep lullaby playing after story ends</label>
+    <span>Sleep timer:</span>
+    ${[['0','Off'],['5','5 min'],['10','10 min'],['20','20 min']].map(([m,lb])=>`<button class="bs-chip${U.bsTimer===m?' on':''}" data-a="bstimer" data-v="${m}">${lb}</button>`).join('')}
+   </div>
+  </div>
+  ${U.bsFs?'':`<div class="bs-extras">
+   <div class="bs-extra-box">
+    <h4>Gentle words</h4>
+    <div class="bs-wlist">${st.words.map((w,i)=>`<button class="bs-wbtn" data-a="bsgloss" data-i="${i}">🔊 ${esc(w[0])}</button>`).join('')}</div>
+    ${wordInfo?`<div class="bs-mean"><b>${esc(wordInfo[0])}:</b> ${esc(wordInfo[1])}</div>`:'<div class="note" style="margin-top:6px;color:#c9d4f5">Tap any word above or in the story to hear it softly.</div>'}
+   </div>
+   <div class="bs-extra-box">
+    <h4>Sleepy chat</h4>
+    <p style="margin:0 0 8px">${esc(st.chat)}</p>
+    <button class="bs-wbtn" data-a="bssay" data-t="${esc(st.chat)}">🔊 Ask softly</button>
+   </div>
+  </div>`}
  </div>`;
- if(isLast){
-   h+=`<div class="panel">
-     <h3>Words from tonight's story</h3>
-     <p class="note">Tap a word to hear it and its gentle meaning.</p>
-     <div class="bt-words">${s.words.map(w=>`<button class="bt-wbtn" data-a="say" data-t="${esc(w[0]+'. '+w[1])}" aria-label="${esc(w[0])}: ${esc(w[1])}">🔊 <b>${esc(w[0])}</b> — ${esc(w[1])}</button>`).join('')}</div>
-     <div class="tip"><b>Quiet bedtime chat.</b> ${esc(s.chat)}<div class="row" style="justify-content:flex-start"><button class="spk" data-a="say" data-t="${esc(s.chat)}" aria-label="Listen to the bedtime question">🔊 Listen</button></div></div>
-     <div class="row" style="margin-top:14px">
-       <button class="big go" data-a="btdone" data-id="${s.id}">Goodnight! We read it ⭐</button>
-     </div>
-     ${cnt?`<p class="note" style="text-align:center">Read together ${cnt} ${cnt===1?'time':'times'} ${'⭐'.repeat(Math.min(3,cnt))}</p>`:''}
-   </div>`;
- }
- return h;
 }
-async function btReadPage(){
- const s=BTBY[U.btId];if(!s)return;
- U.btPlaying=true;
+
+async function bsPlay(wholeStory){
+ const st=BBY[U.bsId];if(!st)return;
  const my=++TOK;
  if(SS)speechSynthesis.cancel();
+ U.bsPlaying=true;
+ if(BS.lullaby!=='off'&&!LULLABY.isPlaying()){LULLABY.start(BS.lullaby);}
+ LULLABY.duck(true);
  go();
- await sleep(80);
- if(my!==TOK||U.tab!=='bedtime'||U.btId!==s.id)return;
- await say1(s.pages[U.btPg][1],VS.rate*(U.btSlow?0.85:1),0.98);
- if(my===TOK){U.btPlaying=false;go();}
-}
-async function btReadAll(){
- const s=BTBY[U.btId];if(!s)return;
- U.btPlaying=true;
- const my=++TOK;
- if(SS)speechSynthesis.cancel();
- go();
- await sleep(80);
- const mult=U.btSlow?0.85:1;
- for(let i=U.btPg;i<s.pages.length;i++){
-   if(my!==TOK||U.tab!=='bedtime'||U.btId!==s.id)break;
-   U.btPg=i;go();
-   await say1(s.pages[i][1],VS.rate*mult,0.98);
-   if(my!==TOK||U.tab!=='bedtime'||U.btId!==s.id)break;
-   await sleep(i<s.pages.length-1?950:400);
+ const startPage=U.bsPage;
+ const endPage=wholeStory?st.pages.length-1:startPage;
+ for(let p=startPage;p<=endPage;p++){
+  if(my!==TOK||U.tab!=='bedtime'||U.bsId!==st.id)break;
+  U.bsPage=p;U.bsHl=-1;go();
+  await sleep(650);
+  if(my!==TOK)break;
+  const lines=st.pages[p];
+  for(let i=0;i<lines.length;i++){
+   if(my!==TOK)break;
+   U.bsHl=i;
+   document.querySelectorAll('.bs-sent').forEach((el,ix)=>el.classList.toggle('hl',ix===i));
+   await say1(fillName(lines[i]),BS.rate,0.93);
+   if(my!==TOK)break;
+   await sleep(i<lines.length-1?1500:900);
+  }
+  if(my!==TOK)break;
+  if(p<endPage){
+   await sleep(2200);
+  }
  }
- if(my===TOK){U.btPlaying=false;go();}
+ if(my===TOK){
+  U.bsPlaying=false;U.bsHl=-1;
+  LULLABY.duck(false);
+  if(wholeStory){
+   const k=kid();k.bedtime[st.id]=(k.bedtime[st.id]||0)+1;star(1);save();
+   if(!BS.keepMusic)LULLABY.stop(true);
+  }
+  if(U.tab==='bedtime'&&U.bsId===st.id)go();
+ }
 }
+function bsStopAll(stopMusic){
+ stopSpeech();U.bsPlaying=false;U.bsHl=-1;
+ if(stopMusic)LULLABY.stop(false);
+}
+function toggleBsFullscreen(){
+ U.bsFs=!U.bsFs;
+ const el=$('#bsStage');
+ if(U.bsFs){
+  const req=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;
+  if(req){try{const pr=req.call(document.documentElement);if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}
+ }else{
+  const ex=document.exitFullscreen||document.webkitExitFullscreen;
+  if((document.fullscreenElement||document.webkitFullscreenElement)&&ex){try{const pr=ex.call(document);if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}
+ }
+ if(el)el.classList.toggle('bs-fs',U.bsFs);
+ go();
+}
+document.addEventListener('fullscreenchange',()=>{
+ if(!document.fullscreenElement&&U.bsFs&&U.tab==='bedtime'){U.bsFs=false;go();}
+});
+document.addEventListener('webkitfullscreenchange',()=>{
+ if(!document.webkitFullscreenElement&&U.bsFs&&U.tab==='bedtime'){U.bsFs=false;go();}
+});
 
 function cleanW(w){const c=w.toLowerCase().replace(/[^a-z']/g,'');return c==='i'?'I':c;}
 function rRead(){
@@ -863,7 +1259,7 @@ function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.
 function rProg(){
  const k=kid();
  const sk=LETTERS.filter(l=>known(l.id)).length,tk=TRICKY.filter(t=>k.tricky[t.w]==='k').length,sr=Object.keys(k.stories).length;
- const gr=Object.keys(k.greetings).length,bt=Object.keys(k.bedtime).length;
+ const gr=Object.keys(k.greetings).length,br=Object.keys(k.bedtime).length;
  const fTotal=FAMS.reduce((a,f)=>a+f.real.split(' ').length,0);
  const fFound=FAMS.reduce((a,f)=>{const real=f.real.split(' ');return a+(k.found[f.e]||[]).filter(c=>real.includes(c)).length;},0);
  const slots=30;
@@ -874,7 +1270,7 @@ function rProg(){
  <div class="panel"><h3>Word family real words found: ${fFound} of ${fTotal}</h3><p class="note">${FAMS.map(f=>{const real=f.real.split(' ');const n=(k.found[f.e]||[]).filter(c=>real.includes(c)).length;return `<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${n===real.length?'var(--good)':'var(--line)'};background:${n===real.length?'#d3f9d8':'#fff'}">-${f.e}: ${n}/${real.length}</span>`;}).join('')}</p></div>
  <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3><p>${TRICKY.map(t=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.tricky[t.w]==='k'?'var(--good)':'var(--line)'};background:${k.tricky[t.w]==='k'?'#d3f9d8':'#fff'}">${t.w}</span>`).join('')}</p></div>
  <div class="panel"><h3>Greetings practiced: ${gr} of ${GREETINGS.length}</h3><p>${GREETINGS.map(x=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.greetings[x.id]?'var(--good)':'var(--line)'};background:${k.greetings[x.id]?'#d3f9d8':'#fff'}">${x.e} ${esc(x.phrase)}</span>`).join('')}</p></div>
- <div class="panel"><h3>Bedtime stories read: ${bt} of ${BEDTIME.length}</h3><p>${BEDTIME.map(s=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.bedtime[s.id]?'var(--good)':'var(--line)'};background:${k.bedtime[s.id]?'#d3f9d8':'#fff'}">${s.e} ${esc(s.t)}</span>`).join('')}</p></div>
+ <div class="panel"><h3>Bedtime stories finished: ${br} of ${BEDTIME.length}</h3><p>${BEDTIME.map(s=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.bedtime[s.id]?'var(--good)':'var(--line)'};background:${k.bedtime[s.id]?'#d3f9d8':'#fff'}">${s.e} ${esc(s.t)}</span>`).join('')}</p></div>
  <div class="panel"><h3>Stories read: ${sr} of ${STORIES.length}</h3><p>${STORIES.map(s=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.stories[s.id]?'var(--good)':'var(--line)'}">${s.e} ${esc(s.t)}</span>`).join('')}</p></div>
  <div class="panel"><h3>Star chart: ${k.stars} stars</h3><div>${Array.from({length:Math.max(slots,Math.ceil(k.stars/10)*10)},(_,i)=>`<span class="star ${i<k.stars?'on':''}" aria-hidden="true">⭐</span>`).join('')}</div>
  <h3>Stickers</h3><div style="font-size:2.4rem">${Math.floor(k.stars/3)?STK.slice(0,Math.min(STK.length,Math.floor(k.stars/3))).join(' '):'<span class="note">Every 3 stars earns a sticker.</span>'}</div></div>
@@ -887,7 +1283,13 @@ function rProg(){
 /* ---- render ---- */
 const R={start:rStart,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,vocab:rVocab,greet:rGreet,bedtime:rBedtime,read:rRead,games:rGames,prog:rProg};
 function go(){hdr();$('#main').innerHTML=R[U.tab]();}
-function setTab(t){stopSpeech();U.ddOpen=false;U.tab=t;U.story=null;U.turn=false;U.btPlaying=false;U.btId=null;U.btPg=0;go();window.scrollTo(0,0);}
+function setTab(t){
+ bsStopAll(t!=='bedtime');
+ if(U.bsFs&&t!=='bedtime'){U.bsFs=false;if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});}
+ U.ddOpen=false;U.tab=t;U.story=null;U.turn=false;
+ if(t!=='bedtime')U.bsId=null;
+ go();window.scrollTo(0,0);
+}
 
 /* ---- voice panel ---- */
 function fillVoiceSelect(){
@@ -915,11 +1317,11 @@ document.addEventListener('click',async e=>{
  switch(a){
  case 'ddtog':U.ddOpen=!U.ddOpen;hdr();break;
  case 'tab':setTab(d.t);break;
- case 'kid':stopSpeech();U.btPlaying=false;P.cur=+d.i;save();go();break;
+ case 'kid':P.cur=+d.i;save();go();break;
  case 'avatar':kid().av=d.v;save();go();break;
  case 'gear':openGear();break;
  case 'vtest':speakSeq(['Hello. This is how I sound. Snake. Sun. Sock.']);break;
- case 'say':if(U.btPlaying){U.btPlaying=false;go();}speak(d.t);break;
+ case 'say':speak(d.t);break;
  case 'listen':speak(d.k==='start'?START_TEXT:TIPS[d.k]);break;
  case 'slow':speakSeq(slowParts(d.w));break;
  case 'sayword':speak(d.w);break;
@@ -954,15 +1356,31 @@ document.addEventListener('click',async e=>{
  case 'gsel':{U.gsel=d.id;go();const x=GBY[d.id];autoSpeak([fillName(x.phrase)]);const p=$('#gdet');if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',behavior:'smooth'});break;}
  case 'gdone':{const k=kid();k.greetings[d.id]=(k.greetings[d.id]||0)+1;star(1);save();cheer();go();break;}
  /* bedtime stories */
- case 'btsel':stopSpeech();U.btPlaying=false;U.btId=d.id;U.btPg=0;go();window.scrollTo(0,0);break;
- case 'btback':stopSpeech();U.btPlaying=false;U.btId=null;U.btPg=0;go();break;
- case 'btprev':stopSpeech();U.btPlaying=false;U.btPg=Math.max(0,U.btPg-1);go();break;
- case 'btnext':{stopSpeech();U.btPlaying=false;const s=BTBY[U.btId];if(s)U.btPg=Math.min(s.pages.length-1,U.btPg+1);go();break;}
- case 'btpage':btReadPage();break;
- case 'btall':btReadAll();break;
- case 'btstop':stopSpeech();U.btPlaying=false;go();break;
- case 'btslow':if(U.btPlaying){stopSpeech();U.btPlaying=false;}U.btSlow=!U.btSlow;go();break;
- case 'btdone':{stopSpeech();U.btPlaying=false;const k=kid();k.bedtime[d.id]=(k.bedtime[d.id]||0)+1;star(1);save();cheer('Sweet dreams!');go();break;}
+ case 'bslv':U.bsLv=+d.n;go();break;
+ case 'bsopen':LULLABY.ensureCtx();U.bsId=d.id;U.bsPage=0;U.bsHl=-1;U.bsWordIdx=null;U.bsPlaying=false;go();window.scrollTo(0,0);break;
+ case 'bsback':bsStopAll(true);if(U.bsFs)toggleBsFullscreen();U.bsId=null;U.bsWordIdx=null;go();break;
+ case 'bsfs':toggleBsFullscreen();break;
+ case 'bspage':bsStopAll(false);U.bsPage=+d.i;go();break;
+ case 'bsprev':bsStopAll(false);if(U.bsPage>0){U.bsPage--;go();}break;
+ case 'bsnext':{bsStopAll(false);const st=BBY[U.bsId];if(U.bsPage<st.pages.length-1){U.bsPage++;go();}break;}
+ case 'bsreadpage':LULLABY.ensureCtx();bsPlay(false);break;
+ case 'bsreadall':LULLABY.ensureCtx();bsPlay(true);break;
+ case 'bsstop':bsStopAll(false);go();break;
+ case 'bsdone':{bsStopAll(false);const k=kid();k.bedtime[U.bsId]=(k.bedtime[U.bsId]||0)+1;star(1);save();toast('Sweet dreams, '+k.name+'! 🌙',true);if(!BS.keepMusic)LULLABY.stop(true);go();break;}
+ case 'bsmusictog':
+  LULLABY.ensureCtx();
+  if(LULLABY.isPlaying())LULLABY.stop(false);
+  else{if(BS.lullaby==='off'){BS.lullaby='musicbox';saveBS();}LULLABY.start(BS.lullaby);go();}
+  break;
+ case 'bstrack':
+  LULLABY.ensureCtx();BS.lullaby=d.v;saveBS();
+  if(d.v==='off')LULLABY.stop(false);else LULLABY.start(d.v);
+  go();break;
+ case 'bsrate':BS.rate=+d.v;saveBS();go();break;
+ case 'bstimer':U.bsTimer=d.v;LULLABY.setSleepTimer(+d.v);go();break;
+ case 'bsgloss':{const st=BBY[U.bsId];U.bsWordIdx=+d.i;const w=st.words[U.bsWordIdx];go();speakSeq([{t:w[0]+'. '+w[1],r:BS.rate/VS.rate,p:0.94}]);break;}
+ case 'bssay':speakSeq([{t:d.t,r:BS.rate/VS.rate,p:0.93}]);break;
+ case 'bsword':if(d.w)speakSeq([{t:d.w,r:Math.max(0.45,BS.rate/VS.rate),p:0.94}]);break;
  /* read */
  case 'story':U.story=d.id;U.turn=false;go();window.scrollTo(0,0);break;
  case 'sback':stopSpeech();U.story=null;U.turn=false;go();break;
@@ -991,35 +1409,47 @@ document.addEventListener('input',e=>{
  if(t.dataset&&t.dataset.aIn==='name'){kid().name=t.value.slice(0,20)||'Child';save();hdr();}
  if(t.id==='vrate'){VS.rate=+t.value;$('#vr').textContent=VS.rate;saveVS();}
  if(t.id==='vauto'){VS.auto=t.checked;saveVS();}
+ if(t.id==='bsRateRng'){BS.rate=+t.value;saveBS();const rv=$('#bsRateVal');if(rv)rv.textContent=BS.rate.toFixed(2);}
+ if(t.id==='bsVolRng'){LULLABY.setVol(+t.value);const vv=$('#bsVolVal');if(vv)vv.textContent=Math.round(BS.vol*100)+'%';}
+ if(t.id==='bsDimRng'){BS.dim=+t.value;saveBS();const dm=$('#bsDimmer');if(dm)dm.style.opacity=BS.dim;const dv=$('#bsDimVal');if(dv)dv.textContent=Math.round(BS.dim*100)+'%';}
+ if(t.id==='bsKeep'){BS.keepMusic=t.checked;saveBS();}
 });
 document.addEventListener('change',e=>{if(e.target.id==='vsel'){VS.voice=e.target.value;saveVS();loadVoices();speakSeq(['Hello. This is how I sound.']);}});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
-   if(U.ddOpen){U.ddOpen=false;hdr();return;}
-   if($('#gear')){$('#gear').remove();const gb=$('[data-a="gear"]');if(gb)gb.focus();return;}
+  if(U.ddOpen){U.ddOpen=false;hdr();return;}
+  if(U.bsFs){toggleBsFullscreen();return;}
+  const g=$('#gear');if(g){g.remove();const gb=$('[data-a="gear"]');if(gb)gb.focus();}
  }
- if((e.key==='Enter'||e.key===' ')&&e.target.id==='flash'){e.preventDefault();speak(e.target.dataset.w);}
- if(U.tab==='bedtime'&&U.btId&&!['INPUT','TEXTAREA','SELECT'].includes((e.target.tagName||''))){
-   const s=BTBY[U.btId];
-   if(s&&e.key==='ArrowLeft'&&U.btPg>0){stopSpeech();U.btPlaying=false;U.btPg--;go();}
-   else if(s&&e.key==='ArrowRight'&&U.btPg<s.pages.length-1){stopSpeech();U.btPlaying=false;U.btPg++;go();}
+ if(U.tab==='tricky'&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
+  U.ti+=e.key==='ArrowRight'?1:-1;go();autoSpeak([deck()[U.ti].w]);
+ }
+ if(U.tab==='bedtime'&&U.bsId&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
+  const st=BBY[U.bsId];
+  if(e.key==='ArrowRight'&&U.bsPage<st.pages.length-1){bsStopAll(false);U.bsPage++;go();}
+  if(e.key==='ArrowLeft'&&U.bsPage>0){bsStopAll(false);U.bsPage--;go();}
  }
 });
-let sx=null;
-document.addEventListener('touchstart',e=>{sx=e.target.closest('#flash')?e.touches[0].clientX:null;},{passive:true});
-document.addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>60){U.ti+=dx<0?1:-1;go();const d=deck();if(U.ti<0)U.ti=d.length-1;if(U.ti>=d.length)U.ti=0;autoSpeak([d[U.ti].w]);}});
-
-/* ---- boot with Tap to start (audio unlock) ---- */
+let touchX=null;
+document.addEventListener('touchstart',e=>{if(e.target.closest('#flash')||e.target.closest('#bsStage'))touchX=e.changedTouches[0].clientX;else touchX=null;},{passive:true});
+document.addEventListener('touchend',e=>{
+ if(touchX===null)return;
+ const dx=e.changedTouches[0].clientX-touchX;touchX=null;
+ if(Math.abs(dx)<50)return;
+ if(U.tab==='tricky'&&e.target.closest('#flash')){U.ti+=dx<0?1:-1;go();autoSpeak([deck()[U.ti].w]);}
+ if(U.tab==='bedtime'&&U.bsId&&!e.target.closest('input')){
+  const st=BBY[U.bsId];
+  if(dx<0&&U.bsPage<st.pages.length-1){bsStopAll(false);U.bsPage++;go();}
+  if(dx>0&&U.bsPage>0){bsStopAll(false);U.bsPage--;go();}
+ }
+},{passive:true});
+$('#bootBtn').addEventListener('click',()=>{
+ if(SS){try{const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}loadVoices();}
+ LULLABY.ensureCtx();
+ const b=$('#boot');if(b)b.remove();
+ go();
+});
 go();
-const bootBtn=$('#bootBtn');
-if(bootBtn){
- bootBtn.addEventListener('click',()=>{
-   if(SS){try{speechSynthesis.resume();}catch(e){}loadVoices();}
-   const b=$('#boot');if(b)b.remove();
-   const m=$('#main');if(m)m.focus();
-   if(VS.auto)speakSeq(['Welcome. Let us read together.']);
- });
-}
 </script>
 </body>
 </html>
