@@ -49,6 +49,8 @@ h3{margin:.6em 0 .3em}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .chip{padding:6px 16px;border-radius:30px;font-weight:700}
 .chip.on{background:var(--ink);color:#fff}
+.chip.done{background:#d3f9d8;border-color:var(--good)}
+.chip.done.on{background:var(--good);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
 .lcard{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:120px;position:relative}
 .lcard .lg{font-size:3rem;font-weight:800;line-height:1}
@@ -96,7 +98,7 @@ h3{margin:.6em 0 .3em}
 .ans{font-size:3rem;min-width:90px;min-height:90px}
 .ans.ok{background:#d3f9d8;border-color:var(--good)}
 .ans.soft{background:#fff4e6}
-.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#fff;border:5px solid var(--good);border-radius:30px;padding:20px 36px;font-size:2.4rem;font-weight:800;z-index:10050;animation:pop .9s ease both;pointer-events:none;text-align:center}
+.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#fff;border:5px solid var(--good);border-radius:30px;padding:20px 36px;font-size:2.4rem;font-weight:800;z-index:9;animation:pop .9s ease both;pointer-events:none;text-align:center}
 .toast.soft{border-color:var(--c2);font-size:2rem}
 @keyframes pop{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}80%{opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 textarea{width:100%;min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:.9rem;border:3px solid var(--line);border-radius:16px;padding:8px}
@@ -112,69 +114,68 @@ ul{padding-left:1.3em}
 .boot .bi{font-size:5rem;line-height:1}
 .boot p{max-width:460px;font-size:1.2rem;margin:0}
 .boot button{min-height:74px;font-size:1.4rem;font-weight:800;padding:12px 32px}
-
-/* ===== BEDTIME STORIES (Cozy Night Mode + Full Screen + Lullaby Controls) ===== */
-.bs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin:10px 0 18px}
-.bs-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 14px;border-radius:26px;background:linear-gradient(160deg,#1f2847,#2d3561);color:#fef6e4;border:3px solid #48548c;min-height:175px;transition:transform .15s,border-color .15s}
-.bs-card:hover,.bs-card:focus-visible{border-color:#ffd97d;transform:translateY(-2px)}
-.bs-card .bse{font-size:3.2rem;line-height:1.1}
-.bs-card .bst{font-size:1.2rem;font-weight:800;color:#fff7e6}
-.bs-card .bsb{font-size:.85rem;color:#c9d4f5}
-.bs-card .bsbadge{font-size:.78rem;font-weight:800;padding:3px 10px;border-radius:20px;background:#3a467a;color:#ffe699}
-.bs-stage{position:relative;border-radius:28px;background:radial-gradient(ellipse at top,#242f59 0%,#141b36 58%,#0d1226 100%);color:#f7f1e3;border:4px solid #3c4878;padding:20px;overflow:hidden;box-shadow:0 12px 32px rgba(13,18,38,.35)}
-.bs-stars{position:absolute;inset:0;pointer-events:none;background-image:
-  radial-gradient(2px 2px at 12% 18%, rgba(255,244,196,.85), transparent 60%),
-  radial-gradient(2.5px 2.5px at 28% 8%, rgba(255,255,255,.7), transparent 60%),
-  radial-gradient(1.8px 1.8px at 48% 22%, rgba(255,232,163,.75), transparent 60%),
-  radial-gradient(2.2px 2.2px at 67% 12%, rgba(255,255,255,.8), transparent 60%),
-  radial-gradient(1.6px 1.6px at 84% 24%, rgba(255,240,190,.7), transparent 60%),
-  radial-gradient(2px 2px at 92% 10%, rgba(255,255,255,.65), transparent 60%),
-  radial-gradient(1.5px 1.5px at 18% 44%, rgba(255,255,255,.45), transparent 60%),
-  radial-gradient(1.8px 1.8px at 78% 48%, rgba(255,240,190,.5), transparent 60%);
-  animation:bsTwinkle 5.5s ease-in-out infinite alternate}
-@keyframes bsTwinkle{from{opacity:.55}to{opacity:1}}
-.bs-stage > *:not(.bs-stars):not(.bs-dimmer){position:relative;z-index:2}
-.bs-dimmer{position:absolute;inset:0;background:#05070f;pointer-events:none;z-index:5;transition:opacity .2s}
-.bs-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
-.bs-top-left{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.bs-btn{background:rgba(255,255,255,.11);color:#fef6e4;border:2px solid rgba(255,233,168,.42);border-radius:18px;min-height:48px;min-width:48px;padding:6px 14px;font-size:.98rem;font-weight:700}
-.bs-btn:hover{background:rgba(255,255,255,.2)}
-.bs-btn.pri{background:#ffd97d;color:#1b2038;border-color:#ffd97d;font-weight:800}
-.bs-btn.on{background:#4b6cb7;border-color:#ffe699;color:#fff}
-.bs-btn.stop{background:rgba(235,94,85,.28);border-color:#ff9e98;color:#fff}
-.bs-meta{font-size:.92rem;color:#c9d4f5}
-.bs-art{display:flex;justify-content:center;align-items:center;margin:8px auto 12px;max-width:340px}
-.bs-art svg{width:100%;height:auto;max-height:190px;filter:drop-shadow(0 8px 20px rgba(0,0,0,.35))}
-.bs-text-wrap{max-width:740px;margin:0 auto;text-align:center;padding:8px 6px 14px;min-height:130px;display:flex;flex-direction:column;justify-content:center;gap:14px}
-.bs-sent{font-size:clamp(1.45rem,3.4vw,2.15rem);line-height:1.65;font-weight:600;color:#f7f1e3;padding:10px 14px;border-radius:20px;transition:background .35s,color .35s}
-.bs-sent.hl{background:rgba(255,217,125,.18);color:#fff6d6;box-shadow:0 0 0 2px rgba(255,217,125,.35)}
-.bs-word{display:inline-block;padding:0 4px;border-radius:10px;cursor:pointer;transition:background .15s}
-.bs-word:hover{background:rgba(255,217,125,.22)}
-.bs-dots{display:flex;gap:8px;justify-content:center;align-items:center;margin:6px 0 12px}
-.bs-dot{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.28);border:none;min-width:12px;min-height:12px;padding:0}
-.bs-dot.on{background:#ffd97d;width:28px;border-radius:8px}
-.bs-controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:10px 0}
-.bs-drawer{background:rgba(13,18,38,.52);border:2px solid rgba(255,233,168,.24);border-radius:22px;padding:12px 14px;margin-top:12px;display:flex;flex-direction:column;gap:12px}
-.bs-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;font-size:.95rem;color:#dde5fb}
-.bs-row label{display:flex;align-items:center;gap:8px}
-.bs-row input[type="range"]{width:140px;accent-color:#ffd97d;height:28px}
-.bs-chip{background:rgba(255,255,255,.09);color:#eaf0ff;border:2px solid rgba(255,255,255,.22);border-radius:24px;min-height:42px;min-width:auto;padding:4px 13px;font-size:.9rem;font-weight:700}
-.bs-chip.on{background:#ffd97d;color:#1b2038;border-color:#ffd97d}
-.bs-extras{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
-.bs-extra-box{background:rgba(255,255,255,.07);border:2px solid rgba(255,233,168,.22);border-radius:20px;padding:12px 14px;color:#f1ebdd;font-size:.96rem}
-.bs-extra-box h4{margin:0 0 8px;color:#ffe699;font-size:1.05rem}
-.bs-wlist{display:flex;flex-wrap:wrap;gap:8px}
-.bs-wbtn{background:rgba(255,217,125,.14);color:#fff6d6;border:2px solid rgba(255,217,125,.35);border-radius:16px;min-height:42px;min-width:auto;padding:5px 12px;font-size:.92rem;font-weight:700}
-.bs-mean{margin-top:8px;padding:8px 10px;background:rgba(255,255,255,.08);border-radius:12px;color:#ffeec2;font-size:.94rem}
-.bs-stage.bs-fs{position:fixed;inset:0;z-index:9999;border-radius:0;border:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));overflow-y:auto}
-.bs-stage.bs-fs .bs-art svg{max-height:240px}
-.bs-stage.bs-fs .bs-sent{font-size:clamp(1.75rem,4.6vw,2.85rem);line-height:1.6}
-.bs-stage.bs-fs .bs-text-wrap{max-width:900px;min-height:200px}
-.bs-stage.bs-fs .bs-extras{max-width:900px;margin:10px auto 0;width:100%}
-.bs-stage.bs-fs .bs-drawer{max-width:900px;margin:10px auto 0;width:100%}
-.bs-stage.bs-fs .bs-top,.bs-stage.bs-fs .bs-controls,.bs-stage.bs-fs .bs-dots{max-width:980px;margin-left:auto;margin-right:auto;width:100%}
-.bs-exit-float{position:relative;z-index:6}
-@media (max-width:700px){body{font-size:18px}.hero .bl{font-size:5rem}.hero .be{font-size:4.5rem}.tile{font-size:3.5rem;min-width:76px}.sent{font-size:1.8rem}.flash{font-size:4.5rem}.bs-btn{min-height:46px;padding:6px 11px;font-size:.92rem}}
+/* ---- Tracing ---- */
+.tr-handbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#f8f9fa;border:3px solid var(--line);border-radius:20px;padding:10px 14px;margin:10px 0}
+.tr-handbar .chips{margin:0}
+.tr-layout{display:flex;gap:14px;align-items:stretch;margin-top:10px}
+.tr-layout.hand-left{flex-direction:row}
+.tr-layout.hand-right{flex-direction:row-reverse}
+.tr-stage{flex:1 1 560px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.tr-side{flex:0 0 210px;display:flex;flex-direction:column;gap:8px}
+.tr-side button{width:100%;font-size:1.05rem;font-weight:800;padding:8px 12px;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.tr-pad-wrap{position:relative;background:#fffdf7;border:4px solid var(--ink);border-radius:26px;overflow:hidden;box-shadow:inset 0 2px 10px rgba(0,0,0,.05)}
+.tr-pad-wrap canvas{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.tr-rest{font-size:.9rem;font-weight:700;padding:8px 12px;border:3px dashed #adb5bd;border-radius:16px;text-align:center;color:#495057;background:#fff}
+.tr-dir{background:#e6fcf5;border:3px solid var(--c10);border-radius:20px;padding:10px 14px;font-size:1.15rem;font-weight:700;display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.tr-dir .tr-dtxt{flex:1 1 260px}
+.tr-steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}
+.tr-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-weight:800;font-size:.95rem;border:3px solid var(--line);background:#fff}
+.tr-pill .dot{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:.78rem}
+.tr-pill.act{border-color:var(--ink);transform:scale(1.04);box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.tr-pill.ok{background:#d3f9d8;border-color:var(--good)}
+.tr-wletters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:4px 0}
+.tr-wletters button{min-width:64px;min-height:64px;font-size:1.7rem;font-weight:800;padding:4px 12px}
+.tr-wletters button.act{background:#ffd43b;border-color:var(--c1);outline:4px solid var(--ink);outline-offset:1px}
+.tr-wletters button.ok{background:#d3f9d8;border-color:var(--good)}
+.tr-legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:.9rem;font-weight:700;opacity:.9;padding:4px 2px}
+.tr-legend span{display:inline-flex;align-items:center;gap:5px}
+.tr-swatch{width:14px;height:14px;border-radius:50%;display:inline-block}
+.tr-badge{display:inline-block;padding:4px 12px;border-radius:999px;background:#fff3bf;border:2px solid var(--c2);font-size:.92rem;font-weight:800}
+.tr-donebar{background:#d3f9d8;border:3px solid var(--good);border-radius:20px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:1.15rem;font-weight:800}
+.tr-opt{display:inline-flex;align-items:center;gap:8px;font-size:.95rem;font-weight:700;cursor:pointer}
+.tr-opt input{width:24px;height:24px}
+.tr-item-grid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.tr-item-btn{min-width:64px;min-height:64px;font-size:1.35rem;font-weight:800;padding:6px 14px;border-radius:18px}
+.tr-item-btn.on{background:var(--ink);color:#fff}
+.tr-item-btn.done{background:#d3f9d8;border-color:var(--good)}
+.tr-item-btn.done.on{background:var(--good);color:#fff}
+@media (max-width:760px){
+  .tr-layout,.tr-layout.hand-left,.tr-layout.hand-right{flex-direction:column}
+  .tr-side{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tr-rest{grid-column:1 / -1}
+}
+/* Bedtime stories */
+.bt-wrap{background:linear-gradient(180deg,#181f3a 0%,#0f1428 100%);color:#f6ecd4;border:4px solid #39446e;border-radius:28px;padding:20px;position:relative}
+.bt-wrap.bt-full{position:fixed;inset:0;z-index:80;border-radius:0;border:none;overflow-y:auto;padding:24px 20px 80px;display:flex;flex-direction:column;align-items:center}
+.bt-wrap.bt-full > .bt-inner{max-width:860px;width:100%}
+.bt-wrap h2,.bt-wrap h3{color:#ffe8a3}
+.bt-wrap button{background:#232c52;color:#f6ecd4;border-color:#5b6aa3}
+.bt-wrap button.go{background:#2b6cb0;color:#fff;border-color:#7cb8ff}
+.bt-wrap button.alt{background:#3b3154;color:#ffe8a3;border-color:#8a78c4}
+.bt-wrap button.on,.bt-wrap .chip.on{background:#ffe8a3;color:#141a33;border-color:#ffe8a3}
+.bt-wrap .note{color:#c9d3f2;opacity:.92}
+.bt-ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.15);border-radius:20px;padding:12px;margin:12px 0}
+.bt-ctrl label{display:flex;align-items:center;gap:8px;font-size:.98rem;font-weight:700}
+.bt-ctrl input[type="range"]{width:140px;height:36px}
+.bt-line{font-size:1.65rem;line-height:1.7;margin:14px 0;padding:12px 18px;border-radius:18px;background:rgba(255,255,255,.04);border:2px solid transparent;transition:background .3s,border-color .3s;cursor:pointer}
+.bt-line.hl-bed{background:rgba(255,232,163,.16);border-color:#ffe8a3;color:#fff9e6}
+.bt-stars{font-size:1.5rem;letter-spacing:.35em;text-align:center;color:#ffe8a3;opacity:.75;margin:4px 0}
+.bt-timer{font-weight:800;font-variant-numeric:tabular-nums;color:#ffe8a3;padding:4px 12px;background:rgba(255,232,163,.14);border-radius:14px}
+.bt-dim{position:fixed;inset:0;background:#090602;pointer-events:none;z-index:95;transition:opacity .25s}
+.bt-card{background:#1b2342;color:#f6ecd4;border-color:#445180}
+.bt-card.done{background:#1f3b3a;border-color:#51cf66;color:#e6fcf5}
+.bt-card.sel{outline:5px solid #ffe8a3;outline-offset:2px}
+@media (max-width:700px){body{font-size:18px}.hero .bl{font-size:5rem}.hero .be{font-size:4.5rem}.tile{font-size:3.5rem;min-width:76px}.sent{font-size:1.8rem}.flash{font-size:4.5rem}.bt-line{font-size:1.35rem}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.toast{opacity:1}}
 </style>
 </head>
@@ -182,9 +183,10 @@ ul{padding-left:1.3em}
 <div class="boot" id="boot" role="dialog" aria-modal="true" aria-label="Welcome to Read Together">
  <div class="bi" aria-hidden="true">📖</div>
  <h2>Read Together</h2>
- <p>A calm, parent-led phonics and early-reading site. Tap the button below to turn on the voice and gentle lullabies.</p>
+ <p>A calm, parent-led phonics and early-reading site. Tap the button below to turn on the voice.</p>
  <button class="big go" id="bootBtn">Tap to start 🔊</button>
 </div>
+<div class="bt-dim" id="btdim" style="opacity:0" aria-hidden="true"></div>
 <header class="top"><h1>Read Together</h1><div class="kids" id="kids"></div></header>
 <nav class="tabs" id="tabs" aria-label="Sections"></nav>
 <main id="main" tabindex="-1"></main>
@@ -220,7 +222,7 @@ L('y',4,'yellow','💛','yyy-ellow','Tongue rises near the roof of the mouth, th
 L('z',4,'zebra','🦓','zzz-ebra','Teeth close together and your voice buzzes, like a bee.','Like s but with voice: touch your throat, it buzzes: zzz. Not "zed" or "zee".','zebra zoo zip','start','Close your teeth and make your voice buzz, like a bee.');
 L('qu',4,'queen','👑','kwww-een','Two sounds: k then w. q is always followed by u.','qu is k-w together, as in queen. Not "koo". Lips round after the k.','queen quilt quack','start','It is two sounds together. Start at the back of your mouth, then round your lips. The letter q is always followed by u.');
 L('sh',5,'ship','🚢','shhh-ip','Round your lips a little, teeth close, tongue back, push air out softly.','Like asking someone to be quiet: shhh. Not "s" and not "ch". No voice.','ship shell sheep','start','Round your lips a little and push air out softly, like asking someone to be quiet.');
-L('ch',5,'chick','🐥','chuh-ick','Tongue touches the roof, then releases air with a puff, like a train: ch, ch.','ch as in chick, not "sh" (sh keeps flowing, ch stops and pops). No voice.','chick cheese chair','start','Touch your tongue to the roof of your mouth, then let a puff of air out, like a train.');
+L('ch',5,'chick','🐤','chuh-ick','Tongue touches the roof, then releases air with a puff, like a train: ch, ch.','ch as in chick, not "sh" (sh keeps flowing, ch stops and pops). No voice.','chick cheese chair','start','Touch your tongue to the roof of your mouth, then let a puff of air out, like a train.');
 L('th',5,'thumb','👍','thhh-umb','Tongue tip sits gently between the top and bottom teeth. Blow air softly.','The tongue goes between the teeth. Not "d", not "t" and not "f". Look in a mirror and see your tongue tip. In small common words like the, this, and they, the same letters make a buzzing sound with your voice.','thumb three thin','start','Put the tip of your tongue gently between your teeth and blow air softly. Look in a mirror and see your tongue. In words like the, this, and they, use your voice too so it buzzes.');
 L('ng',5,'ring','💍','ri-ng','Back of the tongue rises to the soft palate, hum through your nose. It ends a word.','Say the end of "ring" and keep humming: ng. Do not add a hard g at the end (not "ring-guh").','ring king sing','end','Hum through your nose with the back of your tongue up. It comes at the end of a word. Do not add a hard g.',0);
 L('ck',5,'duck','🦆','du-ck','Same sound as k, used at the end of a short word after a short vowel.','ck is just one k sound: duck, sock, back. Say it once, not twice.','duck sock back','end','It is one sound, the same as at the start of kite. Say it once, at the end of the word.',0);
@@ -308,12 +310,13 @@ fam:'Keep the ending fixed and change only the first letter. Let the child tap a
 tricky:'These words do not follow the usual sound rules, or are used so often that they should be known by sight. Show a few at a time. Press I know it once the child reads the word without help on four days in a row.',
 vocab:'Say the word, then the meaning, then the sentence, and let the voice do it first. Then use Talk about it. Talking about words and their meanings builds the language children need for reading.',
 greet:'Start with one greeting a day and use it in real life too. Press Hear it to listen together, clap the beats, and spot familiar sounds in the yellow box. Yellow words in sentences are Tricky words you already know. Practice the short talk at the bottom, then press We practiced it only after saying it aloud together.',
-bedtime:'Pick Level 1 for extra short, gentle sentences or Level 2 for cozy wind-down tales. Tap Play Story for slow narration (at least 30% slower than regular reading) with soft built-in lullaby music. Tap Full Screen to dim the room and hide menus.',
+bedtime:'Use Bedtime stories to wind down calmly. Narration plays 30% slower than normal. Pick a soft lullaby track, dim the screen, set a sleep timer, and tap Full screen for a cozy dark view. No rushing — breathe slowly together.',
+trace:'Follow the numbered color dots in order: start at Green 1, then Blue 2, then Orange 3, following the arrows to the red stop dot. Press Show me to watch first, and Hear directions to listen together. For left-handed writers, tilt the iPad slightly to the right (clockwise), keep the wrist straight under the line, and buttons stay on the right side away from the writing hand. For right-handed writers, tilt slightly to the left (counterclockwise) and buttons stay on the left.',
 read:'Let the child try before the voice. Press Read to me to hear the sentence with each word lit up, then ask the child to read it again. Use Your turn, and press Read it only when the child has read it by themselves. Praise effort, not speed.',
 games:'Keep it short and happy. Wrong answers just try again. Stop while the child is still having fun.',
 prog:'Progress is saved in this browser on this device only. Use the backup box to copy the progress to a note and load it on another device.'};
 
-/* Greetings: 3 levels */
+/* Greetings: 3 levels, each with syllables, phonics spotlight, sentences, and parent-child roleplay */
 const GREET_LV={1:'Level 1: Hello and goodbye',2:'Level 2: Warm greetings',3:'Level 3: Kind and polite'};
 const GREETINGS=[
  {id:'gm',lv:1,e:'🌅',phrase:'Good morning',
@@ -425,87 +428,390 @@ const GREETINGS=[
  ask:'You want to walk past someone in a narrow hall. What do you say?',
  replies:['Excuse me, can I pass?','Excuse me, please.','I am sorry! Are you okay?']}
 ];
-
-/* Bedtime Stories: Level 1 (2 ultra-gentle new stories) + Level 2 (existing 2 stories, softened & slowed down) */
-const BEDTIME_LV={
- 1:'Level 1: Extra gentle & very simple',
- 2:'Level 2: Calm & cozy'
-};
-const BEDTIME=[
- {
-  id:'milo',lv:1,e:'🐭',t:'Milo the Little Mouse',sub:'Tiny words · Cozy bedroom',
-  pages:[
-   ['Milo is a small mouse.','He wears soft red slippers.'],
-   ['The sun goes down.','The room is warm and quiet.'],
-   ['Milo puts his ball in the box.','Good night, red ball.'],
-   ['Milo takes one warm sip.','He gives a big, slow yawn.'],
-   ['He hugs his soft brown bear.','Good night, room.'],
-   ['Milo closes both eyes.','Sweet dreams, {name}. Good night.']
-  ],
-  words:[
-   ['small','tiny, not big'],
-   ['quiet','no loud sounds, peaceful'],
-   ['yawn','open your mouth wide when you are sleepy'],
-   ['sweet dreams','happy, cozy thoughts while you sleep']
-  ],
-  chat:'What cozy toy would you say good night to before closing your eyes?'
- },
- {
-  id:'pip',lv:1,e:'🕸️',t:'Pip the Friendly Spider',sub:'Tiny words · Quiet garden',
-  pages:[
-   ['Pip is a kind little spider.','He wears a soft blue hat.'],
-   ['He walks up a low branch.','Step, step, soft and slow.'],
-   ['Pip spins a tiny web.','Night dew shines on it.'],
-   ['A soft breeze rocks his web.','Swing, swing, back and forth.'],
-   ['Warm house lights glow below.','All his friends are safe in bed.'],
-   ['Pip tucks in his tiny feet.','Sleep tight, {name}. Good night.']
-  ],
-  words:[
-   ['kind','sweet, gentle, and helpful'],
-   ['dew','tiny drops of cool water at night'],
-   ['breeze','a soft, gentle wind'],
-   ['safe','warm, cozy, and okay']
-  ],
-  chat:'Can you sway side to side slowly, like Pip rocking on his soft web?'
- },
- {
-  id:'cloud',lv:2,e:'☁️',t:'The Sleepy Little Cloud',sub:'Gentle tale · Twilight sky',
-  pages:[
-   ['High in the soft night sky floats a little cloud.','Her name is Puff.'],
-   ['All day long, Puff drifted over green hills.','Now she feels very sleepy.'],
-   ['She waves good night to a tall tree.','The leaves sway softly in the dark.'],
-   ['The silver moon smiles at Puff.','Rest on my quiet light, the moon whispers.'],
-   ['Puff curls up like a warm pillow.','Tiny stars twinkle slow and low.'],
-   ['Everything in the sky is calm and still.','Good night, little cloud. Good night, {name}.']
-  ],
-  words:[
-   ['drifted','floated slowly with the wind'],
-   ['sway','move gently back and forth'],
-   ['twinkle','shine softly on and off'],
-   ['still','quiet and not moving']
-  ],
-  chat:'If you could rest on a sleepy cloud tonight, what color would it be?'
- },
- {
-  id:'firefly',lv:2,e:'✨',t:'The Firefly with the Soft Glow',sub:'Gentle tale · Sleepy meadow',
-  pages:[
-   ['In a quiet garden sits a small firefly.','His name is Flick.'],
-   ['His tummy glows like a tiny warm lamp.','Blink. Rest. Blink. Rest.'],
-   ['Flick drifts past sleepy flowers.','They fold their soft petals for bed.'],
-   ['A little frog sits by the calm pond.','Good night, Flick, says the frog softly.'],
-   ['Flick lands on a big cool leaf.','It rocks him like a tiny boat.'],
-   ['His warm light dims down low.','Good night, Flick. Sweet dreams, {name}.']
-  ],
-  words:[
-   ['glows','gives off a soft, warm light'],
-   ['petals','the soft, colorful parts of a flower'],
-   ['dims','gets softer and darker'],
-   ['pond','a small, calm pool of water']
-  ],
-  chat:'Let us take one slow breath in as the firefly blinks on, and breathe out softly as it dims.'
- }
-];
 const TRICKY_SET=new Set(TRICKY.map(t=>t.w.toLowerCase()));
+
+/* Bedtime Stories: original gentle wind-down tales, 2 levels */
+const BEDTIME_LV={1:'Level 1: Short and gentle',2:'Level 2: Slow drifting tales'};
+const BEDTIME=[
+ {id:'milo',lv:1,e:'🐭',t:'Milo the Mouse',
+  lines:[
+   'Soft gray evening settled over the quiet oak tree.',
+   'Inside his warm little hollow, Milo the mouse swept away three tiny crumbs.',
+   'He peeked out the round doorway and whispered, "Good night, silver moon."',
+   'The wind brushed the leaves like a gentle lullaby.',
+   'Milo pulled his soft clover blanket up to his whiskers and closed his eyes.',
+   'Good night, Milo. Good night, {name}.'
+  ]},
+ {id:'pip',lv:1,e:'🕷️',t:'Pip the Spider',
+  lines:[
+   'High in the quiet garden corner, Pip the little spider finished her silver web.',
+   'One tiny dewdrop hung on the thread and caught the glow of the first star.',
+   'Pip swayed gently, back and forth, back and forth, as the night breeze hummed.',
+   'The daisies folded their white petals for sleep.',
+   'Pip tucked all eight tired legs softly beneath her chin and drifted off to dream.'
+  ]},
+ {id:'cloud',lv:1,e:'☁️',t:'Sleepy Cloud',
+  lines:[
+   'A fluffy white cloud floated slowly across the pale evening sky.',
+   'All day long it had shaded the sunny meadow and drifted over gentle hills.',
+   'Now the sky turned soft blue, then lavender, then deep sleepy navy.',
+   'The sleepy cloud yawned a tiny puff of cool air and settled low over the pines.',
+   'Everything below grew still and quiet, safe beneath the soft night sky.'
+  ]},
+ {id:'firefly',lv:2,e:'✨',t:'Firefly',
+  lines:[
+   'As twilight faded along the pond, one little firefly floated between the tall reeds.',
+   'Blink, blink went her warm golden lantern, lighting one soft blade of grass at a time.',
+   'She flew gently past the sleepy frogs resting on smooth round stones.',
+   '"Time to rest," hummed the quiet breeze across the water.',
+   'So the little firefly dimmed her lantern softer, and softer, until it was just a warm glow.',
+   'She curled up inside a velvet leaf and slept peacefully through the quiet night.',
+   'Sweet dreams, little light. Sweet dreams, {name}.'
+  ]},
+ {id:'owl',lv:2,e:'🦉',t:'The Little Owl Who Counted Stars',
+  lines:[
+   'On the wide branch of a cedar tree sat a fluffy young owl named Willow.',
+   'Her eyes felt heavy, so she decided to count the stars overhead.',
+   '"One star over the barn. Two stars near the hill. Three bright stars in a row."',
+   'The wind moved softly through the cedar needles, humming a slow, steady tune.',
+   '"Four... five..." Willow gave a very big, very slow yawn.',
+   'Before she could reach six, she tucked her beak warmly beneath her wing and fell asleep.'
+  ]},
+ {id:'lantern',lv:2,e:'⛵',t:'Lantern Boat',
+  lines:[
+   'At the edge of a calm pond floated a small folded paper boat with a gentle amber light.',
+   'Tiny ripples nudged it smoothly past sleeping lily pads and quiet rushes.',
+   'Above the water, the round moon watched over its slow, steady path.',
+   'Each gentle wave rocked the boat like a soft wooden cradle.',
+   'Soon the paper boat drifted safely into the grassy bank and rested under the willow leaves.',
+   'All around the pond, the night stayed calm, warm, and still.'
+  ]}
+];
+
+const LULLABIES=[
+ {id:'off',name:'Off',e:'🔇'},
+ {id:'twinkle',name:'Twinkle Box',e:'🎵'},
+ {id:'cradle',name:'Cradle Hum',e:'🎶'},
+ {id:'starlight',name:'Starlight Pad',e:'🌌'}
+];
+
+/* ===== TRACING DATA (Levels 1-3) ===== */
+const TR_COLORS=['#2b8a3e','#1c7ed6','#e8590c','#862e9c'];
+const TR_CNAMES=['green','blue','orange','purple'];
+const TR_SKY=14,TR_MID=44,TR_BASE=74,TR_WORM=92;
+
+function tLine(x1,y1,x2,y2,n){
+ n=n||20;const p=[];
+ for(let i=0;i<=n;i++)p.push([+(x1+(x2-x1)*i/n).toFixed(1),+(y1+(y2-y1)*i/n).toFixed(1)]);
+ return p;
+}
+function tArc(cx,cy,rx,ry,a0,a1,n){
+ n=n||28;const p=[];
+ for(let i=0;i<=n;i++){
+  const a=(a0+(a1-a0)*i/n)*Math.PI/180;
+  p.push([+(cx+rx*Math.cos(a)).toFixed(1),+(cy+ry*Math.sin(a)).toFixed(1)]);
+ }
+ return p;
+}
+function tJoin(){
+ const out=[];
+ for(let k=0;k<arguments.length;k++){
+  const s=arguments[k];
+  for(let i=0;i<s.length;i++){
+   const p=s[i];
+   if(!out.length||Math.abs(out[out.length-1][0]-p[0])>0.2||Math.abs(out[out.length-1][1]-p[1])>0.2)out.push(p);
+  }
+ }
+ return out;
+}
+function tS(pts,dir,opts){
+ opts=opts||{};
+ return Object.assign({pts:pts,dir:dir},opts);
+}
+
+/* Uppercase A-Z: Sky=14, Grass=44, Ground=74 */
+/* Lowercase a-z: Grass=44, Ground=74, Ascender=14 (t=22), Descender=92 */
+const TRACE_GLYPHS={
+ 'A':{w:52,kw:'apple',e:'🍎',cue:'Two tall slanted sides meeting at a point, then a bridge across the middle.',s:[
+  tS(tLine(26,14,8,74),'Start at the sky dot in the middle. Slide down to the left ground line.'),
+  tS(tLine(26,14,44,74),'Go back to the sky dot. Slide down to the right ground line.'),
+  tS(tLine(15,49,37,49),'Start on the left line and go straight across to the right.',{hbar:1,dirL:'Start on the right line and pull straight across to the left.'})
+ ]},
+ 'B':{w:48,kw:'ball',e:'⚽',cue:'One tall line down, then two round bumps on the right.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tJoin(tLine(11,14,25,14,8),tArc(25,29,12,15,-90,90,22),tLine(25,44,11,44,8)),'Go back to the top. Go right and bump around to the middle grass line.'),
+  tS(tJoin(tLine(11,44,27,44,8),tArc(27,59,13,15,-90,90,22),tLine(27,74,11,74,8)),'Start at the middle. Go right and bump around to the bottom ground line.')
+ ]},
+ 'C':{w:48,kw:'cat',e:'🐱',cue:'Magic C curves up, around to the left, and down to the ground.',s:[
+  tS(tArc(26,44,18,30,315,45,36),'Start near the top right. Curve up, around to the left, and down to the bottom right.')
+ ]},
+ 'D':{w:50,kw:'dog',e:'🐶',cue:'One tall stick down, then one big curve around the right.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tJoin(tLine(11,14,21,14,8),tArc(21,44,21,30,-90,90,32),tLine(21,74,11,74,8)),'Go back to the top. Curve all the way around to the right and close at the bottom.')
+ ]},
+ 'E':{w:46,kw:'egg',e:'🥚',cue:'Tall line down, then three little shelves across.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tLine(11,14,37,14),'Start at the top left and go straight across the sky line.',{hbar:1,dirL:'Start at the top right and pull straight left along the sky line.'}),
+  tS(tLine(11,44,32,44),'Start at the middle left and go across the grass line.',{hbar:1,dirL:'Start at the middle right and pull straight left along the grass line.'}),
+  tS(tLine(11,74,37,74),'Start at the bottom left and go across the ground line.',{hbar:1,dirL:'Start at the bottom right and pull straight left along the ground line.'})
+ ]},
+ 'F':{w:45,kw:'fish',e:'🐟',cue:'Tall line down, then two shelves: sky and grass.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tLine(11,14,37,14),'Start at the top left and go across the sky line.',{hbar:1,dirL:'Start at the top right and pull straight left along the sky line.'}),
+  tS(tLine(11,44,31,44),'Start at the middle left and go across the grass line.',{hbar:1,dirL:'Start at the middle right and pull straight left along the grass line.'})
+ ]},
+ 'G':{w:52,kw:'goat',e:'🐐',cue:'Start with a magic C, then add a little line inside at the grass line.',s:[
+  tS(tArc(27,44,18,30,315,0,40),'Start near the top right. Curve around like a big C, down to the ground, and up to the grass line.'),
+  tS(tLine(25,44,45,44),'Go across the grass line from the inside to the right edge.',{hbar:1,dirL:'Start on the right edge at the grass line and pull straight left inside.'})
+ ]},
+ 'H':{w:50,kw:'hat',e:'🎩',cue:'Two tall sides down, then connect them with a bridge.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tLine(39,14,39,74),'Start at the top right. Go straight down to the ground line.'),
+  tS(tLine(11,44,39,44),'Start on the left line and go across the grass line to the right.',{hbar:1,dirL:'Start on the right line and pull straight left across the grass line.'})
+ ]},
+ 'I':{w:36,kw:'ink',e:'🖋️',cue:'Tall stick down the center, with a little hat and shoes.',s:[
+  tS(tLine(18,14,18,74),'Start at the sky line in the middle. Go straight down to the ground.'),
+  tS(tLine(7,14,29,14),'Draw the little line across the top sky line.',{hbar:1,dirL:'Start at the top right and pull left across the sky line.'}),
+  tS(tLine(7,74,29,74),'Draw the little line across the bottom ground line.',{hbar:1,dirL:'Start at the bottom right and pull left across the ground line.'})
+ ]},
+ 'J':{w:40,kw:'jet',e:'✈️',cue:'Down and hook left like a candy cane, then a top hat.',s:[
+  tS(tJoin(tLine(25,14,25,60,18),tArc(16,60,9,14,0,165,18)),'Start at the top. Go straight down and curve around left at the ground line.'),
+  tS(tLine(10,14,33,14),'Draw the top line across the sky line.',{hbar:1,dirL:'Start at the top right and pull left across the sky line.'})
+ ]},
+ 'K':{w:48,kw:'kite',e:'🪁',cue:'Tall line down, slide in to the middle, then kick out to the ground.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tLine(38,14,11,46),'Start at the top right. Slide down and left to the middle line.'),
+  tS(tLine(19,36,39,74),'Start on the slanted line. Kick down and right to the ground line.')
+ ]},
+ 'L':{w:44,kw:'lion',e:'🦁',cue:'Straight down to the ground, then right along the ground line.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tLine(11,74,36,74),'Start at the bottom corner. Go straight right along the ground line.')
+ ]},
+ 'M':{w:60,kw:'moon',e:'🌙',cue:'Big straight down, slant down to the middle ground, slant up, straight down.',s:[
+  tS(tLine(9,14,9,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tLine(9,14,30,68),'Go back to the top left. Slide down to the center near the ground.'),
+  tS(tLine(30,68,51,14),'From the center bottom, slide up to the top right sky line.'),
+  tS(tLine(51,14,51,74),'From the top right, go straight down to the ground line.')
+ ]},
+ 'N':{w:50,kw:'nest',e:'🪺',cue:'Down, jump back to top and slide across, then straight down on the right.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tLine(11,14,39,74),'Go back to the top left. Slide down and right to the ground.'),
+  tS(tLine(39,14,39,74),'Start at the top right. Go straight down to the ground line.')
+ ]},
+ 'O':{w:52,kw:'octopus',e:'🐙',cue:'Start at the top and go left all the way around to close the circle.',s:[
+  tS(tArc(26,44,19,30,270,-90,48),'Start at the top sky dot. Curve to the left, down to the ground, and back up to the top.')
+ ]},
+ 'P':{w:48,kw:'pig',e:'🐷',cue:'Tall line down, then one big bump at the top.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tJoin(tLine(11,14,25,14,8),tArc(25,29,14,15,-90,90,22),tLine(25,44,11,44,8)),'Go back to the top. Go right and bump around to the grass line.')
+ ]},
+ 'Q':{w:52,kw:'queen',e:'👑',cue:'Make a big O first, then add a little kick tail at the bottom right.',s:[
+  tS(tArc(26,44,19,30,270,-90,48),'Start at the top sky dot. Curve left all the way around like an O.'),
+  tS(tLine(29,56,46,75),'Start inside near the bottom right and slide down a little tail.')
+ ]},
+ 'R':{w:48,kw:'rabbit',e:'🐰',cue:'Tall line down, bump to the middle, then kick a leg down to the ground.',s:[
+  tS(tLine(11,14,11,74),'Start at the top left. Go straight down to the ground line.'),
+  tS(tJoin(tLine(11,14,25,14,8),tArc(25,29,13,15,-90,90,22),tLine(25,44,11,44,8)),'Go back to the top. Bump around to the right and back to the grass line.'),
+  tS(tLine(21,44,39,74),'Start at the grass line under the bump. Kick down and right to the ground line.')
+ ]},
+ 'S':{w:46,kw:'snake',e:'🐍',cue:'Slither like a snake: little curve left, then swing back right and curl.',s:[
+  tS(tJoin(tArc(23,29,13,15,325,90,22),tArc(23,59,14,15,270,505,24)),'Start near the top right. Curve left to the grass line, then swing down and right to curl at the ground.')
+ ]},
+ 'T':{w:46,kw:'tiger',e:'🐯',cue:'Tall line straight down the middle, then a big hat across the sky.',s:[
+  tS(tLine(23,14,23,74),'Start at the top middle. Go straight down to the ground line.'),
+  tS(tLine(6,14,40,14),'Start at the top left and go straight across the sky line.',{hbar:1,dirL:'Start at the top right and pull straight left across the sky line.'})
+ ]},
+ 'U':{w:50,kw:'umbrella',e:'☂️',cue:'Down, gentle smile along the ground, and straight back up to the sky.',s:[
+  tS(tJoin(tLine(10,14,10,54,16),tArc(25,54,15,20,180,0,24),tLine(40,54,40,14,16)),'Start at the top left. Go down, curve along the ground line, and climb straight up to the sky.')
+ ]},
+ 'V':{w:50,kw:'van',e:'🚐',cue:'Slide down to a point on the ground, then slide right back up.',s:[
+  tS(tLine(8,14,25,74),'Start at the top left. Slide down to the middle on the ground line.'),
+  tS(tLine(25,74,42,14),'From the bottom point, slide up to the top right sky line.')
+ ]},
+ 'W':{w:62,kw:'web',e:'🕸️',cue:'Four slanted zig-zag slides: down, up, down, up.',s:[
+  tS(tLine(6,14,17,74),'Start at the top left. Slide down to the ground line.'),
+  tS(tLine(17,74,31,20),'Slide up to the top middle near the sky line.'),
+  tS(tLine(31,20,45,74),'Slide down to the ground line again.'),
+  tS(tLine(45,74,56,14),'Slide all the way up to the top right sky line.')
+ ]},
+ 'X':{w:48,kw:'fox',e:'🦊',cue:'Two criss-cross slides from top corners to bottom corners.',s:[
+  tS(tLine(9,14,39,74),'Start at the top left corner. Slide down and right to the ground corner.'),
+  tS(tLine(39,14,9,74),'Start at the top right corner. Slide down and left to cross through the middle.')
+ ]},
+ 'Y':{w:48,kw:'yellow',e:'💛',cue:'Little V on top to the grass line, then one straight stick down.',s:[
+  tS(tLine(9,14,24,44),'Start at the top left. Slide down to the middle grass line.'),
+  tS(tLine(39,14,24,44),'Start at the top right. Slide down to meet at the middle grass line.'),
+  tS(tLine(24,44,24,74),'From the middle dot, go straight down to the ground line.')
+ ]},
+ 'Z':{w:46,kw:'zebra',e:'🦓',cue:'Across the sky, slide down to the left, and across the ground.',s:[
+  tS(tLine(9,14,37,14),'Start at the top left. Go straight across the sky line to the right.'),
+  tS(tLine(37,14,9,74),'From the top right, slide diagonally down to the bottom left corner.'),
+  tS(tLine(9,74,37,74),'From the bottom left, go straight right across the ground line.')
+ ]},
+
+ /* Lowercase a-z */
+ 'a':{w:40,kw:'apple',e:'🍎',cue:'Make a little magic C between grass and ground, then a short stick down.',s:[
+  tS(tArc(19,59,12,15,320,40,30),'Start just below the grass line. Curve left like a little C and touch the ground.'),
+  tS(tLine(31,44,31,74),'Start at the grass line on the right. Go straight down to the ground.')
+ ]},
+ 'b':{w:40,kw:'ball',e:'⚽',cue:'Tip: b starts with the tall bat FIRST, then the round ball on the right.',s:[
+  tS(tLine(10,14,10,74),'Start at the top sky line. Go straight down to the ground line.'),
+  tS(tArc(21,59,11,15,205,515,30),'Start near the grass line on the left stick. Curve around right and close at the ground.')
+ ]},
+ 'c':{w:36,kw:'cat',e:'🐱',cue:'Little magic C tucked between the grass line and the ground.',s:[
+  tS(tArc(20,59,12,15,318,42,30),'Start just under the grass line. Curve up, left, and down to the ground.')
+ ]},
+ 'd':{w:40,kw:'dog',e:'🐶',cue:'Tip: d starts with the round magic C FIRST, then the tall stick down.',s:[
+  tS(tArc(19,59,12,15,320,40,30),'Start just below the grass line. Curve left like a little C to the ground.'),
+  tS(tLine(31,14,31,74),'Start high at the sky line. Go straight down past the C to the ground.')
+ ]},
+ 'e':{w:38,kw:'egg',e:'🥚',cue:'Hit the ball across the middle, then run up and around like a C!',s:[
+  tS(tJoin(tLine(8,59,30,59,12),tArc(19,59,11,15,0,-320,34)),'Start in the middle left. Go straight right, then curve up and around to the left and down.')
+ ]},
+ 'f':{w:30,kw:'fish',e:'🐟',cue:'Hook at the sky, go straight down to the ground, then cross the grass line.',s:[
+  tS(tJoin(tArc(21,23,9,9,330,180,16),tLine(12,23,12,74,20)),'Start just below the sky line on the right. Hook over left, then go straight down to the ground.'),
+  tS(tLine(4,44,24,44),'Cross straight across on the grass line.',{hbar:1,dirL:'Start on the right of the grass line and pull straight left.'})
+ ]},
+ 'g':{w:40,kw:'goat',e:'🐐',cue:'Little magic C first, then dive down to the worm line and hook left!',s:[
+  tS(tArc(19,59,12,15,320,40,30),'Start just under the grass line. Curve left like a little C to the ground.'),
+  tS(tJoin(tLine(31,44,31,80,18),tArc(20,80,11,12,0,160,18)),'Go straight down from the grass line past the ground to the worm line, and hook left.')
+ ]},
+ 'h':{w:40,kw:'hat',e:'🎩',cue:'Tall line down from the sky, then jump up and hop over to the ground.',s:[
+  tS(tLine(10,14,10,74),'Start at the sky line. Go straight down to the ground line.'),
+  tS(tJoin(tArc(20,56,10,12,180,360,18),tLine(30,56,30,74,10)),'Go up the stick, curve over the grass line to the right, and go straight down to the ground.')
+ ]},
+ 'i':{w:24,kw:'ink',e:'🖋️',cue:'Short line down from grass to ground, then tap a dot above the grass.',s:[
+  tS(tLine(12,44,12,74),'Start at the grass line. Go straight down to the ground line.'),
+  tS([[12,30],[12.5,30]],'Tap the dot floating just above the grass line.',{dot:1})
+ ]},
+ 'j':{w:26,kw:'jet',e:'✈️',cue:'Dive down to the worm line and hook left, then tap the dot above.',s:[
+  tS(tJoin(tLine(17,44,17,80,16),tArc(9,80,8,12,0,160,16)),'Start at the grass line. Go straight down to the worm line and hook left.'),
+  tS([[17,30],[17.5,30]],'Tap the dot floating just above the grass line.',{dot:1})
+ ]},
+ 'k':{w:38,kw:'kite',e:'🪁',cue:'Tall line down from sky, then a little slide in and kick down on the grass.',s:[
+  tS(tLine(10,14,10,74),'Start at the sky line. Go straight down to the ground line.'),
+  tS(tLine(29,44,10,60),'Start at the grass line on the right. Slide down and left to touch the stick.'),
+  tS(tLine(18,53,30,74),'From that spot, kick down and right to the ground line.')
+ ]},
+ 'l':{w:24,kw:'lion',e:'🦁',cue:'One tall straight line from the sky all the way to the ground.',s:[
+  tS(tLine(12,14,12,74),'Start at the sky line. Go straight down to the ground line.')
+ ]},
+ 'm':{w:52,kw:'moon',e:'🌙',cue:'Short stick down, then two smooth hills over to the right.',s:[
+  tS(tLine(8,44,8,74),'Start at the grass line. Go straight down to the ground line.'),
+  tS(tJoin(tArc(17,56,9,12,180,360,16),tLine(26,56,26,74,10)),'Curve up and over the first hill, then straight down to the ground.'),
+  tS(tJoin(tArc(35,56,9,12,180,360,16),tLine(44,56,44,74,10)),'Curve up and over the second hill, then straight down to the ground.')
+ ]},
+ 'n':{w:40,kw:'nest',e:'🪺',cue:'Short stick down, then one smooth hill over and down.',s:[
+  tS(tLine(10,44,10,74),'Start at the grass line. Go straight down to the ground line.'),
+  tS(tJoin(tArc(20,56,10,12,180,360,18),tLine(30,56,30,74,10)),'Curve up and over the hill, then straight down to the ground.')
+ ]},
+ 'o':{w:40,kw:'octopus',e:'🐙',cue:'Small circle between the grass line and the ground, starting at the top.',s:[
+  tS(tArc(20,59,12.5,15,270,-90,40),'Start at the grass line dot. Curve left, down to the ground, and back up to close it.')
+ ]},
+ 'p':{w:40,kw:'pig',e:'🐷',cue:'Dive down to the worm line first, then add the round belly on the right.',s:[
+  tS(tLine(10,44,10,92),'Start at the grass line. Go straight down past the ground to the worm line.'),
+  tS(tArc(21,59,11,15,205,515,30),'Go back up near the grass line. Curve right around the belly and close at the ground.')
+ ]},
+ 'q':{w:40,kw:'queen',e:'👑',cue:'Little magic C first, then dive straight down to the worm line.',s:[
+  tS(tArc(19,59,12,15,320,40,30),'Start just below the grass line. Curve left like a little C to the ground.'),
+  tS(tJoin(tLine(31,44,31,92,20),tLine(31,92,35,88,5)),'Start at the grass line on the right. Dive straight down to the worm line with a tiny flick right.')
+ ]},
+ 'r':{w:30,kw:'rabbit',e:'🐰',cue:'Short stick down, then curve over just a little at the grass line.',s:[
+  tS(tLine(10,44,10,74),'Start at the grass line. Go straight down to the ground line.'),
+  tS(tArc(19,55,9,11,180,320,16),'Go back up near the top of the stick and curve slightly right along the grass line.')
+ ]},
+ 's':{w:36,kw:'snake',e:'🐍',cue:'Little slithery snake curve between grass and ground.',s:[
+  tS(tJoin(tArc(18,51.5,9,7.5,325,90,18),tArc(18,66.5,9.5,7.5,270,505,18)),'Start just under the grass line on the right. Curve left, cross the middle, and curl at the ground.')
+ ]},
+ 't':{w:28,kw:'tiger',e:'🐯',cue:'Start above the grass line, go straight down, then cross right on the grass line.',s:[
+  tS(tLine(14,22,14,74),'Start above the grass line. Go straight down to the ground line.'),
+  tS(tLine(5,44,23,44),'Cross straight across on the grass line.',{hbar:1,dirL:'Start on the right side of the grass line and pull straight left.'})
+ ]},
+ 'u':{w:40,kw:'umbrella',e:'☂️',cue:'Down, curve across the ground like a smile, up to the grass, then stick down.',s:[
+  tS(tJoin(tLine(10,44,10,60,10),tArc(20,60,10,14,180,0,20),tLine(30,60,30,44,10)),'Start at the grass line. Go down, curve across the ground, and go up to the grass line.'),
+  tS(tLine(30,44,30,74),'From the top right of the curve, go straight down to the ground.')
+ ]},
+ 'v':{w:38,kw:'van',e:'🚐',cue:'Little slant down to the ground, then slant right back up to the grass.',s:[
+  tS(tLine(7,44,19,74),'Start at the grass line on the left. Slide down to the middle on the ground.'),
+  tS(tLine(19,74,31,44),'Slide up to the right grass line.')
+ ]},
+ 'w':{w:52,kw:'web',e:'🕸️',cue:'Four little slides between grass and ground: down, up, down, up.',s:[
+  tS(tLine(6,44,15,74),'Slide down to the ground line.'),
+  tS(tLine(15,74,26,46),'Slide up to the grass line in the middle.'),
+  tS(tLine(26,46,37,74),'Slide down to the ground line again.'),
+  tS(tLine(37,74,46,44),'Slide up to the right grass line.')
+ ]},
+ 'x':{w:38,kw:'fox',e:'🦊',cue:'Two tiny criss-cross slides between the grass line and the ground.',s:[
+  tS(tLine(8,44,30,74),'Start at the left grass line. Slide down and right to the ground.'),
+  tS(tLine(30,44,8,74),'Start at the right grass line. Slide down and left across the middle.')
+ ]},
+ 'y':{w:38,kw:'yellow',e:'💛',cue:'Little slide down to the ground, then a long slide down to the worm line.',s:[
+  tS(tLine(8,44,19,72),'Start at the left grass line. Slide down to the middle on the ground line.'),
+  tS(tLine(30,44,9,92),'Start at the right grass line. Slide all the way down past the ground to the worm line.')
+ ]},
+ 'z':{w:38,kw:'zebra',e:'🦓',cue:'Across the grass line, slant down to the ground left, then across the ground.',s:[
+  tS(tLine(8,44,30,44),'Go straight right along the grass line.'),
+  tS(tLine(30,44,8,74),'Slide diagonally down to the left on the ground line.'),
+  tS(tLine(8,74,30,74),'Go straight right along the ground line.')
+ ]}
+};
+
+/* Level 3: All 40 Dolch Pre-K Sight Words (4 sets of 10) */
+const SIGHT_SETS=[
+ {n:1,t:'Set 1: Starter words',w:[
+  {w:'a',e:'🍎',s:'I see a red apple.'},
+  {w:'I',e:'🙋',s:'I like to read books.'},
+  {w:'the',e:'📖',s:'The cat sat on the mat.'},
+  {w:'to',e:'➡️',s:'We walk to school.'},
+  {w:'in',e:'📦',s:'The toy is in the box.'},
+  {w:'is',e:'✨',s:'Today is a sunny day.'},
+  {w:'it',e:'🧸',s:'I found it under the bed.'},
+  {w:'me',e:'😊',s:'Please read to me.'},
+  {w:'my',e:'❤️',s:'This is my favorite book.'},
+  {w:'we',e:'👫',s:'We play together.'}
+ ]},
+ {n:2,t:'Set 2: Short Pre-K words',w:[
+  {w:'go',e:'🟢',s:'Ready, set, go!'},
+  {w:'up',e:'⬆️',s:'The balloon floats up.'},
+  {w:'and',e:'➕',s:'You and I are friends.'},
+  {w:'can',e:'💪',s:'I can write my name.'},
+  {w:'see',e:'👁️',s:'I see a big bird.'},
+  {w:'big',e:'🐘',s:'An elephant is very big.'},
+  {w:'red',e:'🔴',s:'The fire truck is red.'},
+  {w:'not',e:'🚫',s:'It is not raining today.'},
+  {w:'one',e:'1️⃣',s:'I have one hat.'},
+  {w:'two',e:'2️⃣',s:'I have two shoes.'}
+ ]},
+ {n:3,t:'Set 3: Everyday Pre-K words',w:[
+  {w:'you',e:'👉',s:'Thank you for helping.'},
+  {w:'for',e:'🎁',s:'This gift is for you.'},
+  {w:'run',e:'🏃',s:'I can run very fast.'},
+  {w:'play',e:'🛝',s:'Let us play outside.'},
+  {w:'look',e:'👀',s:'Look at the rainbow!'},
+  {w:'come',e:'👋',s:'Come and sit with me.'},
+  {w:'down',e:'⬇️',s:'The ball rolls down.'},
+  {w:'help',e:'🤝',s:'Can you help me, please?'},
+  {w:'here',e:'📍',s:'Put your book right here.'},
+  {w:'said',e:'💬',s:'Mom said good night.'}
+ ]},
+ {n:4,t:'Set 4: Bigger Pre-K words',w:[
+  {w:'jump',e:'🦘',s:'The frog can jump high.'},
+  {w:'make',e:'🎨',s:'Let us make a card.'},
+  {w:'away',e:'👋',s:'The bird flew away.'},
+  {w:'blue',e:'🔵',s:'The sky is blue.'},
+  {w:'find',e:'🔍',s:'Can you find the dot?'},
+  {w:'funny',e:'😂',s:'That is a funny joke!'},
+  {w:'three',e:'3️⃣',s:'I see three ducks.'},
+  {w:'where',e:'❓',s:'Where is my cup?'},
+  {w:'little',e:'🐭',s:'The mouse is little.'},
+  {w:'yellow',e:'🟡',s:'The sun is yellow.'}
+ ]}
+];
+const SIGHT_ALL=SIGHT_SETS.flatMap(g=>g.w.map(x=>Object.assign({set:g.n},x)));
+const UPPER_GROUPS=[{n:1,t:'A–I',letters:'ABCDEFGHI'.split('')},{n:2,t:'J–R',letters:'JKLMNOPQR'.split('')},{n:3,t:'S–Z',letters:'STUVWXYZ'.split('')}];
+const LOWER_GROUPS=[{n:1,t:'a–i',letters:'abcdefghi'.split('')},{n:2,t:'j–r',letters:'jklmnopqr'.split('')},{n:3,t:'s–z',letters:'stuvwxyz'.split('')}];
+const TRACE_TOTAL=26+26+SIGHT_ALL.length;
+
 </script>
 <script id="app">
 /* ===== APP ===== */
@@ -515,10 +821,19 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const AVATARS=['🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐳','🐰','🐻','🦉','🐝'];
-const PKEY='readtogether.v1',VKEY='readtogether.voice.v1',BKEY='readtogether.bedtime.v1';
+const PKEY='readtogether.v1',VKEY='readtogether.voice.v1';
 
 /* ---- progress ---- */
-function mk(n,a){return {name:n,av:a,sounds:{},tricky:{},stories:{},found:{},greetings:{},bedtime:{},stars:0};}
+function inferHand(name){
+ const n=String(name||'');
+ if(/mitansh/i.test(n))return 'left';
+ if(/moksh/i.test(n))return 'right';
+ return 'right';
+}
+function mk(n,a,h){
+ const hand=(h==='left'||h==='right')?h:inferHand(n);
+ return {name:n,av:a,hand:hand,handSet:!!h,sounds:{},tricky:{},stories:{},found:{},greetings:{},bedtime:{},tracing:{},stars:0};
+}
 function normKid(k){
  k.sounds=(k.sounds&&typeof k.sounds==='object')?k.sounds:{};
  k.tricky=(k.tricky&&typeof k.tricky==='object')?k.tricky:{};
@@ -526,12 +841,15 @@ function normKid(k){
  k.found=(k.found&&typeof k.found==='object')?k.found:{};
  k.greetings=(k.greetings&&typeof k.greetings==='object')?k.greetings:{};
  k.bedtime=(k.bedtime&&typeof k.bedtime==='object')?k.bedtime:{};
+ k.tracing=(k.tracing&&typeof k.tracing==='object')?k.tracing:{};
  k.stars=+k.stars||0;
  k.name=String(k.name||'Child');
  k.av=k.av||'🦊';
+ if(k.hand!=='left'&&k.hand!=='right'){k.hand=inferHand(k.name);k.handSet=false;}
+ else{k.handSet=k.handSet!==false;}
  return k;
 }
-function defState(){return {cur:0,kids:[mk('Child 1','🦊'),mk('Child 2','🐼')]};}
+function defState(){return {cur:0,kids:[mk('Mitansh','🦊','left'),mk('Moksh','🐼','right')]};}
 function load(){try{const j=JSON.parse(localStorage.getItem(PKEY));if(j&&Array.isArray(j.kids)&&j.kids.length===2){j.kids=j.kids.map(normKid);j.cur=j.cur===1?1:0;return j;}}catch(e){}return defState();}
 let P=load();
 function save(){try{localStorage.setItem(PKEY,JSON.stringify(P));}catch(e){}}
@@ -541,15 +859,6 @@ const kid=()=>P.kids[P.cur];
 let VS={voice:'',rate:0.8,auto:true};
 try{const v=JSON.parse(localStorage.getItem(VKEY));if(v)VS=Object.assign(VS,v);}catch(e){}
 function saveVS(){try{localStorage.setItem(VKEY,JSON.stringify(VS));}catch(e){}}
-
-/* ---- bedtime settings (default 0.50 = >30% slower than old 0.72 story rate!) ---- */
-let BS={rate:0.50,lullaby:'musicbox',vol:0.22,keepMusic:true,dim:0.12};
-try{const b=JSON.parse(localStorage.getItem(BKEY));if(b)BS=Object.assign(BS,b);}catch(e){}
-BS.rate=Math.min(0.75,Math.max(0.42,+BS.rate||0.50));
-BS.vol=Math.min(0.6,Math.max(0,+BS.vol||0.22));
-BS.dim=Math.min(0.6,Math.max(0,+BS.dim||0.12));
-function saveBS(){try{localStorage.setItem(BKEY,JSON.stringify(BS));}catch(e){}}
-
 const SS='speechSynthesis' in window&&'SpeechSynthesisUtterance' in window;
 let VOICES=[],VOICE=null;
 function langRank(l){l=(l||'').replace('_','-');return /^en-US$/i.test(l)?0:/^en-GB$/i.test(l)?1:/^en-AU$/i.test(l)?2:3;}
@@ -571,7 +880,7 @@ function say1(text,rate,pitch){
  let done=false;let t=null;
  const fin=()=>{if(!done){done=true;clearTimeout(t);res();}};
  u.onend=fin;u.onerror=fin;
- t=setTimeout(fin,Math.max(2200,text.length*320/u.rate));
+ t=setTimeout(fin,Math.max(1800,text.length*260/u.rate));
  speechSynthesis.speak(u);
  });
 }
@@ -585,228 +894,149 @@ async function speakSeq(parts){
  if(my!==TOK)return false;
  if(typeof p==='number'){await sleep(p);continue;}
  const o=typeof p==='string'?{t:p}:p;
- await say1(o.t,o.r?VS.rate*o.r:VS.rate,o.p);
+ await say1(o.t,o.r?VS.rate*o.r:VS.rate);
  }
  return my===TOK;
 }
 const speak=t=>speakSeq([t]);
-function stopSpeech(){TOK++;if(SS)speechSynthesis.cancel();LULLABY.duck(false);}
+function stopSpeech(){
+ TOK++;
+ if(SS)speechSynthesis.cancel();
+ document.querySelectorAll('.wchip.hl,.hl-bed').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
+}
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LBY=Object.fromEntries(LETTERS.map(l=>[l.id,l]));
 const GBY=Object.fromEntries(GREETINGS.map(x=>[x.id,x]));
-const BBY=Object.fromEntries(BEDTIME.map(x=>[x.id,x]));
+const BTBY=Object.fromEntries(BEDTIME.map(x=>[x.id,x]));
 const fillName=s=>s.replace(/\{name\}/g,kid().name);
 function slowParts(w){return [{t:w,r:.55},500,{t:w,r:1}];}
 function hearParts(x){return [{t:x.word,r:.55},600,{t:x.word,r:1}];}
 function sameParts(x){const e=x.ex,tail=x.pos==='start'?'They all start with the same sound.':x.pos==='end'?'They all end with the same sound.':'They all have the same sound in the middle.';return [e[0]+', '+e[1]+', '+e[2]+'. '+tail];}
 
-/* ---- Web Audio Lullaby Synthesizer (100% offline, warm low-pass music box) ---- */
-const NOTE_HZ={
- C3:130.81,D3:146.83,E3:164.81,F3:174.61,G3:196.00,A3:220.00,Bb3:233.08,B3:246.94,
- C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392.00,A4:440.00,Bb4:466.16,B4:493.88,
- C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99,A5:880.00
-};
-const LULLABY_TRACKS={
- musicbox:{
-  name:'Twinkle Box',
-  beatMs:1120,
-  notes:[
-   ['F4',1],['F4',1],['C5',1],['C5',1],['D5',1],['D5',1],['C5',2],
-   ['Bb4',1],['Bb4',1],['A4',1],['A4',1],['G4',1],['G4',1],['F4',2],
-   ['C5',1],['C5',1],['Bb4',1],['Bb4',1],['A4',1],['A4',1],['G4',2],
-   ['C5',1],['C5',1],['Bb4',1],['Bb4',1],['A4',1],['A4',1],['G4',2],
-   ['F4',1],['F4',1],['C5',1],['C5',1],['D5',1],['D5',1],['C5',2],
-   ['Bb4',1],['Bb4',1],['A4',1],['A4',1],['G4',1],['G4',1],['F4',2]
-  ],
-  bass:{0:'F3',8:'Bb3',14:'F3',16:'C3',24:'F3',32:'F3',40:'Bb3',46:'F3'}
- },
- cradle:{
-  name:'Cradle Hum',
-  beatMs:1180,
-  notes:[
-   ['E4',1],['E4',1],['G4',2],['E4',1],['E4',1],['G4',2],
-   ['E4',1],['G4',1],['C5',1.5],['B4',0.5],['A4',1],['A4',1],['G4',2],
-   ['D4',1],['E4',1],['F4',1],['D4',1],['D4',1],['E4',1],['F4',2],
-   ['D4',1],['F4',1],['B4',1],['A4',1],['G4',1],['B4',1],['C5',2]
-  ],
-  bass:{0:'C3',4:'C3',8:'C3',12:'F3',16:'G3',22:'G3',26:'C3'}
- },
- starlight:{
-  name:'Starlight Pad',
-  beatMs:1900,
-  notes:[
-   ['C4',2],['G4',2],['E4',2],['A4',2],
-   ['F4',2],['C5',2],['G4',2],['D4',2],
-   ['E4',2],['B4',2],['C4',4]
-  ],
-  bass:{0:'C3',4:'A3',8:'F3',12:'G3',16:'C3'}
- }
-};
-const LULLABY=(()=>{
- let ctx=null,master=null,filter=null,timer=null,playing=false,trackId='musicbox',stepIdx=0,ducked=false,fadeTimer=null;
- function ensureCtx(){
+/* ---- gentle offline Web Audio chimes for tracing ---- */
+let ACTX=null;
+function unlockAudio(){
+ try{
   const AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC)return false;
-  if(!ctx){
-   ctx=new AC();
-   filter=ctx.createBiquadFilter();
-   filter.type='lowpass';filter.frequency.value=920;filter.Q.value=0.7;
-   master=ctx.createGain();
-   master.gain.value=0.0001;
-   filter.connect(master);master.connect(ctx.destination);
+  if(AC){
+   if(!ACTX)ACTX=new AC();
+   if(ACTX.state==='suspended')ACTX.resume().catch(()=>{});
   }
-  if(ctx.state==='suspended'){ctx.resume().catch(()=>{});}
-  return true;
- }
- function targetGain(){return Math.max(0.0001,BS.vol*(ducked?0.68:1.0));}
- function applyGain(ramp){
-  if(!ctx||!master||!playing)return;
-  const now=ctx.currentTime;
-  master.gain.cancelScheduledValues(now);
-  master.gain.setValueAtTime(Math.max(0.0001,master.gain.value),now);
-  master.gain.exponentialRampToValueAtTime(targetGain(),now+(ramp||0.5));
- }
- function playTone(hz,durSec,vel,isBass){
-  if(!ctx||!filter)return;
-  const now=ctx.currentTime;
-  const o1=ctx.createOscillator();
-  const o2=ctx.createOscillator();
-  const g=ctx.createGain();
-  o1.type=isBass?'sine':'sine';
-  o2.type='triangle';
-  o1.frequency.setValueAtTime(hz,now);
-  o2.frequency.setValueAtTime(isBass?hz*1.5:hz*2,now);
-  const g2=ctx.createGain();
-  g2.gain.value=isBass?0.08:0.12;
-  o1.connect(g);o2.connect(g2);g2.connect(g);g.connect(filter);
-  const peak=vel||0.3;
-  const atk=isBass?0.55:0.085;
-  const rel=Math.max(1.2,durSec*(isBass?2.4:1.9));
-  g.gain.setValueAtTime(0.0001,now);
-  g.gain.linearRampToValueAtTime(peak,now+atk);
-  g.gain.exponentialRampToValueAtTime(0.0001,now+atk+rel);
-  o1.start(now);o2.start(now);
-  o1.stop(now+atk+rel+0.08);o2.stop(now+atk+rel+0.08);
- }
- function tick(){
-  if(!playing)return;
-  const tr=LULLABY_TRACKS[trackId]||LULLABY_TRACKS.musicbox;
-  if(stepIdx>=tr.notes.length)stepIdx=0;
-  const [nName,beats]=tr.notes[stepIdx];
-  const hz=NOTE_HZ[nName];
-  if(hz)playTone(hz,(beats*tr.beatMs)/1000,0.34,false);
-  const bName=tr.bass[stepIdx];
-  if(bName&&NOTE_HZ[bName])playTone(NOTE_HZ[bName],(tr.beatMs*4)/1000,0.16,true);
-  stepIdx=(stepIdx+1)%tr.notes.length;
-  timer=setTimeout(tick,beats*tr.beatMs);
- }
- function start(id){
-  if(id==='off'){stop();return;}
-  trackId=LULLABY_TRACKS[id]?id:'musicbox';
-  if(!ensureCtx())return;
-  if(playing){clearTimeout(timer);stepIdx=0;applyGain(0.4);tick();return;}
-  playing=true;stepIdx=0;
-  applyGain(1.1);
-  tick();
-  updateMusicUI();
- }
- function stop(slowFade){
-  clearTimeout(timer);timer=null;clearTimeout(fadeTimer);fadeTimer=null;
-  if(!playing){updateMusicUI();return;}
-  playing=false;
-  if(ctx&&master){
-   const now=ctx.currentTime;
-   const dur=slowFade?2.4:0.9;
-   master.gain.cancelScheduledValues(now);
-   master.gain.setValueAtTime(Math.max(0.0001,master.gain.value),now);
-   master.gain.exponentialRampToValueAtTime(0.0001,now+dur);
+ }catch(e){}
+ try{ensureAudio();}catch(e){}
+}
+function trChime(kind,stepIdx){
+ try{
+  if(!ACTX)return;
+  if(ACTX.state==='suspended')ACTX.resume();
+  const now=ACTX.currentTime;
+  const playTone=(freq,start,dur,vol)=>{
+   const o=ACTX.createOscillator(),g=ACTX.createGain();
+   o.type='sine';o.frequency.setValueAtTime(freq,start);
+   g.gain.setValueAtTime(0.001,start);
+   g.gain.exponentialRampToValueAtTime(vol,start+0.02);
+   g.gain.exponentialRampToValueAtTime(0.001,start+dur);
+   o.connect(g);g.connect(ACTX.destination);
+   o.start(start);o.stop(start+dur+0.02);
+  };
+  if(kind==='stroke'){
+   const f=523.25+((stepIdx||0)%5)*58;
+   playTone(f,now,0.18,0.11);
+  }else if(kind==='letter'){
+   playTone(523.25,now,0.16,0.11);
+   playTone(659.25,now+0.11,0.22,0.11);
+  }else if(kind==='done'){
+   playTone(523.25,now,0.16,0.12);
+   playTone(659.25,now+0.11,0.16,0.12);
+   playTone(783.99,now+0.22,0.32,0.13);
+  }else if(kind==='nudge'){
+   playTone(260,now,0.12,0.06);
   }
-  updateMusicUI();
- }
- function setVol(v){BS.vol=Math.min(0.6,Math.max(0,+v||0));saveBS();applyGain(0.25);}
- function duck(on){ducked=!!on;applyGain(on?0.35:0.7);}
- function isPlaying(){return playing;}
- function setSleepTimer(min){
-  clearTimeout(fadeTimer);fadeTimer=null;
-  if(!min||!playing)return;
-  fadeTimer=setTimeout(()=>stop(true),min*60000);
- }
- return {start,stop,setVol,duck,isPlaying,ensureCtx,setSleepTimer};
-})();
-function updateMusicUI(){
- const b=$('#bsMusicBtn');
- if(b){b.classList.toggle('on',LULLABY.isPlaying());b.textContent=LULLABY.isPlaying()?'🎵 Lullaby: On':'🔇 Lullaby: Off';}
+ }catch(e){}
 }
 
-/* ---- Cozy SVG Storybook Art (100% inline offline) ---- */
-function bsArt(id){
- if(id==='milo')return `<svg viewBox="0 0 320 180" role="img" aria-label="Little mouse sleeping under the moon">
-  <defs><radialGradient id="mg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff4bd"/><stop offset="100%" stop-color="#ffd97d" stop-opacity="0"/></radialGradient></defs>
-  <circle cx="248" cy="48" r="46" fill="url(#mg)" opacity=".55"/>
-  <path d="M254 22a24 24 0 1 0 16 40 19 19 0 1 1-16-40z" fill="#fff2b8"/>
-  <rect x="26" y="132" width="268" height="18" rx="9" fill="#3a4475"/>
-  <ellipse cx="160" cy="118" rx="74" ry="30" fill="#5c6fb5"/>
-  <rect x="86" y="114" width="148" height="32" rx="16" fill="#d96b6b"/>
-  <circle cx="118" cy="100" r="14" fill="#d6d9e6"/><circle cx="118" cy="100" r="8" fill="#f0b6c2"/>
-  <circle cx="146" cy="96" r="14" fill="#d6d9e6"/><circle cx="146" cy="96" r="8" fill="#f0b6c2"/>
-  <ellipse cx="136" cy="114" rx="22" ry="16" fill="#cfd3e2"/>
-  <path d="M126 112q4 4 8 0" stroke="#2f3554" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <path d="M140 112q4 4 8 0" stroke="#2f3554" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <circle cx="137" cy="119" r="3" fill="#e894a3"/>
-  <ellipse cx="198" cy="134" rx="16" ry="9" fill="#c94a4a"/>
-  <ellipse cx="182" cy="138" rx="14" ry="8" fill="#e05a5a"/>
-  <text x="64" y="64" font-size="18" fill="#ffe699" opacity=".8">z</text>
-  <text x="80" y="48" font-size="24" fill="#ffe699" opacity=".9">z</text>
- </svg>`;
- if(id==='pip')return `<svg viewBox="0 0 320 180" role="img" aria-label="Friendly spider resting on a dewdrop web">
-  <path d="M16 32 Q110 10 304 42" stroke="#46578f" stroke-width="8" fill="none" stroke-linecap="round"/>
-  <line x1="160" y1="24" x2="160" y2="86" stroke="#c8d8ff" stroke-width="2" opacity=".7"/>
-  <path d="M88 30 Q160 112 232 35" stroke="#c8d8ff" stroke-width="1.6" fill="none" opacity=".55"/>
-  <path d="M108 58 Q160 132 212 60" stroke="#c8d8ff" stroke-width="1.6" fill="none" opacity=".55"/>
-  <path d="M126 82 Q160 146 194 82" stroke="#c8d8ff" stroke-width="1.6" fill="none" opacity=".5"/>
-  <circle cx="108" cy="60" r="3.5" fill="#d9ecff"/><circle cx="212" cy="62" r="3.5" fill="#d9ecff"/><circle cx="196" cy="96" r="3" fill="#fff3bf"/>
-  <g stroke="#293a6e" stroke-width="4" fill="none" stroke-linecap="round">
-   <path d="M140 98 Q122 92 118 110"/><path d="M138 106 Q120 112 122 128"/>
-   <path d="M180 98 Q198 92 202 110"/><path d="M182 106 Q200 112 198 128"/>
-  </g>
-  <circle cx="160" cy="100" r="22" fill="#c94b4b"/>
-  <path d="M142 86 Q160 68 178 86 Z" fill="#3a66b8"/>
-  <ellipse cx="160" cy="86" rx="20" ry="5" fill="#5281d6"/>
-  <circle cx="160" cy="68" r="4" fill="#ffe699"/>
-  <path d="M149 101q5 4 9 0" stroke="#1e223d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <path d="M162 101q5 4 9 0" stroke="#1e223d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <path d="M153 111q7 5 14 0" stroke="#ffd97d" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-  <circle cx="256" cy="134" r="4" fill="#ffe699" opacity=".6"/><circle cx="272" cy="128" r="3" fill="#ffe699" opacity=".45"/><circle cx="62" cy="130" r="3.5" fill="#ffe699" opacity=".5"/>
- </svg>`;
- if(id==='cloud')return `<svg viewBox="0 0 320 180" role="img" aria-label="Sleepy cloud resting under a crescent moon">
-  <defs><radialGradient id="cg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff4c4"/><stop offset="100%" stop-color="#ffd97d" stop-opacity="0"/></radialGradient></defs>
-  <circle cx="232" cy="48" r="44" fill="url(#cg)" opacity=".6"/>
-  <path d="M236 22a22 22 0 1 0 16 38 17 17 0 1 1-16-38z" fill="#fff3c4"/>
-  <circle cx="88" cy="46" r="2.8" fill="#ffe699"/><circle cx="134" cy="30" r="2.2" fill="#fff"/>
-  <circle cx="58" cy="84" r="2" fill="#ffe699"/><circle cx="274" cy="96" r="2.5" fill="#ffe699"/>
-  <g fill="#e9efff">
-   <circle cx="118" cy="108" r="28"/><circle cx="156" cy="92" r="36"/>
-   <circle cx="196" cy="106" r="30"/><rect x="114" y="106" width="84" height="30" rx="15"/>
-  </g>
-  <path d="M138 106q6 6 12 0" stroke="#475580" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <path d="M164 106q6 6 12 0" stroke="#475580" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <path d="M150 120q7 5 14 0" stroke="#c98080" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <ellipse cx="128" cy="116" rx="8" ry="4" fill="#f3c4cb" opacity=".75"/><ellipse cx="186" cy="116" rx="8" ry="4" fill="#f3c4cb" opacity=".75"/>
- </svg>`;
- return `<svg viewBox="0 0 320 180" role="img" aria-label="Firefly glowing gently over a calm leaf">
-  <defs><radialGradient id="fg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff4b0"/><stop offset="45%" stop-color="#ffd966" stop-opacity=".5"/><stop offset="100%" stop-color="#ffd966" stop-opacity="0"/></radialGradient></defs>
-  <path d="M52 146 Q155 110 268 136 Q180 162 52 146Z" fill="#2e6b58"/>
-  <path d="M62 144 Q158 124 258 136" stroke="#4e9e82" stroke-width="2.2" fill="none"/>
-  <circle cx="164" cy="96" r="56" fill="url(#fg)"/>
-  <ellipse cx="144" cy="74" rx="22" ry="11" transform="rotate(-24 144 74)" fill="#d6e4ff" opacity=".65"/>
-  <ellipse cx="182" cy="74" rx="22" ry="11" transform="rotate(24 182 74)" fill="#d6e4ff" opacity=".65"/>
-  <ellipse cx="164" cy="98" rx="18" ry="22" fill="#ffe87c"/>
-  <circle cx="164" cy="78" r="12" fill="#3a3350"/>
-  <path d="M158 77q2 3 4 0" stroke="#fff3c4" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <path d="M166 77q2 3 4 0" stroke="#fff3c4" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <circle cx="88" cy="64" r="3" fill="#ffe885" opacity=".7"/><circle cx="242" cy="76" r="3.5" fill="#ffe885" opacity=".55"/>
- </svg>`;
+/* ---- offline Web Audio lullaby synthesizer ---- */
+const ACtx=window.AudioContext||window.webkitAudioContext;
+let LULL={ctx:null,master:null,timer:null,track:'off',vol:0.35,step:0,sleepEnd:0,sleepTick:null,sleepMins:0,fadeTimer:null};
+function ensureAudio(){
+ if(!ACtx)return null;
+ if(!LULL.ctx){LULL.ctx=new ACtx();LULL.master=LULL.ctx.createGain();LULL.master.gain.value=LULL.vol;LULL.master.connect(LULL.ctx.destination);}
+ if(LULL.ctx.state==='suspended')LULL.ctx.resume().catch(()=>{});
+ return LULL.ctx;
 }
+function playTone(freq,dur,type,gainVal,attack,release,cutoff){
+ const ctx=LULL.ctx;if(!ctx||!LULL.master)return;
+ const now=ctx.currentTime;
+ const osc=ctx.createOscillator(),g=ctx.createGain();
+ osc.type=type||'sine';osc.frequency.setValueAtTime(freq,now);
+ g.gain.setValueAtTime(0.0001,now);
+ g.gain.exponentialRampToValueAtTime(Math.max(0.0002,gainVal||0.18),now+(attack||0.04));
+ g.gain.exponentialRampToValueAtTime(0.0001,now+Math.max(dur,(attack||0.04)+(release||0.4)));
+ if(cutoff){
+  const flt=ctx.createBiquadFilter();flt.type='lowpass';flt.frequency.value=cutoff;
+  osc.connect(flt);flt.connect(g);
+ }else{osc.connect(g);}
+ g.connect(LULL.master);
+ osc.start(now);osc.stop(now+dur+0.12);
+}
+function stopLullaby(){
+ if(LULL.timer){clearInterval(LULL.timer);LULL.timer=null;}
+ if(LULL.fadeTimer){clearTimeout(LULL.fadeTimer);LULL.fadeTimer=null;}
+ LULL.track='off';
+}
+function startLullaby(track){
+ stopLullaby();
+ LULL.track=track;
+ if(track==='off')return;
+ const ctx=ensureAudio();if(!ctx)return;
+ LULL.master.gain.cancelScheduledValues(ctx.currentTime);
+ LULL.master.gain.setValueAtTime(LULL.vol,ctx.currentTime);
+ LULL.step=0;
+ if(track==='twinkle'){
+  const notes=[261.63,261.63,392,392,440,440,392,0,349.23,349.23,329.63,329.63,293.66,293.66,261.63,0];
+  const tick=()=>{const f=notes[LULL.step%notes.length];if(f){playTone(f,1.5,'sine',0.2,0.03,1.2,1800);playTone(f*2,0.9,'triangle',0.06,0.02,0.7,2400);}LULL.step++;};
+  tick();LULL.timer=setInterval(tick,950);
+ }else if(track==='cradle'){
+  const notes=[196,246.94,293.66,246.94,220,261.63,329.63,261.63];
+  const tick=()=>{const f=notes[LULL.step%notes.length];playTone(f,2.6,'sine',0.22,0.45,1.7,700);if(LULL.step%4===0)playTone(f/2,3.4,'sine',0.16,0.6,2.1,420);LULL.step++;};
+  tick();LULL.timer=setInterval(tick,1650);
+ }else if(track==='starlight'){
+  const chords=[[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,349.23]];
+  const tick=()=>{const ch=chords[LULL.step%chords.length];ch.forEach((f,i)=>playTone(f,5.2,i===0?'sine':'triangle',0.09,1.2,3.2,850));LULL.step++;};
+  tick();LULL.timer=setInterval(tick,4800);
+ }
+}
+function setLullVol(v){
+ LULL.vol=Math.max(0,Math.min(1,v));
+ if(LULL.ctx&&LULL.master){LULL.master.gain.setTargetAtTime(LULL.vol,LULL.ctx.currentTime,0.08);}
+}
+function clearSleepTimer(){
+ if(LULL.sleepTick){clearInterval(LULL.sleepTick);LULL.sleepTick=null;}
+ LULL.sleepEnd=0;LULL.sleepMins=0;
+}
+function setSleepTimer(mins){
+ clearSleepTimer();
+ LULL.sleepMins=mins;
+ if(!mins)return;
+ LULL.sleepEnd=Date.now()+mins*60000;
+ LULL.sleepTick=setInterval(()=>{
+  const rem=LULL.sleepEnd-Date.now();
+  const el=$('#bt-tdisp');
+  if(rem<=0){
+   clearSleepTimer();stopSpeech();
+   if(LULL.ctx&&LULL.master){
+    LULL.master.gain.cancelScheduledValues(LULL.ctx.currentTime);
+    LULL.master.gain.setTargetAtTime(0.0001,LULL.ctx.currentTime,1.2);
+    LULL.fadeTimer=setTimeout(()=>{stopLullaby();if(U.tab==='bedtime')go();},4200);
+   }else{stopLullaby();}
+   if(el)el.textContent='Sweet dreams';
+   return;
+  }
+  if(el)el.textContent=fmtTime(rem);
+ },1000);
+}
+function fmtTime(ms){const s=Math.max(0,Math.ceil(ms/1000));const m=Math.floor(s/60);const r=s%60;return m+':'+(r<10?'0':'')+r;}
+function setDim(pct){U.btDim=Math.max(0,Math.min(80,pct));const ov=$('#btdim');if(ov)ov.style.opacity=(U.btDim/100).toFixed(2);}
 
 /* ---- toast ---- */
 function toast(msg,soft){const d=document.createElement('div');d.className='toast'+(soft?' soft':'');d.setAttribute('role','status');d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),1000);}
@@ -816,7 +1046,8 @@ function gentle(){toast('Try again 🙂',true);speakSeq(['Try again']);}
 function star(n){kid().stars+=n||1;save();hdr();}
 
 /* ---- UI state ---- */
-const U={tab:'start',ddOpen:false,grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,glv:0,gsel:null,bsLv:0,bsId:null,bsPage:0,bsHl:-1,bsPlaying:false,bsFs:false,bsWordIdx:null,bsTimer:'0',story:null,turn:false,slow:false,gm:null,G:null,bk:''};
+const U={tab:'start',ddOpen:false,grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,glv:0,gsel:null,btlv:0,btsel:null,btFull:false,btDim:0,story:null,turn:false,slow:false,gm:null,G:null,bk:'',
+ trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:kid().hand,trLhBar:kid().hand==='left'};
 const TABS=[
  ['start','Start here','🏠'],
  ['letters','Letter sounds','🔤'],
@@ -824,7 +1055,7 @@ const TABS=[
  ['fam','Word families','👪'],
  ['tricky','Tricky words','⭐'],
  ['vocab','Words and meanings','🖼️'],
- ['learn','Learning','📚',[['greet','Greetings','👋'],['bedtime','Bedtime stories','🌙']]],
+ ['learn','Learning','📚',[['greet','Greetings','👋'],['bedtime','Bedtime stories','🌙'],['trace','Tracing','✏️']]],
  ['read','Read sentences','📖'],
  ['games','Games','🎮'],
  ['prog','Progress','🏆']
@@ -851,20 +1082,26 @@ function taught(){const s=knownSingles();if(s.size<6){U.defaultTaught=true;retur
 function decodable(w,set){return w.split('').every(c=>set.has(c));}
 
 /* ---- sections ---- */
-const START_TEXT='Welcome. Phonics means teaching a child the sounds that letters make, so they can blend the sounds to read words. Each day, take about fifteen minutes. Two minutes to review. Five minutes for one new sound. Five minutes to blend and read. Three minutes for a game. Listen to the voice and copy it. Praise effort, and stop while it is still fun. Move on when the child knows a set four days in a row. Many children start to read between five and seven. If you have ongoing worries, talk to their teacher or doctor.';
+const START_TEXT='Welcome. Phonics means teaching a child the sounds that letters make, so they can blend the sounds to read words. Each day, take about fifteen minutes. Two minutes to review. Five minutes for one new sound. Five minutes to blend and read. Three minutes for a game. You can also visit the Learning menu for Greetings, Bedtime stories, and Tracing. Listen to the voice and copy it. Praise effort, and stop while it is still fun. Move on when the child knows a set four days in a row. Many children start to read between five and seven. If you have ongoing worries, talk to their teacher or doctor.';
 function rStart(){
  const k=kid();
  return `<h2>Start here</h2>
  <div class="tip"><b>Parent guide.</b> The computer voice is your model. Tap any speaker button and copy what you hear, then let your child copy it. You do not need to know the sounds yourself.
  <div class="row" style="justify-content:flex-start"><button class="spk" data-a="say" data-t="${esc(START_TEXT)}" aria-label="Listen to the whole parent guide">🔊 Listen to the guide</button></div></div>
- <div class="panel"><h3>What is phonics?</h3><p>Phonics teaches the sounds that letters make, then how to blend sounds into words. First sounds, then blending, then word families, then tricky words, then meanings, then everyday greetings, gentle bedtime stories, and reading little stories.</p></div>
- <div class="panel"><h3>The daily 15 minutes</h3><ul><li><b>2 minutes:</b> Greeting of the day (Learning → Greetings) plus quick review (Letter sounds, Tricky words).</li><li><b>5 minutes:</b> one new sound (Letter sounds). Hear it, say it, Got it.</li><li><b>5 minutes:</b> blend and read (Blend it, Word families, Read sentences).</li><li><b>3 minutes:</b> a game (Games), and wind down at night with Learning → Bedtime stories.</li></ul></div>
+ <div class="panel"><h3>What is phonics?</h3><p>Phonics teaches the sounds that letters make, then how to blend sounds into words. First sounds, then blending, then word families, then tricky words, then meanings, then everyday greetings, tracing letters and sight words, reading little stories, and calm bedtime stories.</p></div>
+ <div class="panel"><h3>The daily 15 minutes</h3><ul><li><b>2 minutes:</b> Greeting of the day or a tracing letter (Learning → Greetings / Tracing) plus quick review (Letter sounds, Tricky words).</li><li><b>5 minutes:</b> one new sound (Letter sounds). Hear it, say it, Got it.</li><li><b>5 minutes:</b> blend and read (Blend it, Word families, Read sentences).</li><li><b>3 minutes:</b> a game (Games), and wind down at night with Learning → Bedtime stories.</li></ul></div>
  <div class="panel"><h3>How to say sounds</h3><p>The computer voice cannot say a sound on its own, so it says words that share the sound. Listen to the words, notice the sound they share, and stretch just that sound with your child.</p>
  <p>Every sound has a How to say it box with notes about the mouth and the common mistakes, and a Listen button. Keep your own sounds short and clean, and do not add an extra vowel at the end.</p></div>
  <div class="panel"><h3>Praise effort, and stop while it is fun</h3><p>Say "I like how you tried." Short and happy sessions work better than long ones. Move on to the next group when the child knows the current one four days in a row.</p></div>
  <div class="panel"><h3>A gentle note</h3><p>Many children start reading between 5 and 7. Every child is different. If you have ongoing worries, it is worth raising them with their teacher or pediatrician.</p></div>
- <div class="panel"><h3>Who is learning today?</h3><div class="row" style="justify-content:flex-start">${P.kids.map((c,i)=>`<button data-a="kid" data-i="${i}" class="chip ${i===P.cur?'on':''}">${c.av} ${esc(c.name)}</button>`).join('')}</div>
+ <div class="panel"><h3>Who is learning today?</h3><div class="row" style="justify-content:flex-start">${P.kids.map((c,i)=>`<button data-a="kid" data-i="${i}" class="chip ${i===P.cur?'on':''}">${c.av} ${esc(c.name)} (${c.hand==='left'?'Left':'Right'} hand)</button>`).join('')}</div>
  <p><label for="nm">Name</label><br><input class="nm" id="nm" maxlength="20" value="${esc(k.name)}" data-a-in="name"></p>
+ <p>Default writing hand (for Tracing):</p>
+ <div class="row" style="justify-content:flex-start">
+  <button type="button" class="chip ${k.hand==='left'?'on':''}" data-a="defhand" data-v="left">✋ Left hand</button>
+  <button type="button" class="chip ${k.hand==='right'?'on':''}" data-a="defhand" data-v="right">🤚 Right hand</button>
+ </div>
+ <p class="note">Tracing switches automatically to ${esc(k.name)}'s default hand and moves buttons away from the writing wrist.</p>
  <p>Picture:</p><div class="avs row" style="justify-content:flex-start">${AVATARS.map(a=>`<button data-a="avatar" data-v="${a}" class="${a===k.av?'on':''}" aria-label="Choose ${a}">${a}</button>`).join('')}</div>
  <p class="note">Progress is saved for each child in this browser only. No accounts, no tracking.</p></div>`;
 }
@@ -1012,174 +1249,703 @@ function rGreet(){
  return h;
 }
 
-/* ---- Bedtime Stories (Level 1 + Level 2, >=30% slower, Web Audio lullaby, Full Screen + Dimmer) ---- */
-function bsWordsHtml(raw){
- return fillName(raw).split(' ').map(tok=>{
-  const clean=tok.replace(/[^a-zA-Z']/g,'');
-  return `<span class="bs-word" data-a="bsword" data-w="${esc(clean)}">${esc(tok)}</span>`;
- }).join(' ');
-}
-function bsSpeedLabel(r){
- const pctSlow=Math.round((1 - r/0.72)*100);
- if(r<=0.46)return 'Extra sleepy ('+pctSlow+'% slower)';
- if(r<=0.52)return 'Sleepy ('+pctSlow+'% slower)';
- if(r<=0.60)return 'Gentle ('+pctSlow+'% slower)';
- return 'Calm ('+(pctSlow>0?pctSlow+'% slower':'regular')+')';
-}
+/* ---- Bedtime stories ---- */
 function rBedtime(){
- if(!U.bsId){
-  const lvs=[1,2].filter(lv=>U.bsLv===0||U.bsLv===lv);
-  return `<h2>🌙 Bedtime stories</h2>${tip('bedtime')}
-  <div class="chips" role="group" aria-label="Bedtime levels">
-   <button class="chip ${U.bsLv===0?'on':''}" data-a="bslv" data-n="0">All levels</button>
-   <button class="chip ${U.bsLv===1?'on':''}" data-a="bslv" data-n="1">Level 1: Extra gentle</button>
-   <button class="chip ${U.bsLv===2?'on':''}" data-a="bslv" data-n="2">Level 2: Calm &amp; cozy</button>
+ const list=BEDTIME.filter(x=>U.btlv===0||x.lv===U.btlv);
+ const doneCnt=BEDTIME.filter(x=>kid().bedtime[x.id]).length;
+ const sel=U.btsel&&BTBY[U.btsel];
+ const timerTxt=LULL.sleepEnd?fmtTime(LULL.sleepEnd-Date.now()):'Off';
+ let inner=`<div class="bt-stars" aria-hidden="true">✦ · 🌙 · ✧ · ⭐ · ✦</div>
+ <h2 style="text-align:center">Bedtime stories</h2>
+ <div class="bt-ctrl" role="group" aria-label="Lullaby and sleep controls">
+  <span><b>Lullaby:</b></span>
+  ${LULLABIES.map(m=>`<button class="chip ${LULL.track===m.id?'on':''}" data-a="lull" data-m="${m.id}" aria-pressed="${LULL.track===m.id}">${m.e} ${m.name}</button>`).join('')}
+  <label>Vol <input type="range" id="btvol" min="0" max="1" step="0.05" value="${LULL.vol}" aria-label="Lullaby volume"></label>
+ </div>
+ <div class="bt-ctrl" role="group" aria-label="Timer and screen dimmer">
+  <span><b>Sleep timer:</b></span>
+  ${[0,5,10,15,20].map(m=>`<button class="chip ${LULL.sleepMins===m?'on':''}" data-a="bttimer" data-m="${m}">${m?m+'m':'Off'}</button>`).join('')}
+  <span class="bt-timer" id="bt-tdisp" aria-live="polite">${timerTxt}</span>
+  <label>Dim <input type="range" id="btdimr" min="0" max="80" step="5" value="${U.btDim}" aria-label="Screen dimmer"></label>
+  <button data-a="btfull" aria-pressed="${U.btFull}">${U.btFull?'✕ Exit full screen':'⛶ Full screen'}</button>
+ </div>`;
+ if(!sel){
+  inner+=`<div class="chips" role="group" aria-label="Story levels" style="justify-content:center">
+   <button class="chip ${U.btlv===0?'on':''}" data-a="btlv" data-n="0">All</button>
+   ${[1,2].map(n=>`<button class="chip ${U.btlv===n?'on':''}" data-a="btlv" data-n="${n}">Level ${n}</button>`).join('')}
   </div>
-  ${lvs.map(lv=>`<h3>${BEDTIME_LV[lv]}</h3>
-  <div class="bs-grid">${BEDTIME.filter(s=>s.lv===lv).map(s=>{
-   const cnt=kid().bedtime[s.id]||0;
-   return `<button class="bs-card" data-a="bsopen" data-id="${s.id}">
-    <span class="bsbadge">Level ${s.lv}</span>
-    <span class="bse" aria-hidden="true">${s.e}</span>
-    <span class="bst">${esc(s.t)}</span>
-    <span class="bsb">${esc(s.sub)} · ${s.pages.length} pages</span>
-    ${cnt?`<span>${'⭐'.repeat(Math.min(3,cnt))}</span>`:''}
-   </button>`;
-  }).join('')}</div>`).join('')}`;
+  <p class="note" style="text-align:center">${U.btlv?BEDTIME_LV[U.btlv]+'. ':''}Stories read: ${doneCnt} of ${BEDTIME.length}. Narration reads 30% slower.</p>
+  <div class="grid">${list.map(s=>{const cnt=kid().bedtime[s.id]||0;return `<button class="vcard bt-card ${cnt?'done':''}" data-a="btsel" data-id="${s.id}" aria-label="${esc(s.t)}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span class="note">Level ${s.lv}${cnt?' · '+'⭐'.repeat(Math.min(3,cnt)):''}</span></button>`;}).join('')}</div>`;
+ }else{
+  inner+=`<div class="row" style="justify-content:space-between">
+   <button data-a="btback">◀ All stories</button>
+   <span class="note">Level ${sel.lv} · Slow &amp; gentle (30% slower)</span>
+  </div>
+  <div style="text-align:center;font-size:4.2rem;line-height:1.1;margin:6px 0" aria-hidden="true">${sel.e}</div>
+  <h3 style="text-align:center;font-size:1.9rem;margin-top:0">${esc(sel.t)}</h3>
+  <div class="row">
+   <button class="big go" data-a="btread" data-id="${sel.id}">🌙 Read softly</button>
+   <button class="big alt" data-a="btstop">⏹ Stop voice</button>
+   <button class="big" data-a="btdone" data-id="${sel.id}">Mark read! ⭐</button>
+  </div>
+  <div id="btlines">${sel.lines.map((ln,i)=>`<p class="bt-line" data-a="btline" data-i="${i}" data-t="${esc(fillName(ln))}">${esc(fillName(ln))}</p>`).join('')}</div>
+  <p class="note" style="text-align:center">Tap any line to hear just that line gently. Read count for ${esc(kid().name)}: ${kid().bedtime[sel.id]||0}.</p>`;
  }
- const st=BBY[U.bsId];
- const pg=st.pages[U.bsPage];
- const wordInfo=U.bsWordIdx!==null?st.words[U.bsWordIdx]:null;
- return `<div class="bs-stage${U.bsFs?' bs-fs':''}" id="bsStage" role="region" aria-label="${esc(st.t)} bedtime reader">
-  <div class="bs-stars" aria-hidden="true"></div>
-  <div class="bs-dimmer" id="bsDimmer" style="opacity:${BS.dim}"></div>
-  <div class="bs-top">
-   <div class="bs-top-left">
-    <button class="bs-btn bs-exit-float" data-a="bsback" aria-label="Back to bedtime stories">◀ Stories</button>
+ if(U.btFull){
+  return `<div class="bt-wrap bt-full" id="btdet" role="dialog" aria-label="Bedtime stories full screen"><div class="bt-inner">${inner}</div></div>`;
+ }
+ return `<h2>Bedtime stories</h2>${tip('bedtime')}<div class="bt-wrap" id="btdet"><div class="bt-inner">${inner}</div></div>`;
+}
+async function readBedtimeStory(id){
+ const s=BTBY[id];if(!s)return;
+ const my=++TOK;
+ if(SS)speechSynthesis.cancel();
+ await sleep(100);
+ if(my!==TOK)return;
+ const els=[...document.querySelectorAll('.bt-line')];
+ const slowRate=Math.max(0.45,VS.rate*0.7);
+ for(let i=0;i<els.length;i++){
+  if(my!==TOK)break;
+  els.forEach(x=>x.classList.remove('hl-bed'));
+  els[i].classList.add('hl-bed');
+  if(els[i].scrollIntoView)els[i].scrollIntoView({block:'nearest',behavior:'smooth'});
+  await say1(fillName(s.lines[i]),slowRate,0.95);
+  await sleep(850);
+ }
+ els.forEach(x=>x.classList.remove('hl-bed'));
+}
+
+/* ===== TRACING MODULE ===== */
+let TR={
+ key:'',
+ vw:620,
+ vh:430,
+ scale:3.5,
+ strokes:[],
+ chars:[],
+ step:0,
+ curIdx:0,
+ trail:[],
+ freePaths:[],
+ activeFree:null,
+ activePtrId:null,
+ activePtrType:'',
+ done:false,
+ hintMsg:'',
+ demoTok:0,
+ demoPts:null,
+ demoPos:null,
+ pulsePhase:0,
+ pulseRaf:0,
+ letterDone:{}
+};
+function trStopDemo(){TR.demoTok++;TR.demoPos=null;TR.demoPts=null;}
+function trStopPulse(){if(TR.pulseRaf){cancelAnimationFrame(TR.pulseRaf);TR.pulseRaf=0;}}
+
+function trItemKey(lv,sel){return (lv===1?'U:':lv===2?'L:':'W:')+sel;}
+function trSightObj(w){return SIGHT_ALL.find(x=>x.w===w)||SIGHT_ALL[0];}
+function trGroupList(lv){return lv===1?UPPER_GROUPS:lv===2?LOWER_GROUPS:SIGHT_SETS;}
+function trItemsInGroup(lv,grp){
+ if(lv===1)return (UPPER_GROUPS.find(g=>g.n===grp)||UPPER_GROUPS[0]).letters;
+ if(lv===2)return (LOWER_GROUPS.find(g=>g.n===grp)||LOWER_GROUPS[0]).letters;
+ return (SIGHT_SETS.find(g=>g.n===grp)||SIGHT_SETS[0]).w.map(x=>x.w);
+}
+function trAllItems(lv){
+ if(lv===1)return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+ if(lv===2)return 'abcdefghijklmnopqrstuvwxyz'.split('');
+ return SIGHT_ALL.map(x=>x.w);
+}
+function trEnsureSel(){
+ const items=trItemsInGroup(U.trLv,U.trGrp);
+ if(!items.includes(U.trSel))U.trSel=items[0];
+}
+function trBuildScene(){
+ trStopDemo();
+ trEnsureSel();
+ const lv=U.trLv,sel=U.trSel,lhFlip=(U.trHand==='left'&&U.trLhBar);
+ const chars=lv===3?sel.split(''):[sel];
+ const gap=lv===3?8:0;
+ let totalW=0;
+ chars.forEach((c,i)=>{totalW+=(TRACE_GLYPHS[c]?TRACE_GLYPHS[c].w:40)+(i<chars.length-1?gap:0);});
+ const sidePad=lv===3?48:76;
+ const vw=lv===3?Math.max(760,Math.min(920,totalW*3.0+sidePad*2+40)):620;
+ const vh=lv===3?340:420;
+ const availW=vw-sidePad*2;
+ const maxScale=lv===3?3.15:3.85;
+ const minScale=lv===3?1.5:2.2;
+ const sc=Math.max(minScale,Math.min(maxScale,availW/totalW));
+ const drawW=totalW*sc;
+ const startX=(vw-drawW)/2;
+ const topPad=lv===3?18:16;
+ const drawH=vh-topPad*2;
+ // Map normalized y [0..100] cleanly onto canvas height
+ const yScale=drawH/100;
+ const toX=(gx,ox)=>startX+(ox+gx)*sc;
+ const toY=(gy)=>topPad+gy*yScale;
+
+ const builtChars=[];
+ const strokes=[];
+ let ox=0;
+ chars.forEach((ch,ci)=>{
+  const g=TRACE_GLYPHS[ch];
+  const cw=g?g.w:40;
+  builtChars.push({ci,ch,x0:toX(0,ox),x1:toX(cw,ox),midX:toX(cw/2,ox),cue:g?g.cue:'',kw:g?g.kw:'',e:g?g.e:''});
+  if(g){
+   g.s.forEach((st,si)=>{
+    const flip=!!(st.hbar&&lhFlip);
+    const rawPts=flip?st.pts.slice().reverse():st.pts;
+    const pts=rawPts.map(p=>[toX(p[0],ox),toY(p[1])]);
+    const color=TR_COLORS[si%TR_COLORS.length];
+    const cname=TR_CNAMES[si%TR_CNAMES.length];
+    const dirTxt=flip&&st.dirL?st.dirL:st.dir;
+    strokes.push({
+     ci,ch,si,pts,color,cname,
+     dir:dirTxt,
+     dot:!!st.dot,
+     hbar:!!st.hbar,
+     flipped:flip,
+     strokeNum:si+1,
+     totalInChar:g.s.length,
+     startLabel:st.dot?'Tap!':String(si+1)
+    });
+   });
+  }
+  ox+=cw+gap;
+ });
+
+ TR.key=trItemKey(lv,sel);
+ TR.vw=vw;TR.vh=vh;TR.scale=sc;TR.yScale=yScale;TR.topPad=topPad;
+ TR.toY=toY;TR.chars=builtChars;TR.strokes=strokes;
+ TR.step=0;TR.curIdx=0;TR.trail=[];TR.freePaths=[];TR.activeFree=null;
+ TR.activePtrId=null;TR.activePtrType='';TR.done=false;TR.hintMsg='';
+ TR.letterDone={};
+}
+
+function trIntroSpeech(){
+ const lv=U.trLv,sel=U.trSel;
+ if(!TR.strokes.length)return [];
+ const st=TR.strokes[TR.step]||TR.strokes[0];
+ if(lv===1){
+  const g=TRACE_GLYPHS[sel];
+  return [`Uppercase ${sel}, as in ${g.kw}.`,300,`Stroke ${st.strokeNum}: ${st.dir}`];
+ }
+ if(lv===2){
+  const g=TRACE_GLYPHS[sel];
+  const tipMsg=sel==='b'?'Tall line first, then the round bump.':sel==='d'?'Round curve first, then the tall line.':'';
+  return [`Lowercase ${sel.toUpperCase()}, as in ${g.kw}.`,tipMsg?250:0,tipMsg||'',250,`Stroke ${st.strokeNum}: ${st.dir}`].filter(Boolean);
+ }
+ const sw=trSightObj(sel);
+ const spell=sel.split('').map(c=>c.toUpperCase()).join(', ');
+ return [`Trace the word ${sel}. ${sel.length===1?'One letter':'Letters: '+spell}.`,300,`First letter ${st.ch.toUpperCase()}. ${st.dir}`];
+}
+function trStepSpeech(idx){
+ const st=TR.strokes[idx];if(!st)return [];
+ if(U.trLv===3&&idx>0&&TR.strokes[idx-1].ci!==st.ci){
+  return [`Next letter, ${st.ch.toUpperCase()}. Stroke 1: ${st.dir}`];
+ }
+ return [`Stroke ${st.strokeNum}, ${st.cname}. ${st.dir}`];
+}
+
+function trDirBannerHtml(){
+ if(TR.done){
+  const nextLabel=U.trLv===3?'Next word':'Next letter';
+  return `<div class="tr-donebar"><span>🎉 You traced <b>${esc(U.trSel)}</b>! ⭐</span><button type="button" class="big go" data-a="trnext">${nextLabel} ▶</button></div>`;
+ }
+ if(U.trMode==='lines'){
+  return `<div class="tr-dir"><span class="tr-dtxt">Free practice: write <b>${esc(U.trSel)}</b> on the lines! ${U.trLv<3?esc(TRACE_GLYPHS[U.trSel].cue):esc(trSightObj(U.trSel).s)}</span><button type="button" class="go" data-a="trmarkdone">Nice writing! ⭐</button></div>`;
+ }
+ const st=TR.strokes[TR.step];
+ if(!st)return '';
+ const prefix=U.trLv===3?`Letter ${st.ci+1} of ${TR.chars.length} (<b>${esc(st.ch)}</b>) · `:'';
+ const stepWord=st.dot?'Tap':'Start at';
+ const colBadge=`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${st.color};vertical-align:middle;margin-right:6px;border:2px solid #26243a"></span>`;
+ const hint=TR.hintMsg?`<div style="font-size:.98rem;color:#c92a2a;margin-top:4px">${esc(TR.hintMsg)}</div>`:'';
+ return `<div class="tr-dir"><span class="tr-dtxt">${colBadge}${prefix}Stroke ${st.strokeNum} of ${st.totalInChar} (${st.cname}): ${esc(st.dir)} ${st.hbar&&U.trHand==='left'&&U.trLhBar?'<span class="tr-badge">Left-hand pull ←</span>':''}${hint}</span><button type="button" class="spk" data-a="trhear" aria-label="Hear stroke direction">🔊</button></div>`;
+}
+function trStepsHtml(){
+ if(U.trMode==='lines')return '';
+ const st=TR.strokes[TR.step];
+ const curCi=st?st.ci:(TR.chars.length-1);
+ const inChar=TR.strokes.filter(s=>s.ci===curCi);
+ return inChar.map(s=>{
+  const gIdx=TR.strokes.indexOf(s);
+  const done=gIdx<TR.step||TR.done;
+  const act=!TR.done&&gIdx===TR.step;
+  return `<span class="tr-pill ${act?'act':''} ${done?'ok':''}"><span class="dot" style="background:${s.color}">${done?'✓':s.dot?'•':s.strokeNum}</span>${s.dot?'Dot':`Stroke ${s.strokeNum}`}${act?' (Start here)':''}</span>`;
+ }).join('');
+}
+function trWordStripHtml(){
+ if(U.trLv!==3)return '';
+ const st=TR.strokes[TR.step];
+ const curCi=st?st.ci:-1;
+ return `<div class="tr-wletters" role="group" aria-label="Letters in the word ${esc(U.trSel)}">`+
+  TR.chars.map(c=>`<button type="button" class="${TR.letterDone[c.ci]?'ok':''} ${!TR.done&&c.ci===curCi?'act':''}" data-a="trjump" data-ci="${c.ci}" aria-label="Trace letter ${esc(c.ch)} in ${esc(U.trSel)}">${esc(c.ch)}</button>`).join('')+
+  `</div>`;
+}
+function trUpdateBannerDOM(){
+ const d=$('#trDir');if(d)d.innerHTML=trDirBannerHtml();
+ const s=$('#trSteps');if(s)s.innerHTML=trStepsHtml();
+ const w=$('#trWletters');if(w)w.innerHTML=trWordStripHtml();
+}
+
+function rTrace(){
+ const k=kid();
+ trEnsureSel();
+ const curKey=trItemKey(U.trLv,U.trSel);
+ if(TR.key!==curKey||!TR.strokes.length)trBuildScene();
+ const groups=trGroupList(U.trLv);
+ const items=trItemsInGroup(U.trLv,U.trGrp);
+ const lvDone=trAllItems(U.trLv).filter(it=>k.tracing[trItemKey(U.trLv,it)]).length;
+ const lvTotal=trAllItems(U.trLv).length;
+ const isDef=U.trHand===k.hand;
+ const isLeft=U.trHand==='left';
+ const sw=U.trLv===3?trSightObj(U.trSel):null;
+ const gl=U.trLv<3?TRACE_GLYPHS[U.trSel]:null;
+ const headTitle=U.trLv===1?`Uppercase ${U.trSel}`:U.trLv===2?`Lowercase ${U.trSel}`:`Sight word: ${U.trSel}`;
+ const headEmoji=U.trLv===3?sw.e:gl.e;
+ const headSub=U.trLv===3?sw.s:`${U.trSel} is for ${gl.kw}. ${gl.cue}`;
+
+ return `<h2>Tracing</h2>${tip('trace')}
+ <div class="chips" role="group" aria-label="Tracing levels">
+  <button type="button" class="chip ${U.trLv===1?'on':''}" data-a="trlv" data-n="1">Level 1: Uppercase (A–Z)</button>
+  <button type="button" class="chip ${U.trLv===2?'on':''}" data-a="trlv" data-n="2">Level 2: Lowercase (a–z)</button>
+  <button type="button" class="chip ${U.trLv===3?'on':''}" data-a="trlv" data-n="3">Level 3: Sight words (Pre-K)</button>
+ </div>
+
+ <div class="tr-handbar">
+  <div class="chips" role="group" aria-label="Writing hand">
+   <span style="font-weight:800;align-self:center;margin-right:4px">Hand:</span>
+   <button type="button" class="chip ${isLeft?'on':''}" data-a="trhand" data-v="left">✋ Left hand</button>
+   <button type="button" class="chip ${!isLeft?'on':''}" data-a="trhand" data-v="right">🤚 Right hand</button>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+   <span class="tr-badge">${isDef?`${esc(k.name)}'s default`:`Switched for now`}</span>
+   ${!isDef?`<button type="button" class="chip alt" data-a="trsavedef" style="min-height:48px">Save as ${esc(k.name)}'s default</button>`:''}
+   ${isLeft?`<label class="tr-opt"><input type="checkbox" id="trLhBar" ${U.trLhBar?'checked':''}> Crossbars right → left</label>`:''}
+  </div>
+ </div>
+
+ <div class="chips" role="group" aria-label="Sets">
+  ${groups.map(g=>`<button type="button" class="chip ${U.trGrp===g.n?'on':''}" data-a="trgrp" data-n="${g.n}">${esc(g.t)}</button>`).join('')}
+  <span class="note" style="align-self:center;margin-left:6px">Done in Level ${U.trLv}: <b>${lvDone} of ${lvTotal}</b></span>
+ </div>
+
+ <div class="tr-item-grid" role="group" aria-label="Pick a letter or word">
+  ${items.map(it=>{
+   const cnt=k.tracing[trItemKey(U.trLv,it)]||0;
+   return `<button type="button" class="tr-item-btn ${cnt?'done':''} ${U.trSel===it?'on':''}" data-a="trsel" data-v="${esc(it)}" aria-label="${esc(it)}${cnt?', traced':''}">${esc(it)}${cnt?' ✓':''}</button>`;
+  }).join('')}
+ </div>
+
+ <div class="panel">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px">
+   <div style="display:flex;gap:12px;align-items:center">
+    <span style="font-size:2.8rem;line-height:1" aria-hidden="true">${headEmoji}</span>
     <div>
-     <div style="font-size:1.15rem;font-weight:800;color:#ffe699">${st.e} ${esc(st.t)}</div>
-     <div class="bs-meta">Level ${st.lv} · Page ${U.bsPage+1} of ${st.pages.length} · ${bsSpeedLabel(BS.rate)}</div>
+     <div style="font-size:1.7rem;font-weight:800;line-height:1.1">${esc(headTitle)}</div>
+     <div class="note">${esc(headSub)}</div>
     </div>
    </div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <button class="bs-btn bs-exit-float${LULLABY.isPlaying()?' on':''}" id="bsMusicBtn" data-a="bsmusictog">${LULLABY.isPlaying()?'🎵 Lullaby: On':'🔇 Lullaby: Off'}</button>
-    <button class="bs-btn bs-exit-float" data-a="bsfs" aria-pressed="${U.bsFs}">${U.bsFs?'✕ Exit full screen':'⛶ Full screen'}</button>
+   <div class="chips" role="group" aria-label="Guide mode" style="margin:0">
+    <button type="button" class="chip ${U.trMode==='guided'?'on':''}" data-a="trmode" data-v="guided" style="min-height:50px">Guided</button>
+    <button type="button" class="chip ${U.trMode==='dots'?'on':''}" data-a="trmode" data-v="dots" style="min-height:50px">Start dots</button>
+    <button type="button" class="chip ${U.trMode==='lines'?'on':''}" data-a="trmode" data-v="lines" style="min-height:50px">Blank lines</button>
    </div>
   </div>
-  <div class="bs-art">${bsArt(st.id)}</div>
-  <div class="bs-text-wrap" aria-live="polite">
-   ${pg.map((line,idx)=>`<div class="bs-sent${U.bsHl===idx?' hl':''}" id="bsLine${idx}">${bsWordsHtml(line)}</div>`).join('')}
-  </div>
-  <div class="bs-dots" role="tablist" aria-label="Story pages">
-   ${st.pages.map((_,i)=>`<button class="bs-dot${i===U.bsPage?' on':''}" data-a="bspage" data-i="${i}" aria-label="Go to page ${i+1}"></button>`).join('')}
-  </div>
-  <div class="bs-controls">
-   <button class="bs-btn" data-a="bsprev" ${U.bsPage===0?'disabled':''} aria-label="Previous page">◀ Prev</button>
-   ${U.bsPlaying
-    ?`<button class="bs-btn stop" data-a="bsstop">⏹ Stop reading</button>`
-    :`<button class="bs-btn pri" data-a="bsreadpage">🔊 Read page</button>
-      <button class="bs-btn pri" data-a="bsreadall">🌙 Read whole story</button>`}
-   <button class="bs-btn" data-a="bsnext" ${U.bsPage===st.pages.length-1?'disabled':''} aria-label="Next page">Next ▶</button>
-   ${U.bsPage===st.pages.length-1?`<button class="bs-btn on" data-a="bsdone">Good night ⭐</button>`:''}
-  </div>
-  <div class="bs-drawer">
-   <div class="bs-row">
-    <span>Speed:</span>
-    <button class="bs-chip${BS.rate<=0.46?' on':''}" data-a="bsrate" data-v="0.45">Very slow</button>
-    <button class="bs-chip${BS.rate>0.46&&BS.rate<=0.52?' on':''}" data-a="bsrate" data-v="0.50">Sleepy (-31%)</button>
-    <button class="bs-chip${BS.rate>0.52&&BS.rate<=0.60?' on':''}" data-a="bsrate" data-v="0.58">Gentle</button>
-    <label>Fine <input type="range" id="bsRateRng" min="0.42" max="0.72" step="0.02" value="${BS.rate}"><span id="bsRateVal">${BS.rate.toFixed(2)}</span></label>
+  ${U.trMode==='lines'?`<label class="tr-opt" style="margin-bottom:6px"><input type="checkbox" id="trGhost" ${U.trGhost?'checked':''}> Show faint letter shadow</label>`:''}
+  <div id="trWletters">${trWordStripHtml()}</div>
+  <div id="trSteps" class="tr-steps">${trStepsHtml()}</div>
+  <div id="trDir">${trDirBannerHtml()}</div>
+
+  <div class="tr-layout ${isLeft?'hand-left':'hand-right'}">
+   <div class="tr-stage">
+    <div class="tr-pad-wrap">
+     <canvas id="trCanvas" width="${TR.vw}" height="${TR.vh}" aria-label="Tracing pad for ${esc(U.trSel)}. Follow the colored dots and arrows."></canvas>
+    </div>
+    <div class="tr-legend">
+     <span><i class="tr-swatch" style="background:#2b8a3e"></i>1st stroke</span>
+     <span><i class="tr-swatch" style="background:#1c7ed6"></i>2nd</span>
+     <span><i class="tr-swatch" style="background:#e8590c"></i>3rd</span>
+     <span><i class="tr-swatch" style="background:#862e9c"></i>4th</span>
+     <span><i class="tr-swatch" style="background:#e03131"></i>Stop dot</span>
+     <span>${isLeft?'Tilt iPad slightly right ↻':'Tilt iPad slightly left ↺'}</span>
+    </div>
    </div>
-   <div class="bs-row">
-    <span>Lullaby:</span>
-    ${[['musicbox','Twinkle Box'],['cradle','Cradle Hum'],['starlight','Starlight Pad'],['off','Off']].map(([id,nm])=>`<button class="bs-chip${BS.lullaby===id?' on':''}" data-a="bstrack" data-v="${id}">${nm}</button>`).join('')}
-    <label>Music <input type="range" id="bsVolRng" min="0" max="0.55" step="0.02" value="${BS.vol}"><span id="bsVolVal">${Math.round(BS.vol*100)}%</span></label>
-    <label>Dim <input type="range" id="bsDimRng" min="0" max="0.55" step="0.05" value="${BS.dim}"><span id="bsDimVal">${Math.round(BS.dim*100)}%</span></label>
-   </div>
-   <div class="bs-row">
-    <label><input type="checkbox" id="bsKeep" ${BS.keepMusic?'checked':''} style="width:20px;height:20px"> Keep lullaby playing after story ends</label>
-    <span>Sleep timer:</span>
-    ${[['0','Off'],['5','5 min'],['10','10 min'],['20','20 min']].map(([m,lb])=>`<button class="bs-chip${U.bsTimer===m?' on':''}" data-a="bstimer" data-v="${m}">${lb}</button>`).join('')}
+
+   <div class="tr-side">
+    <button type="button" class="alt" data-a="trdemo">▶️ Show me</button>
+    <button type="button" class="spk" data-a="trhear">🔊 Directions</button>
+    ${U.trLv===3
+     ?`<button type="button" class="spk" data-a="trword">🔊 Word &amp; sentence</button>
+       <button type="button" data-a="trspell">🔤 Spell it</button>`
+     :`<button type="button" class="spk" data-a="trword">🔊 ${esc(gl.kw)}</button>`}
+    <button type="button" data-a="trundo">↩️ Undo</button>
+    <button type="button" data-a="trclear">🧽 Clear</button>
+    <button type="button" class="go" data-a="trnext">Next ▶</button>
+    <div class="tr-rest">${isLeft?'✋ Buttons stay on the right, away from your left hand. Rest your right hand here to steady the screen.':'🤚 Buttons stay on the left, away from your right hand. Rest your left hand here to steady the screen.'}</div>
    </div>
   </div>
-  ${U.bsFs?'':`<div class="bs-extras">
-   <div class="bs-extra-box">
-    <h4>Gentle words</h4>
-    <div class="bs-wlist">${st.words.map((w,i)=>`<button class="bs-wbtn" data-a="bsgloss" data-i="${i}">🔊 ${esc(w[0])}</button>`).join('')}</div>
-    ${wordInfo?`<div class="bs-mean"><b>${esc(wordInfo[0])}:</b> ${esc(wordInfo[1])}</div>`:'<div class="note" style="margin-top:6px;color:#c9d4f5">Tap any word above or in the story to hear it softly.</div>'}
-   </div>
-   <div class="bs-extra-box">
-    <h4>Sleepy chat</h4>
-    <p style="margin:0 0 8px">${esc(st.chat)}</p>
-    <button class="bs-wbtn" data-a="bssay" data-t="${esc(st.chat)}">🔊 Ask softly</button>
-   </div>
-  </div>`}
  </div>`;
 }
 
-async function bsPlay(wholeStory){
- const st=BBY[U.bsId];if(!st)return;
- const my=++TOK;
- if(SS)speechSynthesis.cancel();
- U.bsPlaying=true;
- if(BS.lullaby!=='off'&&!LULLABY.isPlaying()){LULLABY.start(BS.lullaby);}
- LULLABY.duck(true);
- go();
- const startPage=U.bsPage;
- const endPage=wholeStory?st.pages.length-1:startPage;
- for(let p=startPage;p<=endPage;p++){
-  if(my!==TOK||U.tab!=='bedtime'||U.bsId!==st.id)break;
-  U.bsPage=p;U.bsHl=-1;go();
-  await sleep(650);
-  if(my!==TOK)break;
-  const lines=st.pages[p];
-  for(let i=0;i<lines.length;i++){
-   if(my!==TOK)break;
-   U.bsHl=i;
-   document.querySelectorAll('.bs-sent').forEach((el,ix)=>el.classList.toggle('hl',ix===i));
-   await say1(fillName(lines[i]),BS.rate,0.93);
-   if(my!==TOK)break;
-   await sleep(i<lines.length-1?1500:900);
-  }
-  if(my!==TOK)break;
-  if(p<endPage){
-   await sleep(2200);
-  }
- }
- if(my===TOK){
-  U.bsPlaying=false;U.bsHl=-1;
-  LULLABY.duck(false);
-  if(wholeStory){
-   const k=kid();k.bedtime[st.id]=(k.bedtime[st.id]||0)+1;star(1);save();
-   if(!BS.keepMusic)LULLABY.stop(true);
-  }
-  if(U.tab==='bedtime'&&U.bsId===st.id)go();
- }
+function trDrawArrow(ctx,x1,y1,x2,y2,color,size,alpha){
+ const ang=Math.atan2(y2-y1,x2-x1);
+ ctx.save();
+ ctx.globalAlpha=alpha;
+ ctx.translate(x2,y2);
+ ctx.rotate(ang);
+ ctx.beginPath();
+ ctx.moveTo(size*0.55,0);
+ ctx.lineTo(-size*0.65,-size*0.58);
+ ctx.lineTo(-size*0.35,0);
+ ctx.lineTo(-size*0.65,size*0.58);
+ ctx.closePath();
+ ctx.fillStyle=color;
+ ctx.fill();
+ ctx.restore();
 }
-function bsStopAll(stopMusic){
- stopSpeech();U.bsPlaying=false;U.bsHl=-1;
- if(stopMusic)LULLABY.stop(false);
-}
-function toggleBsFullscreen(){
- U.bsFs=!U.bsFs;
- const el=$('#bsStage');
- if(U.bsFs){
-  const req=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;
-  if(req){try{const pr=req.call(document.documentElement);if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}
- }else{
-  const ex=document.exitFullscreen||document.webkitExitFullscreen;
-  if((document.fullscreenElement||document.webkitFullscreenElement)&&ex){try{const pr=ex.call(document);if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}
- }
- if(el)el.classList.toggle('bs-fs',U.bsFs);
- go();
-}
-document.addEventListener('fullscreenchange',()=>{
- if(!document.fullscreenElement&&U.bsFs&&U.tab==='bedtime'){U.bsFs=false;go();}
-});
-document.addEventListener('webkitfullscreenchange',()=>{
- if(!document.webkitFullscreenElement&&U.bsFs&&U.tab==='bedtime'){U.bsFs=false;go();}
-});
 
+function trStrokePath(ctx,pts){
+ if(!pts||!pts.length)return;
+ ctx.beginPath();
+ ctx.moveTo(pts[0][0],pts[0][1]);
+ for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
+}
+
+function trRenderCanvas(){
+ const cv=$('#trCanvas');if(!cv)return;
+ const dpr=Math.min(window.devicePixelRatio||1,2);
+ const vw=TR.vw,vh=TR.vh;
+ if(cv.width!==Math.round(vw*dpr)||cv.height!==Math.round(vh*dpr)){
+  cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
+ }
+ const ctx=cv.getContext('2d');
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,vw,vh);
+
+ // Soft warm paper background
+ ctx.fillStyle='#fffdf7';
+ ctx.fillRect(0,0,vw,vh);
+
+ // Draw 4-line primary handwriting paper
+ const ySky=TR.toY(TR_SKY),yMid=TR.toY(TR_MID),yBase=TR.toY(TR_BASE),yWorm=TR.toY(TR_WORM);
+ // Soft tint bands to make grass-to-ground zone pop
+ ctx.fillStyle='rgba(47,158,68,0.05)';
+ ctx.fillRect(0,yMid,vw,yBase-yMid);
+
+ // Sky line
+ ctx.save();
+ ctx.strokeStyle='#4dabf7';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(0,ySky);ctx.lineTo(vw,ySky);ctx.stroke();
+ // Grass midline (dashed)
+ ctx.strokeStyle='#40c057';ctx.lineWidth=2.5;ctx.setLineDash([12,10]);
+ ctx.beginPath();ctx.moveTo(0,yMid);ctx.lineTo(vw,yMid);ctx.stroke();
+ ctx.setLineDash([]);
+ // Ground baseline (warm brown solid thicker)
+ ctx.strokeStyle='#a47148';ctx.lineWidth=4;
+ ctx.beginPath();ctx.moveTo(0,yBase);ctx.lineTo(vw,yBase);ctx.stroke();
+ // Worm descender line (dotted)
+ ctx.strokeStyle='#adb5bd';ctx.lineWidth=2;ctx.setLineDash([4,8]);
+ ctx.beginPath();ctx.moveTo(0,yWorm);ctx.lineTo(vw,yWorm);ctx.stroke();
+ ctx.restore();
+
+ // Line labels placed on the side opposite the writing hand (right side for left-handers!)
+ const lblRight=(U.trHand==='left');
+ ctx.save();
+ ctx.font='700 13px ui-rounded,"SF Pro Rounded",system-ui,sans-serif';
+ ctx.textAlign=lblRight?'right':'left';
+ const lx=lblRight?vw-10:10;
+ ctx.fillStyle='#1c7ed6';ctx.fillText('Sky',lx,ySky-5);
+ ctx.fillStyle='#2b8a3e';ctx.fillText('Grass',lx,yMid-5);
+ ctx.fillStyle='#8a5a3c';ctx.fillText('Ground',lx,yBase-6);
+ ctx.fillStyle='#868e96';ctx.fillText('Worm',lx,yWorm+14);
+ ctx.restore();
+
+ // Highlight active letter slot gently in Sight Words mode
+ if(U.trLv===3&&U.trMode!=='lines'&&!TR.done&&TR.strokes[TR.step]){
+  const cObj=TR.chars[TR.strokes[TR.step].ci];
+  if(cObj){
+   ctx.fillStyle='rgba(255,212,59,0.16)';
+   ctx.fillRect(cObj.x0-4,ySky-10,(cObj.x1-cObj.x0)+8,yWorm-ySky+18);
+  }
+ }
+
+ const strokeThick=U.trLv===3?Math.max(18,Math.min(28,TR.scale*10.5)):34;
+ const guideThick=U.trLv===3?Math.max(12,Math.min(20,TR.scale*8.5)):26;
+
+ // Blank lines free-practice mode
+ if(U.trMode==='lines'){
+  if(U.trGhost){
+   TR.strokes.forEach(s=>{
+    ctx.save();
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle='rgba(173,181,189,0.35)';
+    ctx.lineWidth=guideThick;
+    if(s.dot){ctx.fillStyle='rgba(173,181,189,0.35)';ctx.beginPath();ctx.arc(s.pts[0][0],s.pts[0][1],guideThick*0.45,0,Math.PI*2);ctx.fill();}
+    else{trStrokePath(ctx,s.pts);ctx.stroke();}
+    ctx.restore();
+   });
+  }
+  const drawFree=fp=>{
+   if(!fp||!fp.length)return;
+   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#1c7ed6';ctx.lineWidth=U.trLv===3?12:18;
+   if(fp.length===1){ctx.fillStyle='#1c7ed6';ctx.beginPath();ctx.arc(fp[0][0],fp[0][1],U.trLv===3?6:9,0,Math.PI*2);ctx.fill();}
+   else{trStrokePath(ctx,fp);ctx.stroke();}
+   ctx.restore();
+  };
+  TR.freePaths.forEach(drawFree);
+  if(TR.activeFree)drawFree(TR.activeFree);
+  return;
+ }
+
+ // 1) Soft full-letter shadow base underneath so the whole shape reads immediately
+ TR.strokes.forEach((s,idx)=>{
+  ctx.save();
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const isDone=idx<TR.step||TR.done;
+  if(s.dot){
+   ctx.fillStyle=isDone?s.color:(U.trMode==='dots'?'rgba(173,181,189,0.35)':'rgba(222,226,230,0.9)');
+   ctx.beginPath();ctx.arc(s.pts[0][0],s.pts[0][1],guideThick*0.45,0,Math.PI*2);ctx.fill();
+  }else{
+   trStrokePath(ctx,s.pts);
+   ctx.strokeStyle=U.trMode==='dots'?'rgba(206,212,218,0.45)':'#ece6d9';
+   ctx.lineWidth=strokeThick;
+   ctx.stroke();
+  }
+  ctx.restore();
+ });
+
+ // 2) Completed strokes painted solidly in their color-coded hue!
+ TR.strokes.forEach((s,idx)=>{
+  if(idx>=TR.step&&!TR.done)return;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  if(s.dot){
+   ctx.fillStyle=s.color;
+   ctx.beginPath();ctx.arc(s.pts[0][0],s.pts[0][1],guideThick*0.48,0,Math.PI*2);ctx.fill();
+  }else{
+   trStrokePath(ctx,s.pts);
+   ctx.strokeStyle=s.color;
+   ctx.lineWidth=U.trLv===3?Math.max(14,TR.scale*8):26;
+   ctx.stroke();
+  }
+  ctx.restore();
+ });
+
+ // 3) Upcoming strokes (subtle dashed preview in Guided mode)
+ if(U.trMode==='guided'&&!TR.done){
+  TR.strokes.forEach((s,idx)=>{
+   if(idx<=TR.step)return;
+   if(U.trLv===3&&s.ci!==TR.strokes[TR.step].ci)return; // keep sight words uncluttered: focus cues on current letter!
+   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+   if(s.dot){
+    ctx.strokeStyle=s.color;ctx.lineWidth=3;ctx.globalAlpha=0.5;
+    ctx.beginPath();ctx.arc(s.pts[0][0],s.pts[0][1],guideThick*0.58,0,Math.PI*2);ctx.stroke();
+   }else{
+    trStrokePath(ctx,s.pts);
+    ctx.strokeStyle=s.color;ctx.globalAlpha=0.35;ctx.lineWidth=5;ctx.setLineDash([8,9]);ctx.stroke();
+    ctx.setLineDash([]);
+    // small start number badge for upcoming stroke in same letter
+    ctx.globalAlpha=0.75;ctx.fillStyle=s.color;
+    ctx.beginPath();ctx.arc(s.pts[0][0],s.pts[0][1],11,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='800 12px ui-rounded,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(String(s.strokeNum),s.pts[0][0],s.pts[0][1]+0.5);
+   }
+   ctx.restore();
+  });
+ }
+
+ // 4) Active stroke guide, directional chevrons, stop dot, partial user ink, and pulsing Start dot!
+ if(!TR.done&&TR.strokes[TR.step]){
+  const act=TR.strokes[TR.step];
+  const pts=act.pts;
+  if(!act.dot){
+   if(U.trMode==='guided'){
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    trStrokePath(ctx,pts);
+    ctx.strokeStyle=act.color;ctx.lineWidth=6;ctx.setLineDash([12,10]);ctx.globalAlpha=0.85;ctx.stroke();
+    ctx.restore();
+
+    // Directional arrows evenly along active path
+    const arrowSteps=[];
+    let accum=0;
+    const stepLen=U.trLv===3?46:64;
+    for(let i=1;i<pts.length;i++){
+     const dx=pts[i][0]-pts[i-1][0],dy=pts[i][1]-pts[i-1][1];
+     const d=Math.hypot(dx,dy);accum+=d;
+     if(accum>=stepLen&&i<pts.length-2){
+      arrowSteps.push([pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]]);
+      accum=0;
+     }
+    }
+    if(!arrowSteps.length&&pts.length>=3){
+     const mid=Math.floor(pts.length/2);
+     arrowSteps.push([pts[mid-1][0],pts[mid-1][1],pts[mid][0],pts[mid][1]]);
+    }
+    arrowSteps.forEach(a=>trDrawArrow(ctx,a[0],a[1],a[2],a[3],act.color,U.trLv===3?13:17,0.95));
+   }
+
+   // Partial snapped progress + live finger trail
+   if(TR.curIdx>0){
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    trStrokePath(ctx,pts.slice(0,TR.curIdx+1));
+    ctx.strokeStyle=act.color;ctx.globalAlpha=0.85;
+    ctx.lineWidth=U.trLv===3?Math.max(14,TR.scale*8):26;
+    ctx.stroke();ctx.restore();
+   }
+   if(TR.trail.length>1){
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    trStrokePath(ctx,TR.trail);
+    ctx.strokeStyle=act.color;ctx.globalAlpha=0.35;
+    ctx.lineWidth=U.trLv===3?10:14;
+    ctx.stroke();ctx.restore();
+   }
+
+   // Red finish / stop dot at endpoint
+   const end=pts[pts.length-1];
+   ctx.save();
+   ctx.fillStyle='#e03131';ctx.strokeStyle='#fff';ctx.lineWidth=3;
+   ctx.beginPath();ctx.arc(end[0],end[1],U.trLv===3?9:12,0,Math.PI*2);ctx.fill();ctx.stroke();
+   ctx.fillStyle='#fff';ctx.fillRect(end[0]-(U.trLv===3?3:4),end[1]-(U.trLv===3?3:4),U.trLv===3?6:8,U.trLv===3?6:8);
+   ctx.restore();
+  }
+
+  // Pulsing Start dot (or resume dot if partway through!)
+  const sp=TR.curIdx>1&&!act.dot?pts[TR.curIdx]:pts[0];
+  const pulse=Math.sin(TR.pulsePhase)*0.5+0.5;
+  const baseR=U.trLv===3?15:20;
+  ctx.save();
+  ctx.strokeStyle=act.color;
+  ctx.lineWidth=3.5;
+  ctx.globalAlpha=0.35+pulse*0.45;
+  ctx.beginPath();ctx.arc(sp[0],sp[1],baseR+5+pulse*9,0,Math.PI*2);ctx.stroke();
+  ctx.globalAlpha=1;
+  ctx.fillStyle=act.color;ctx.strokeStyle='#fff';ctx.lineWidth=3.5;
+  ctx.beginPath();ctx.arc(sp[0],sp[1],baseR,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff';
+  ctx.font=`800 ${act.dot?(U.trLv===3?10:12):(U.trLv===3?15:19)}px ui-rounded,system-ui,sans-serif`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(act.dot?'Tap':String(act.strokeNum),sp[0],sp[1]+0.5);
+  ctx.restore();
+ }
+
+ // 5) Animated Demo marker ("Show me")
+ if(TR.demoPos){
+  ctx.save();
+  if(TR.demoPts&&TR.demoPts.length>1){
+   trStrokePath(ctx,TR.demoPts);
+   ctx.strokeStyle='#ffd43b';ctx.lineWidth=U.trLv===3?14:22;ctx.lineCap='round';ctx.lineJoin='round';ctx.globalAlpha=0.65;ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#ffd43b';ctx.strokeStyle='#26243a';ctx.lineWidth=4;
+  ctx.beginPath();ctx.arc(TR.demoPos[0],TR.demoPos[1],U.trLv===3?15:21,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.font=`${U.trLv===3?16:22}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('✏️',TR.demoPos[0],TR.demoPos[1]);
+  ctx.restore();
+ }
+}
+
+function trMountCanvas(){
+ trStopPulse();
+ const cv=$('#trCanvas');if(!cv)return;
+ trRenderCanvas();
+ const prefersReduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!prefersReduce&&U.trMode!=='lines'&&!TR.done){
+  const tick=()=>{
+   if(U.tab!=='trace'||!$('#trCanvas')){TR.pulseRaf=0;return;}
+   TR.pulsePhase+=0.1;
+   trRenderCanvas();
+   TR.pulseRaf=requestAnimationFrame(tick);
+  };
+  TR.pulseRaf=requestAnimationFrame(tick);
+ }
+}
+
+function trCanvasPoint(cv,e){
+ const r=cv.getBoundingClientRect();
+ return [(e.clientX-r.left)*(TR.vw/r.width),(e.clientY-r.top)*(TR.vh/r.height)];
+}
+function trDist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1]);}
+
+function trCompleteStroke(){
+ const finished=TR.strokes[TR.step];
+ TR.trail=[];TR.curIdx=0;TR.hintMsg='';
+ if(finished){
+  const moreInChar=TR.strokes.some((s,i)=>i>TR.step&&s.ci===finished.ci);
+  if(!moreInChar)TR.letterDone[finished.ci]=true;
+ }
+ TR.step++;
+ if(TR.step>=TR.strokes.length){
+  TR.done=true;
+  trChime('done');
+  const k=kid();
+  const prev=k.tracing[TR.key]||0;
+  k.tracing[TR.key]=prev+1;
+  star(1);
+  save();
+  trUpdateBannerDOM();
+  trRenderCanvas();
+  if(U.trLv===3){
+   const sw=trSightObj(U.trSel);
+   cheer(`You traced the word ${U.trSel}! ${sw.s}`);
+  }else{
+   cheer(`You traced ${U.trLv===1?'uppercase ':'lowercase '}${U.trSel}!`);
+  }
+  return;
+ }
+ const next=TR.strokes[TR.step];
+ const newChar=finished&&finished.ci!==next.ci;
+ trChime(newChar?'letter':'stroke',TR.step);
+ trUpdateBannerDOM();
+ trRenderCanvas();
+ autoSpeak(trStepSpeech(TR.step));
+}
+
+async function trRunDemo(){
+ trStopDemo();
+ if(U.trMode==='lines'||!TR.strokes.length)return;
+ const my=++TR.demoTok;
+ const act=TR.done?TR.strokes[0]:TR.strokes[TR.step];
+ const seq=TR.done?TR.strokes:[act];
+ if(!TR.done&&U.trLv<3)autoSpeak([`Watch carefully. ${act.dir}`]);
+ else if(!TR.done&&U.trLv===3)autoSpeak([`Watch letter ${act.ch.toUpperCase()}. ${act.dir}`]);
+ for(const s of seq){
+  if(my!==TR.demoTok||U.tab!=='trace')return;
+  TR.demoPts=[];
+  const total=s.pts.length;
+  const dur=s.dot?700:Math.max(950,Math.min(1800,total*32));
+  const t0=performance.now();
+  await new Promise(res=>{
+   const stepFrame=now=>{
+    if(my!==TR.demoTok||U.tab!=='trace'){res();return;}
+    const p=Math.min(1,(now-t0)/dur);
+    const idx=Math.min(total-1,Math.floor(p*(total-1)));
+    TR.demoPts=s.pts.slice(0,idx+1);
+    TR.demoPos=s.pts[idx];
+    trRenderCanvas();
+    if(p<1)requestAnimationFrame(stepFrame);
+    else setTimeout(res,260);
+   };
+   requestAnimationFrame(stepFrame);
+  });
+ }
+ if(my===TR.demoTok){TR.demoPos=null;TR.demoPts=null;trRenderCanvas();}
+}
+
+function trAdvanceNext(){
+ const all=trAllItems(U.trLv);
+ const idx=all.indexOf(U.trSel);
+ const nxt=all[(idx+1)%all.length];
+ U.trSel=nxt;
+ // Sync group pill to contain nxt
+ const groups=trGroupList(U.trLv);
+ const foundG=groups.find(g=>U.trLv===3?g.w.some(x=>x.w===nxt):g.letters.includes(nxt));
+ if(foundG)U.trGrp=foundG.n;
+ trBuildScene();
+ go();
+ autoSpeak(trIntroSpeech());
+}
+
+/* ---- Read sentences ---- */
 function cleanW(w){const c=w.toLowerCase().replace(/[^a-z']/g,'');return c==='i'?'I':c;}
 function rRead(){
  if(!U.story)return `<h2>Read sentences</h2>${tip('read')}`+[1,2,3,4,5].map(lv=>`<h3>Level ${lv} <span class="note">${LEVEL_NOTE[lv]}</span></h3><div class="grid">${STORIES.filter(s=>s.lv===lv).map(s=>`<button class="vcard" data-a="story" data-id="${s.id}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span>${'⭐'.repeat(Math.min(3,kid().stories[s.id]||0))}</span></button>`).join('')}</div>`).join('');
@@ -1259,7 +2025,12 @@ function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.
 function rProg(){
  const k=kid();
  const sk=LETTERS.filter(l=>known(l.id)).length,tk=TRICKY.filter(t=>k.tricky[t.w]==='k').length,sr=Object.keys(k.stories).length;
- const gr=Object.keys(k.greetings).length,br=Object.keys(k.bedtime).length;
+ const gr=Object.keys(k.greetings).length;
+ const bt=Object.keys(k.bedtime).length;
+ const upList='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),loList='abcdefghijklmnopqrstuvwxyz'.split('');
+ const upDone=upList.filter(c=>k.tracing['U:'+c]).length;
+ const loDone=loList.filter(c=>k.tracing['L:'+c]).length;
+ const swDone=SIGHT_ALL.filter(x=>k.tracing['W:'+x.w]).length;
  const fTotal=FAMS.reduce((a,f)=>a+f.real.split(' ').length,0);
  const fFound=FAMS.reduce((a,f)=>{const real=f.real.split(' ');return a+(k.found[f.e]||[]).filter(c=>real.includes(c)).length;},0);
  const slots=30;
@@ -1270,7 +2041,15 @@ function rProg(){
  <div class="panel"><h3>Word family real words found: ${fFound} of ${fTotal}</h3><p class="note">${FAMS.map(f=>{const real=f.real.split(' ');const n=(k.found[f.e]||[]).filter(c=>real.includes(c)).length;return `<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${n===real.length?'var(--good)':'var(--line)'};background:${n===real.length?'#d3f9d8':'#fff'}">-${f.e}: ${n}/${real.length}</span>`;}).join('')}</p></div>
  <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3><p>${TRICKY.map(t=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.tricky[t.w]==='k'?'var(--good)':'var(--line)'};background:${k.tricky[t.w]==='k'?'#d3f9d8':'#fff'}">${t.w}</span>`).join('')}</p></div>
  <div class="panel"><h3>Greetings practiced: ${gr} of ${GREETINGS.length}</h3><p>${GREETINGS.map(x=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.greetings[x.id]?'var(--good)':'var(--line)'};background:${k.greetings[x.id]?'#d3f9d8':'#fff'}">${x.e} ${esc(x.phrase)}</span>`).join('')}</p></div>
- <div class="panel"><h3>Bedtime stories finished: ${br} of ${BEDTIME.length}</h3><p>${BEDTIME.map(s=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.bedtime[s.id]?'var(--good)':'var(--line)'};background:${k.bedtime[s.id]?'#d3f9d8':'#fff'}">${s.e} ${esc(s.t)}</span>`).join('')}</p></div>
+ <div class="panel"><h3>Bedtime stories read: ${bt} of ${BEDTIME.length}</h3><p>${BEDTIME.map(x=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.bedtime[x.id]?'var(--good)':'var(--line)'};background:${k.bedtime[x.id]?'#d3f9d8':'#fff'}">${x.e} ${esc(x.t)}</span>`).join('')}</p></div>
+ <div class="panel"><h3>Tracing (${k.hand==='left'?'Left':'Right'} hand default): ${upDone+loDone+swDone} of ${TRACE_TOTAL}</h3>
+  <p class="note"><b>Uppercase:</b> ${upDone} / 26</p>
+  <p>${upList.map(c=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.tracing['U:'+c]?'var(--good)':'var(--line)'};background:${k.tracing['U:'+c]?'#d3f9d8':'#fff'}">${c}</span>`).join('')}</p>
+  <p class="note"><b>Lowercase:</b> ${loDone} / 26</p>
+  <p>${loList.map(c=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.tracing['L:'+c]?'var(--good)':'var(--line)'};background:${k.tracing['L:'+c]?'#d3f9d8':'#fff'}">${c}</span>`).join('')}</p>
+  <p class="note"><b>Pre-K Sight Words:</b> ${swDone} / ${SIGHT_ALL.length}</p>
+  <p>${SIGHT_ALL.map(x=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.tracing['W:'+x.w]?'var(--good)':'var(--line)'};background:${k.tracing['W:'+x.w]?'#d3f9d8':'#fff'}">${esc(x.w)}</span>`).join('')}</p>
+ </div>
  <div class="panel"><h3>Stories read: ${sr} of ${STORIES.length}</h3><p>${STORIES.map(s=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.stories[s.id]?'var(--good)':'var(--line)'}">${s.e} ${esc(s.t)}</span>`).join('')}</p></div>
  <div class="panel"><h3>Star chart: ${k.stars} stars</h3><div>${Array.from({length:Math.max(slots,Math.ceil(k.stars/10)*10)},(_,i)=>`<span class="star ${i<k.stars?'on':''}" aria-hidden="true">⭐</span>`).join('')}</div>
  <h3>Stickers</h3><div style="font-size:2.4rem">${Math.floor(k.stars/3)?STK.slice(0,Math.min(STK.length,Math.floor(k.stars/3))).join(' '):'<span class="note">Every 3 stars earns a sticker.</span>'}</div></div>
@@ -1281,14 +2060,24 @@ function rProg(){
 }
 
 /* ---- render ---- */
-const R={start:rStart,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,vocab:rVocab,greet:rGreet,bedtime:rBedtime,read:rRead,games:rGames,prog:rProg};
-function go(){hdr();$('#main').innerHTML=R[U.tab]();}
+const R={start:rStart,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,vocab:rVocab,greet:rGreet,bedtime:rBedtime,trace:rTrace,read:rRead,games:rGames,prog:rProg};
+function go(){
+ hdr();
+ $('#main').innerHTML=R[U.tab]();
+ if(U.tab==='trace')trMountCanvas();
+ else{trStopDemo();trStopPulse();}
+}
 function setTab(t){
- bsStopAll(t!=='bedtime');
- if(U.bsFs&&t!=='bedtime'){U.bsFs=false;if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});}
+ stopSpeech();trStopDemo();trStopPulse();
+ if(U.tab==='bedtime'&&t!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
  U.ddOpen=false;U.tab=t;U.story=null;U.turn=false;
- if(t!=='bedtime')U.bsId=null;
+ if(t==='trace'){
+  U.trHand=kid().hand;
+  U.trLhBar=(U.trHand==='left');
+  trBuildScene();
+ }
  go();window.scrollTo(0,0);
+ if(t==='trace')autoSpeak(trIntroSpeech());
 }
 
 /* ---- voice panel ---- */
@@ -1309,6 +2098,131 @@ function openGear(){
  document.body.appendChild(d);fillVoiceSelect();
 }
 
+/* ---- canvas pointer events (Apple Pencil & palm-friendly) ---- */
+document.addEventListener('pointerdown',e=>{
+ const cv=e.target.closest&&e.target.closest('#trCanvas');
+ if(!cv||U.tab!=='trace')return;
+ unlockAudio();
+ // If Apple Pencil touches while a finger/palm touch is active, switch to pen!
+ if(TR.activePtrId!==null){
+  if(e.pointerType==='pen'&&TR.activePtrType!=='pen'){
+   TR.activePtrId=e.pointerId;TR.activePtrType='pen';
+  }else return;
+ }
+ trStopDemo();
+ e.preventDefault();
+ try{cv.setPointerCapture(e.pointerId);}catch(err){}
+ const pt=trCanvasPoint(cv,e);
+
+ if(U.trMode==='lines'){
+  TR.activePtrId=e.pointerId;TR.activePtrType=e.pointerType||'touch';
+  TR.activeFree=[pt];
+  trRenderCanvas();
+  return;
+ }
+ if(TR.done)return;
+ const act=TR.strokes[TR.step];if(!act)return;
+
+ if(act.dot){
+  const d=trDist(pt,act.pts[0]);
+  if(d<=(U.trLv===3?40:54)){
+   trCompleteStroke();
+  }else{
+   TR.hintMsg='Tap right on the glowing dot!';
+   trChime('nudge');trUpdateBannerDOM();trRenderCanvas();
+   speak('Tap the glowing dot.');
+  }
+  return;
+ }
+
+ const startPt=TR.curIdx>1?act.pts[TR.curIdx]:act.pts[0];
+ const dStart=trDist(pt,startPt);
+ const dZero=trDist(pt,act.pts[0]);
+ const startTol=U.trLv===3?38:52;
+ // Forgiving start: accept near resume point, start dot, or first ~25% of stroke
+ let nearEarly=-1;
+ if(dStart>startTol&&dZero>startTol){
+  const limit=Math.min(act.pts.length-1,Math.max(5,Math.floor(act.pts.length*0.25)));
+  for(let i=0;i<=limit;i++){
+   if(trDist(pt,act.pts[i])<=startTol*0.82){nearEarly=i;break;}
+  }
+ }
+ if(dStart<=startTol||dZero<=startTol||nearEarly>=0){
+  TR.activePtrId=e.pointerId;TR.activePtrType=e.pointerType||'touch';
+  if(nearEarly>TR.curIdx)TR.curIdx=nearEarly;
+  TR.trail=[pt];
+  TR.hintMsg='';
+  trUpdateBannerDOM();
+  trRenderCanvas();
+ }else{
+  TR.hintMsg=`Start on the ${act.cname} dot (${act.strokeNum})!`;
+  trChime('nudge');
+  trUpdateBannerDOM();
+  trRenderCanvas();
+  speak(`Start on the ${act.cname} dot.`);
+ }
+},{passive:false});
+
+document.addEventListener('pointermove',e=>{
+ if(TR.activePtrId===null||e.pointerId!==TR.activePtrId)return;
+ const cv=$('#trCanvas');if(!cv)return;
+ e.preventDefault();
+ const pt=trCanvasPoint(cv,e);
+
+ if(U.trMode==='lines'){
+  if(TR.activeFree){TR.activeFree.push(pt);trRenderCanvas();}
+  return;
+ }
+ if(TR.done)return;
+ const act=TR.strokes[TR.step];if(!act||act.dot)return;
+ TR.trail.push(pt);
+
+ const len=act.pts.length;
+ const trackTol=U.trLv===3?40:54;
+ const maxLook=Math.min(len-1,TR.curIdx+Math.max(10,Math.floor(len*0.42)));
+ let bestIdx=TR.curIdx,bestD=trackTol+1;
+ for(let i=TR.curIdx;i<=maxLook;i++){
+  const d=trDist(pt,act.pts[i]);
+  if(d<bestD){bestD=d;bestIdx=i;}
+ }
+ if(bestD<=trackTol&&bestIdx>=TR.curIdx){
+  TR.curIdx=bestIdx;
+ }
+ const endDist=trDist(pt,act.pts[len-1]);
+ if(TR.curIdx>=len-2||(TR.curIdx>=Math.floor(len*0.80)&&endDist<=trackTol*0.85)){
+  TR.activePtrId=null;TR.activePtrType='';
+  trCompleteStroke();
+  return;
+ }
+ trRenderCanvas();
+},{passive:false});
+
+function trEndPointer(e){
+ if(TR.activePtrId===null||(e&&e.pointerId!==undefined&&e.pointerId!==TR.activePtrId))return;
+ TR.activePtrId=null;TR.activePtrType='';
+ if(U.trMode==='lines'){
+  if(TR.activeFree&&TR.activeFree.length){TR.freePaths.push(TR.activeFree);TR.activeFree=null;}
+  trRenderCanvas();
+  return;
+ }
+ if(!TR.done&&TR.strokes[TR.step]){
+  const act=TR.strokes[TR.step];
+  const len=act.pts.length;
+  if(TR.curIdx>=Math.floor(len*0.78)){
+   trCompleteStroke();
+   return;
+  }
+  if(TR.curIdx>1){
+   TR.hintMsg='Nice start! Keep tracing to the red stop dot.';
+   trUpdateBannerDOM();
+  }
+  TR.trail=[];
+  trRenderCanvas();
+ }
+}
+document.addEventListener('pointerup',trEndPointer);
+document.addEventListener('pointercancel',trEndPointer);
+
 /* ---- events ---- */
 document.addEventListener('click',async e=>{
  if(U.ddOpen&&!e.target.closest('.dd')){U.ddOpen=false;hdr();}
@@ -1317,7 +2231,21 @@ document.addEventListener('click',async e=>{
  switch(a){
  case 'ddtog':U.ddOpen=!U.ddOpen;hdr();break;
  case 'tab':setTab(d.t);break;
- case 'kid':P.cur=+d.i;save();go();break;
+ case 'kid':
+  P.cur=+d.i;
+  U.trHand=kid().hand;
+  U.trLhBar=(U.trHand==='left');
+  if(U.tab==='trace')trBuildScene();
+  save();go();
+  if(U.tab==='trace')autoSpeak(trIntroSpeech());
+  break;
+ case 'defhand':
+  kid().hand=d.v==='left'?'left':'right';
+  kid().handSet=true;
+  U.trHand=kid().hand;
+  U.trLhBar=(U.trHand==='left');
+  save();go();
+  break;
  case 'avatar':kid().av=d.v;save();go();break;
  case 'gear':openGear();break;
  case 'vtest':speakSeq(['Hello. This is how I sound. Snake. Sun. Sock.']);break;
@@ -1355,32 +2283,66 @@ document.addEventListener('click',async e=>{
  case 'glv':U.glv=+d.n;U.gsel=null;go();break;
  case 'gsel':{U.gsel=d.id;go();const x=GBY[d.id];autoSpeak([fillName(x.phrase)]);const p=$('#gdet');if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',behavior:'smooth'});break;}
  case 'gdone':{const k=kid();k.greetings[d.id]=(k.greetings[d.id]||0)+1;star(1);save();cheer();go();break;}
- /* bedtime stories */
- case 'bslv':U.bsLv=+d.n;go();break;
- case 'bsopen':LULLABY.ensureCtx();U.bsId=d.id;U.bsPage=0;U.bsHl=-1;U.bsWordIdx=null;U.bsPlaying=false;go();window.scrollTo(0,0);break;
- case 'bsback':bsStopAll(true);if(U.bsFs)toggleBsFullscreen();U.bsId=null;U.bsWordIdx=null;go();break;
- case 'bsfs':toggleBsFullscreen();break;
- case 'bspage':bsStopAll(false);U.bsPage=+d.i;go();break;
- case 'bsprev':bsStopAll(false);if(U.bsPage>0){U.bsPage--;go();}break;
- case 'bsnext':{bsStopAll(false);const st=BBY[U.bsId];if(U.bsPage<st.pages.length-1){U.bsPage++;go();}break;}
- case 'bsreadpage':LULLABY.ensureCtx();bsPlay(false);break;
- case 'bsreadall':LULLABY.ensureCtx();bsPlay(true);break;
- case 'bsstop':bsStopAll(false);go();break;
- case 'bsdone':{bsStopAll(false);const k=kid();k.bedtime[U.bsId]=(k.bedtime[U.bsId]||0)+1;star(1);save();toast('Sweet dreams, '+k.name+'! 🌙',true);if(!BS.keepMusic)LULLABY.stop(true);go();break;}
- case 'bsmusictog':
-  LULLABY.ensureCtx();
-  if(LULLABY.isPlaying())LULLABY.stop(false);
-  else{if(BS.lullaby==='off'){BS.lullaby='musicbox';saveBS();}LULLABY.start(BS.lullaby);go();}
+ /* bedtime */
+ case 'btlv':U.btlv=+d.n;U.btsel=null;go();break;
+ case 'btsel':{stopSpeech();U.btsel=d.id;go();window.scrollTo(0,0);break;}
+ case 'btback':{stopSpeech();U.btsel=null;go();break;}
+ case 'btread':readBedtimeStory(d.id);break;
+ case 'btstop':stopSpeech();break;
+ case 'btline':speakSeq([{t:d.t,r:.7,p:.95}]);break;
+ case 'btdone':{const k=kid();k.bedtime[d.id]=(k.bedtime[d.id]||0)+1;star(1);save();cheer('Sweet dreams.');go();break;}
+ case 'lull':startLullaby(d.m);go();break;
+ case 'bttimer':setSleepTimer(+d.m);go();break;
+ case 'btfull':U.btFull=!U.btFull;go();break;
+ /* tracing */
+ case 'trlv':U.trLv=+d.n;U.trGrp=1;U.trSel=trItemsInGroup(U.trLv,1)[0];trBuildScene();go();autoSpeak(trIntroSpeech());break;
+ case 'trgrp':U.trGrp=+d.n;U.trSel=trItemsInGroup(U.trLv,U.trGrp)[0];trBuildScene();go();autoSpeak(trIntroSpeech());break;
+ case 'trsel':U.trSel=d.v;trBuildScene();go();autoSpeak(trIntroSpeech());break;
+ case 'trmode':U.trMode=d.v;TR.activePtrId=null;TR.trail=[];TR.curIdx=0;TR.hintMsg='';go();break;
+ case 'trhand':
+  U.trHand=d.v==='left'?'left':'right';
+  U.trLhBar=(U.trHand==='left');
+  trBuildScene();go();
+  speak(U.trHand==='left'?'Left hand mode. Buttons moved to the right side.':'Right hand mode. Buttons moved to the left side.');
   break;
- case 'bstrack':
-  LULLABY.ensureCtx();BS.lullaby=d.v;saveBS();
-  if(d.v==='off')LULLABY.stop(false);else LULLABY.start(d.v);
-  go();break;
- case 'bsrate':BS.rate=+d.v;saveBS();go();break;
- case 'bstimer':U.bsTimer=d.v;LULLABY.setSleepTimer(+d.v);go();break;
- case 'bsgloss':{const st=BBY[U.bsId];U.bsWordIdx=+d.i;const w=st.words[U.bsWordIdx];go();speakSeq([{t:w[0]+'. '+w[1],r:BS.rate/VS.rate,p:0.94}]);break;}
- case 'bssay':speakSeq([{t:d.t,r:BS.rate/VS.rate,p:0.93}]);break;
- case 'bsword':if(d.w)speakSeq([{t:d.w,r:Math.max(0.45,BS.rate/VS.rate),p:0.94}]);break;
+ case 'trsavedef':
+  kid().hand=U.trHand;kid().handSet=true;save();go();
+  toast(`${kid().name}'s default: ${U.trHand} hand`,false);
+  break;
+ case 'trdemo':unlockAudio();trRunDemo();break;
+ case 'trhear':
+  if(U.trMode==='lines'){speak(U.trLv<3?TRACE_GLYPHS[U.trSel].cue:`Write the word ${U.trSel}.`);}
+  else if(TR.done){speakSeq(trIntroSpeech());}
+  else speakSeq(trStepSpeech(TR.step));
+  break;
+ case 'trword':
+  if(U.trLv===3){const sw=trSightObj(U.trSel);speakSeq([{t:U.trSel,r:.7},450,U.trSel,450,sw.s]);}
+  else{const gl=TRACE_GLYPHS[U.trSel];speakSeq([{t:gl.kw,r:.65},450,gl.kw]);}
+  break;
+ case 'trspell':
+  if(U.trLv===3){const sp=U.trSel.split('').map(c=>c.toUpperCase()).join(', ');speakSeq([sp,500,U.trSel]);}
+  break;
+ case 'trjump':{
+  const ci=+d.ci;
+  const idx=TR.strokes.findIndex(s=>s.ci===ci);
+  if(idx>=0){trStopDemo();TR.done=false;TR.step=idx;TR.curIdx=0;TR.trail=[];TR.hintMsg='';delete TR.letterDone[ci];trUpdateBannerDOM();trRenderCanvas();autoSpeak(trStepSpeech(idx));}
+  break;
+ }
+ case 'trundo':
+  trStopDemo();
+  if(U.trMode==='lines'){TR.freePaths.pop();trRenderCanvas();}
+  else if(TR.done){TR.done=false;TR.step=Math.max(0,TR.strokes.length-1);TR.curIdx=0;TR.trail=[];delete TR.letterDone[TR.strokes[TR.step].ci];trUpdateBannerDOM();trMountCanvas();}
+  else if(TR.curIdx>0){TR.curIdx=0;TR.trail=[];TR.hintMsg='';trUpdateBannerDOM();trRenderCanvas();}
+  else if(TR.step>0){TR.step--;TR.curIdx=0;TR.trail=[];delete TR.letterDone[TR.strokes[TR.step].ci];trUpdateBannerDOM();trRenderCanvas();}
+  break;
+ case 'trclear':trStopDemo();trBuildScene();go();break;
+ case 'trnext':trAdvanceNext();break;
+ case 'trmarkdone':{
+  const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;star(1);save();trChime('done');
+  TR.done=true;trUpdateBannerDOM();
+  cheer(`Nice writing! ${U.trSel}!`);
+  break;
+ }
  /* read */
  case 'story':U.story=d.id;U.turn=false;go();window.scrollTo(0,0);break;
  case 'sback':stopSpeech();U.story=null;U.turn=false;go();break;
@@ -1400,54 +2362,49 @@ document.addEventListener('click',async e=>{
  /* progress */
  case 'bkshow':U.bk=JSON.stringify(P);$('#bk').value=U.bk;break;
  case 'bkcopy':{const t=$('#bk');if(!t.value){U.bk=JSON.stringify(P);t.value=U.bk;}t.select();let ok=false;try{if(navigator.clipboard){await navigator.clipboard.writeText(t.value);ok=true;}}catch(err){}if(!ok){try{ok=document.execCommand('copy');}catch(err){}}$('#bkmsg').textContent=ok?'Copied.':'Select the text and copy it by hand.';break;}
- case 'bkload':{try{const j=JSON.parse($('#bk').value);if(!j||!Array.isArray(j.kids)||j.kids.length!==2)throw 0;j.kids=j.kids.map(normKid);j.cur=j.cur===1?1:0;P=j;save();U.bk='';go();$('#bkmsg').textContent='Loaded.';}catch(err){$('#bkmsg').textContent='That text is not a valid backup.';}break;}
- case 'reset':if(confirm('Reset all progress for '+kid().name+'? This cannot be undone.')){const k=kid();P.kids[P.cur]=mk(k.name,k.av);save();go();}break;
+ case 'bkload':{try{const j=JSON.parse($('#bk').value);if(!j||!Array.isArray(j.kids)||j.kids.length!==2)throw 0;j.kids=j.kids.map(normKid);j.cur=j.cur===1?1:0;P=j;U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');save();U.bk='';go();$('#bkmsg').textContent='Loaded.';}catch(err){$('#bkmsg').textContent='That text is not a valid backup.';}break;}
+ case 'reset':if(confirm('Reset all progress for '+kid().name+'? This cannot be undone.')){const k=kid();P.kids[P.cur]=mk(k.name,k.av,k.hand);save();go();}break;
  }
 });
 document.addEventListener('input',e=>{
  const t=e.target;
- if(t.dataset&&t.dataset.aIn==='name'){kid().name=t.value.slice(0,20)||'Child';save();hdr();}
+ if(t.dataset&&t.dataset.aIn==='name'){
+  const nm=t.value.slice(0,20)||'Child';
+  kid().name=nm;
+  if(!kid().handSet){
+   if(/mitansh/i.test(nm)){kid().hand='left';U.trHand='left';U.trLhBar=true;}
+   else if(/moksh/i.test(nm)){kid().hand='right';U.trHand='right';U.trLhBar=false;}
+  }
+  save();hdr();
+ }
  if(t.id==='vrate'){VS.rate=+t.value;$('#vr').textContent=VS.rate;saveVS();}
  if(t.id==='vauto'){VS.auto=t.checked;saveVS();}
- if(t.id==='bsRateRng'){BS.rate=+t.value;saveBS();const rv=$('#bsRateVal');if(rv)rv.textContent=BS.rate.toFixed(2);}
- if(t.id==='bsVolRng'){LULLABY.setVol(+t.value);const vv=$('#bsVolVal');if(vv)vv.textContent=Math.round(BS.vol*100)+'%';}
- if(t.id==='bsDimRng'){BS.dim=+t.value;saveBS();const dm=$('#bsDimmer');if(dm)dm.style.opacity=BS.dim;const dv=$('#bsDimVal');if(dv)dv.textContent=Math.round(BS.dim*100)+'%';}
- if(t.id==='bsKeep'){BS.keepMusic=t.checked;saveBS();}
+ if(t.id==='btvol'){setLullVol(+t.value);}
+ if(t.id==='btdimr'){setDim(+t.value);}
 });
-document.addEventListener('change',e=>{if(e.target.id==='vsel'){VS.voice=e.target.value;saveVS();loadVoices();speakSeq(['Hello. This is how I sound.']);}});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.id==='vsel'){VS.voice=t.value;saveVS();loadVoices();speakSeq(['Hello. This is how I sound.']);}
+ if(t.id==='trLhBar'){U.trLhBar=t.checked;trBuildScene();go();autoSpeak(trStepSpeech(TR.step));}
+ if(t.id==='trGhost'){U.trGhost=t.checked;trRenderCanvas();}
+});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(U.ddOpen){U.ddOpen=false;hdr();return;}
-  if(U.bsFs){toggleBsFullscreen();return;}
-  const g=$('#gear');if(g){g.remove();const gb=$('[data-a="gear"]');if(gb)gb.focus();}
+  const g=$('#gear');if(g){g.remove();const gb=$('[data-a="gear"]');if(gb)gb.focus();return;}
  }
  if(U.tab==='tricky'&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
+  if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT'))return;
   U.ti+=e.key==='ArrowRight'?1:-1;go();autoSpeak([deck()[U.ti].w]);
  }
- if(U.tab==='bedtime'&&U.bsId&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
-  const st=BBY[U.bsId];
-  if(e.key==='ArrowRight'&&U.bsPage<st.pages.length-1){bsStopAll(false);U.bsPage++;go();}
-  if(e.key==='ArrowLeft'&&U.bsPage>0){bsStopAll(false);U.bsPage--;go();}
- }
 });
-let touchX=null;
-document.addEventListener('touchstart',e=>{if(e.target.closest('#flash')||e.target.closest('#bsStage'))touchX=e.changedTouches[0].clientX;else touchX=null;},{passive:true});
-document.addEventListener('touchend',e=>{
- if(touchX===null)return;
- const dx=e.changedTouches[0].clientX-touchX;touchX=null;
- if(Math.abs(dx)<50)return;
- if(U.tab==='tricky'&&e.target.closest('#flash')){U.ti+=dx<0?1:-1;go();autoSpeak([deck()[U.ti].w]);}
- if(U.tab==='bedtime'&&U.bsId&&!e.target.closest('input')){
-  const st=BBY[U.bsId];
-  if(dx<0&&U.bsPage<st.pages.length-1){bsStopAll(false);U.bsPage++;go();}
-  if(dx>0&&U.bsPage>0){bsStopAll(false);U.bsPage--;go();}
- }
-},{passive:true});
+let sx=0,sy=0;
+document.addEventListener('touchstart',e=>{if(e.target.closest('#flash')&&e.touches.length===1){sx=e.touches[0].clientX;sy=e.touches[0].clientY;}},{passive:true});
+document.addEventListener('touchend',e=>{if(!sx||!e.target.closest('#flash'))return;const t=e.changedTouches[0];const dx=t.clientX-sx,dy=t.clientY-sy;sx=0;sy=0;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){U.ti+=dx<0?1:-1;go();autoSpeak([deck()[U.ti].w]);}},{passive:true});
 $('#bootBtn').addEventListener('click',()=>{
- if(SS){try{const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}loadVoices();}
- LULLABY.ensureCtx();
+ unlockAudio();
+ if(SS){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
  const b=$('#boot');if(b)b.remove();
- go();
 });
 go();
 </script>
