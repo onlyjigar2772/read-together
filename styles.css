@@ -22,7 +22,7 @@ nav.tabs button[data-s="reading"]{background:var(--c3)}
 nav.tabs button[data-s="words"]{background:var(--c4)}
 nav.tabs button[data-s="writing"]{background:var(--c9)}
 nav.tabs button[data-s="maths"]{background:var(--c7)}
-nav.tabs button[data-s="bedtime"]{background:var(--c8)}
+nav.tabs button[data-s="stories"]{background:var(--c8)}
 nav.tabs button[aria-current="page"], nav.tabs .dd > button.active{outline:5px solid var(--ink);outline-offset:2px}
 .dd-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:268px;max-width:92vw;width:max-content;background:#fff;border:4px solid var(--ink);border-radius:22px;padding:10px;box-shadow:0 12px 30px rgba(0,0,0,.2);z-index:30;display:flex;flex-direction:column;gap:6px}
 .dd-grp{font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#5c5f66;padding:6px 10px 2px;margin-top:4px;border-top:2px solid var(--line)}
@@ -159,6 +159,8 @@ ul{padding-left:1.3em}
 .bt-ctrl label{display:flex;align-items:center;gap:8px;font-size:.98rem;font-weight:700}
 .bt-ctrl input[type="range"]{width:140px;height:36px}
 .bt-line{font-size:1.65rem;line-height:1.7;margin:14px 0;padding:12px 18px;border-radius:18px;background:rgba(255,255,255,.04);border:2px solid transparent;transition:background .3s,border-color .3s;cursor:pointer}
+.day-story .bt-line{background:#fffdf7;border-color:var(--line)}
+.day-story .bt-line.hl-bed{background:#ffe9a8;border-color:var(--c2);color:var(--ink)}
 .bt-line.hl-bed{background:rgba(255,232,163,.16);border-color:#ffe8a3;color:#fff9e6}
 .bt-stars{font-size:1.5rem;letter-spacing:.35em;text-align:center;color:#ffe8a3;opacity:.75;margin:4px 0}
 .bt-timer{font-weight:800;font-variant-numeric:tabular-nums;color:#ffe8a3;padding:4px 12px;background:rgba(255,232,163,.14);border-radius:14px}

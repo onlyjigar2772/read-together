@@ -51,6 +51,7 @@ function mk(n,a,h){
   found:{},
   greetings:{},
   bedtime:{},
+  daytime:{},
   tracing:{},
   numbers:{},
   math:{},
@@ -68,6 +69,7 @@ function normKid(k){
  k.found=normObj(k.found);
  k.greetings=normObj(k.greetings);
  k.bedtime=normObj(k.bedtime);
+ k.daytime=normObj(k.daytime);
  k.tracing=normObj(k.tracing);
  k.numbers=normObj(k.numbers);
  k.math=normObj(k.math);
@@ -133,6 +135,8 @@ function validateBackupObj(j){
     sounds:Object.keys(k.sounds).length,
     tricky:Object.values(k.tricky).filter(x=>x==='k').length,
     stories:Object.keys(k.stories).length,
+    daytime:Object.keys(k.daytime).length,
+    bedtime:Object.keys(k.bedtime).length,
     tracing:Object.keys(k.tracing).length,
     numbers:Object.keys(k.numbers).length,
     math:[1,2,3,4,5].reduce((s,lv)=>s+(k.math['L'+lv]||0),0)
@@ -252,6 +256,7 @@ function itemLabel(itemKey){
  if(itemKey.startsWith('story:')){const s=STORIES.find(x=>x.id===itemKey.slice(6));return s?`Story "${s.t}"`:itemKey;}
  if(itemKey.startsWith('greet:')){const g=GBY[itemKey.slice(6)];return g?`Greeting "${g.phrase}"`:itemKey;}
  if(itemKey.startsWith('bed:')){const b=BTBY[itemKey.slice(4)];return b?`Bedtime "${b.t}"`:itemKey;}
+ if(itemKey.startsWith('day:')){const b=DTBY[itemKey.slice(4)];return b?`Daytime "${b.t}"`:itemKey;}
  if(itemKey.startsWith('trace:'))return `Trace ${itemKey.slice(6).replace(/^[ULWN]:/,'')}`;
  if(itemKey.startsWith('num:'))return `Number ${itemKey.slice(4)}`;
  return itemKey;
@@ -381,6 +386,12 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LBY=Object.fromEntries(LETTERS.map(l=>[l.id,l]));
 const GBY=Object.fromEntries(GREETINGS.map(x=>[x.id,x]));
 const BTBY=Object.fromEntries(BEDTIME.map(x=>[x.id,x]));
+const DTBY=Object.fromEntries(DAYTIME.map(x=>[x.id,x]));
+/* The two kinds of read-aloud story share one reader. rate is relative to the voice speed. */
+const STORY_KINDS={
+ day:{byId:DTBY,field:'daytime',hist:'day:',rate:1,pitch:1.05,gap:500,praise:'Great listening!'},
+ bedtime:{byId:BTBY,field:'bedtime',hist:'bed:',rate:.7,pitch:.95,gap:850,praise:'Sweet dreams.'}
+};
 const fillName=s=>s.replace(/\{name\}/g,kid().name);
 function slowParts(w){return [{t:w,r:.55},500,{t:w,r:1}];}
 function hearParts(x){return [{t:x.word,r:.55},600,{t:x.word,r:1}];}
@@ -484,7 +495,7 @@ function setSleepTimer(mins){
    if(ACTX&&LULL.master){
     LULL.master.gain.cancelScheduledValues(ACTX.currentTime);
     LULL.master.gain.setTargetAtTime(0.0001,ACTX.currentTime,1.2);
-    LULL.fadeTimer=setTimeout(()=>{stopLullaby();if(U.section==='bedtime')go();},4200);
+    LULL.fadeTimer=setTimeout(()=>{stopLullaby();if(activePageKey()==='bedtime')go();},4200);
    }else{stopLullaby();}
    if(el)el.textContent='Sweet dreams';return;
   }
@@ -580,7 +591,7 @@ function openBackupPreview(rawText){
   return;
  }
  const listHtml=m.kids.length
-  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.math} maths</li>`).join('')}</ul>`
+  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
  showModal({
   title:'Preview backup before restoring',
@@ -639,17 +650,18 @@ const SECTIONS=[
  ['words','Words & talk','💬'],
  ['writing','Writing','✏️'],
  ['maths','Maths','🔢'],
- ['bedtime','Bedtime','🌙']
+ ['stories','Stories','📚']
 ];
 const SUB_TABS={
  reading:[['letters','Letter sounds','🔤'],['blend','Blend it','🧩'],['fam','Word families','👪'],['tricky','Tricky words','⭐'],['read','Read sentences','📖'],['games','Games','🎮']],
  words:[['vocab','Words & meanings','🖼️'],['greet','Greetings','👋']],
- maths:[['numbers','Numbers & counting','🔢'],['math','Add & subtract','➕']]
+ maths:[['numbers','Numbers & counting','🔢'],['math','Add & subtract','➕']],
+ stories:[['day','Daytime stories','☀️'],['bedtime','Bedtime stories','🌙']]
 };
 const U={
  section:'today',sub:'letters',parentTab:'guide',parentUnlocked:false,gateAns:0,
  grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,
- glv:0,gsel:null,btlv:0,btsel:null,btFull:false,btDim:0,
+ glv:0,gsel:null,daysel:null,btlv:0,btsel:null,btFull:false,btDim:0,
  story:null,storyOrder:{},turn:false,slow:false,gm:null,G:null,bk:'',
  trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:'right',trLhBar:false,trInk:'guided',trSize:1,
  nmMode:'0-10',nmSel:1,nmLit:{},nmTensLit:-1,nmHchart:false,nmCmp:null,nmCnt:null,
@@ -662,12 +674,12 @@ function handLabel(h){return h==='left'?'Left hand':h==='right'?'Right hand':'Ha
 if(hasKid())syncHand();
 
 function activePageKey(){
- if(U.section==='reading'||U.section==='words'||U.section==='maths')return U.sub;
+ if(SUB_TABS[U.section])return U.sub;
  if(U.section==='writing')return 'trace';
  return U.section;
 }
 function routeHash(){
- if(U.section==='reading'||U.section==='words'||U.section==='maths')return `#${U.section}/${U.sub}`;
+ if(SUB_TABS[U.section])return `#${U.section}/${U.sub}`;
  if(U.section==='writing')return '#writing/trace';
  return `#${U.section}`;
 }
@@ -679,7 +691,8 @@ function parseHash(h){
  if(sec==='words')return {section:'words',sub:SUB_TABS.words.some(x=>x[0]===sub)?sub:'vocab'};
  if(sec==='maths')return {section:'maths',sub:SUB_TABS.maths.some(x=>x[0]===sub)?sub:'numbers'};
  if(sec==='writing')return {section:'writing',sub:'trace'};
- if(sec==='bedtime')return {section:'bedtime',sub:''};
+ if(sec==='stories')return {section:'stories',sub:SUB_TABS.stories.some(x=>x[0]===sub)?sub:'day'};
+ if(sec==='bedtime')return {section:'stories',sub:'bedtime'}; // old bookmark
  if(sec==='parent')return {section:'parent',sub:''};
  if(sec==='today')return {section:'today',sub:''};
  // Backward compatibility for old single-word hashes
@@ -693,10 +706,11 @@ function applyRoute(sec,sub,opts){
  opts=opts||{};
  if(sec==='parent'&&!U.parentUnlocked){openParentGate();return;}
  stopSpeech();trStopDemo();trStopPulse();
- if(U.section==='bedtime'&&sec!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
+ const leavingNight=activePageKey()==='bedtime';
  U.section=sec;
  if(sub)U.sub=sub;
  else if(SUB_TABS[sec]&&!SUB_TABS[sec].some(x=>x[0]===U.sub))U.sub=SUB_TABS[sec][0][0];
+ if(leavingNight&&activePageKey()!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
  U.story=null;U.turn=false;
  if(activePageKey()==='trace'&&hasKid()){
   syncHand();trBuildScene();
@@ -714,10 +728,14 @@ function applyRoute(sec,sub,opts){
  if(activePageKey()==='math'&&U.mathProb&&hasKid())autoSpeak([U.mathProb.spoken]);
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
+function redirectOldHash(){
+ if(location.hash==='#bedtime'){try{history.replaceState(null,'','#stories/bedtime');}catch(e){}}
+}
 const skipLink=$('.skip-link');
 if(skipLink)skipLink.addEventListener('click',e=>{e.preventDefault();const m=$('#main');if(m)m.focus();});
 window.addEventListener&&window.addEventListener('hashchange',()=>{
  if(location.hash==='#main')return;
+ redirectOldHash();
  const r=parseHash(location.hash);
  if(r.section==='parent'&&!U.parentUnlocked){navigate('today');openParentGate();return;}
  applyRoute(r.section,r.sub,{fromHash:true});
@@ -795,6 +813,7 @@ function rToday(){
  const nextL=nextUnlearnedSound(k);
  const nextB=nextBlendWord(k);
  const nextS=nextStory(k);
+ const nextDay=DAYTIME.find(s=>!k.daytime[s.id])||DAYTIME[0];
  const revDone=bucketDoneToday(k,'review');
  const sndDone=bucketDoneToday(k,'sound');
  const readDone=bucketDoneToday(k,'read');
@@ -862,6 +881,7 @@ function rToday(){
      <button type="button" class="alt" data-a="gogame" data-k="sound">🎮 Reading game</button>
      <button type="button" data-a="sec" data-s="maths" data-sub="numbers">🔢 Numbers</button>
      <button type="button" data-a="sec" data-s="maths" data-sub="math">➕ Maths</button>
+     ${revDone&&sndDone&&readDone&&!playDone?`<button type="button" class="go" data-a="godaystory" data-id="${nextDay.id}">☀️ Or finish with “${esc(nextDay.t)}”</button>`:''}
     </div>
    </div>
   </div>
@@ -871,7 +891,8 @@ function rToday(){
     <div class="row" style="margin:0">
      <button type="button" data-a="sec" data-s="writing">✏️ Tracing</button>
      <button type="button" data-a="sec" data-s="words" data-sub="greet">👋 Greetings</button>
-     <button type="button" data-a="sec" data-s="bedtime">🌙 Bedtime</button>
+     <button type="button" data-a="sec" data-s="stories" data-sub="day">☀️ Daytime stories</button>
+     <button type="button" data-a="sec" data-s="stories" data-sub="bedtime">🌙 Bedtime</button>
     </div>
    </div>
   </div>`;
@@ -1126,6 +1147,34 @@ function rGreet(){
  return h;
 }
 
+/* ---- Daytime and Bedtime stories (shared reader) ---- */
+function storyLinesHtml(story,action){
+ return `<div id="btlines">${story.lines.map((ln,i)=>`<p class="bt-line" data-a="${action}" data-i="${i}" data-t="${esc(fillName(ln))}">${esc(fillName(ln))}</p>`).join('')}</div>`;
+}
+function rDaytime(){
+ const read=kid().daytime,sel=U.daysel&&DTBY[U.daysel];
+ if(!sel){
+  return `<h2>Daytime stories</h2>${tip('daytime')}
+  <p class="note">Stories read: ${DAYTIME.filter(x=>read[x.id]).length} of ${DAYTIME.length}.</p>
+  <div class="grid">${DAYTIME.map(s=>`<button type="button" class="vcard ${read[s.id]?'done':''}" data-a="daysel" data-id="${s.id}" aria-label="${esc(s.t)}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span class="note">${'⭐'.repeat(Math.min(3,read[s.id]||0))}</span></button>`).join('')}</div>`;
+ }
+ return `<h2><button type="button" data-a="dayback" aria-label="Back to the daytime story list">◀</button> ${sel.e} ${esc(sel.t)}</h2>
+ <div class="row">
+  <button type="button" class="big go" data-a="dayread" data-id="${sel.id}">🔊 Read aloud</button>
+  <button type="button" class="big alt" data-a="btstop">⏹ Stop voice</button>
+  <button type="button" class="big" data-a="daydone" data-id="${sel.id}">We read it! ⭐</button>
+ </div>
+ <div class="panel day-story">${storyLinesHtml(sel,'say')}
+  <p class="note">Tap any sentence to hear just that one. Read count for ${esc(kid().name)}: ${read[sel.id]||0}.</p></div>
+ <div class="panel"><h3>Talk about it</h3><p class="note">There are no right answers. Listen to what your child thinks.</p>
+  ${sel.talk.map(q=>`<div class="next-item"><span>${esc(q)}</span>${spk(q,'Hear the question')}</div>`).join('')}</div>`;
+}
+function markStoryRead(kind,id){
+ const cfg=STORY_KINDS[kind],k=kid();
+ k[cfg.field][id]=(k[cfg.field][id]||0)+1;
+ recordPractice(cfg.hist+id,'play');const earned=awardStar(cfg.hist+id);save();cheer(cfg.praise,earned);go();
+}
+
 /* ---- Bedtime stories ---- */
 function rBedtime(){
  const list=BEDTIME.filter(x=>U.btlv===0||x.lv===U.btlv);
@@ -1165,23 +1214,23 @@ function rBedtime(){
    <button type="button" class="big alt" data-a="btstop">⏹ Stop voice</button>
    <button type="button" class="big" data-a="btdone" data-id="${sel.id}">Mark read! ⭐</button>
   </div>
-  <div id="btlines">${sel.lines.map((ln,i)=>`<p class="bt-line" data-a="btline" data-i="${i}" data-t="${esc(fillName(ln))}">${esc(fillName(ln))}</p>`).join('')}</div>
+  ${storyLinesHtml(sel,'btline')}
   <p class="note" style="text-align:center">Tap any line to hear just that line gently. Read count for ${esc(kid().name)}: ${kid().bedtime[sel.id]||0}.</p>`;
  }
  if(U.btFull)return `<div class="bt-wrap bt-full" id="btdet" role="dialog" aria-label="Bedtime stories full screen"><div class="bt-inner">${inner}</div></div>`;
  return `<div class="bt-wrap" id="btdet"><div class="bt-inner">${inner}</div></div>${tip('bedtime')}`;
 }
-async function readBedtimeStory(id){
- const s=BTBY[id];if(!s)return;
+async function readStoryAloud(kind,id){
+ const cfg=STORY_KINDS[kind],s=cfg.byId[id];if(!s)return;
  const my=++TOK;if(SS)speechSynthesis.cancel();await sleep(100);if(my!==TOK)return;
  const els=[...document.querySelectorAll('.bt-line')];
- const slowRate=Math.max(0.45,VS.rate*0.7);
+ const rate=Math.max(0.45,VS.rate*cfg.rate);
  for(let i=0;i<els.length;i++){
   if(my!==TOK)break;
   els.forEach(x=>x.classList.remove('hl-bed'));els[i].classList.add('hl-bed');
   if(els[i].scrollIntoView)els[i].scrollIntoView({block:'nearest',behavior:'smooth'});
-  await say1(fillName(s.lines[i]),slowRate,0.95);
-  await sleep(850);
+  await say1(fillName(s.lines[i]),rate,cfg.pitch);
+  await sleep(cfg.gap);
  }
  els.forEach(x=>x.classList.remove('hl-bed'));
 }
@@ -1937,6 +1986,7 @@ function rParent(){
   <h3>Common words known: ${COMMON.filter(t=>k.tricky[t.w]==='k').length} of ${COMMON.length}</h3>${chipList(COMMON.map(t=>[t.w,k.tricky[t.w]==='k']))}</div>
  <div class="panel"><h3>Stories read: ${sr} of ${STORIES.length}</h3>${chipList(STORIES.map(x=>[`${x.e} ${x.t}`,k.stories[x.id]]))}</div>
  <div class="panel"><h3>Greetings practised: ${gr} of ${GREETINGS.length}</h3>${chipList(GREETINGS.map(x=>[`${x.e} ${x.phrase}`,k.greetings[x.id]]))}</div>
+ <div class="panel"><h3>Daytime stories read: ${DAYTIME.filter(x=>k.daytime[x.id]).length} of ${DAYTIME.length}</h3>${chipList(DAYTIME.map(x=>[`${x.e} ${x.t}`,k.daytime[x.id]]))}</div>
  <div class="panel"><h3>Bedtime stories read: ${bt} of ${BEDTIME.length}</h3>${chipList(BEDTIME.map(x=>[`${x.e} ${x.t}`,k.bedtime[x.id]]))}</div>
  <div class="panel"><h3>Tracing (${handLabel(k.hand)}): ${upDone+loDone+swDone+numTrDone} of ${TRACE_TOTAL}</h3>
   <p class="note">Uppercase: ${upDone}/26</p>${chipList(upList.map(c=>[c,k.tracing['U:'+c]]))}
@@ -1951,7 +2001,7 @@ function rParent(){
 }
 
 /* ---- Render & focus preservation ---- */
-const PAGE_RENDERERS={today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
+const PAGE_RENDERERS={day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
 function focusSelectorOf(el){
  if(!el||el===document.body||el===document.documentElement)return '';
  if(el.id)return `#${el.id}`;
@@ -2120,6 +2170,7 @@ document.addEventListener('click',async e=>{
  case 'goletter':U.grp=+d.grp||1;U.letter=d.id;navigate('reading','letters');autoSpeak(hearParts(LBY[d.id]));break;
  case 'goblend':U.bgrp=+d.grp||1;U.word=d.w;navigate('reading','blend');break;
  case 'gostory':U.story=d.id;navigate('reading','read');U.story=d.id;U.turn=false;go({focusHeading:true});break;
+ case 'godaystory':U.daysel=d.id;navigate('stories','day');break;
  case 'gogame':navigate('reading','games');startGame(d.k||'sound');break;
  case 'duego':{
   const key=d.key;
@@ -2187,10 +2238,14 @@ document.addEventListener('click',async e=>{
  case 'btlv':U.btlv=+d.n;U.btsel=null;go();break;
  case 'btsel':{stopSpeech();U.btsel=d.id;go({focusHeading:true});window.scrollTo(0,0);break;}
  case 'btback':{stopSpeech();U.btsel=null;go({focusHeading:true});break;}
- case 'btread':readBedtimeStory(d.id);break;
+ case 'btread':readStoryAloud('bedtime',d.id);break;
+ case 'daysel':stopSpeech();U.daysel=d.id;go({focusHeading:true});window.scrollTo(0,0);break;
+ case 'dayback':stopSpeech();U.daysel=null;go({focusHeading:true});break;
+ case 'dayread':readStoryAloud('day',d.id);break;
+ case 'daydone':markStoryRead('day',d.id);break;
  case 'btstop':stopSpeech();break;
  case 'btline':speakSeq([{t:d.t,r:.7,p:.95}]);break;
- case 'btdone':{const k=kid();k.bedtime[d.id]=(k.bedtime[d.id]||0)+1;recordPractice('bed:'+d.id,'play');const earned=awardStar('bed:'+d.id);save();cheer('Sweet dreams.',earned);go();break;}
+ case 'btdone':markStoryRead('bedtime',d.id);break;
  case 'lull':startLullaby(d.m);go();break;
  case 'bttimer':setSleepTimer(+d.m);go();break;
  case 'btfull':U.btFull=!U.btFull;go();break;
@@ -2386,6 +2441,7 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location
 }
 
 /* ---- Initial route from hash ---- */
+redirectOldHash();
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}

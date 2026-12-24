@@ -10,6 +10,7 @@ const ASSETS = [
   './data/phonics.js',
   './data/vocab.js',
   './data/stories.js',
+  './data/daytime.js',
   './data/math.js',
   './data/tracing.js'
 ];

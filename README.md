@@ -1,6 +1,6 @@
 # Read Together
 
-A calm, parent-led early-reading, writing, maths, and bedtime stories web app. It has **no build step**, no accounts, and no tracking.
+A calm, parent-led early-reading, writing, maths, and story-time web app. It has **no build step**, no accounts, and no tracking.
 
 ## How to use it
 
@@ -37,7 +37,7 @@ Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhos
 - **Words & talk:** Words and meanings, Greetings.
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts).
 - **Maths:** Numbers & counting (0–20, count by 10s, compare, count game) and Add & subtract within 10.
-- **Bedtime:** Slow, gentle bedtime stories with optional lullabies, sleep timer, and dimmer.
+- **Stories:** Two choices. **Daytime stories** are eight bright read-aloud stories with talk-about-it questions for the parent. **Bedtime stories** are slow and gentle, with night mode, optional lullabies, sleep timer, and dimmer. Old `#bedtime` links open Bedtime stories.
 - **Parent area (⚙️):** Parent guide (read aloud sentence by sentence), Progress & "What to teach next", Child profiles, Voice settings, Backup/restore, and Reset.
 
 ## File structure
@@ -50,6 +50,7 @@ Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhos
 | `data/phonics.js` | Letter groups, sound guides, blending words, word families, tricky and common words |
 | `data/vocab.js` | Vocabulary themes and greetings |
 | `data/stories.js` | Decodable stories, quiz questions, bedtime stories, lullabies, parent guide |
+| `data/daytime.js` | Daytime stories and their talk-about-it questions |
 | `data/math.js` | Number words, tens, comparison emojis, maths stories, level descriptions |
 | `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
 | `manifest.json` | Web App Manifest for home-screen install |
