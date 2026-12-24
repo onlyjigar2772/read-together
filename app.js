@@ -784,6 +784,11 @@ function rOnboard(){
 }
 
 /* ---- Today (Guided daily 15 minutes) ---- */
+/* Due sounds get their own row, so tricky words cannot push them out of the first three */
+function soundReviewRow(k,due){
+ const ids=due.filter(i=>i.key.startsWith('sound:')).slice(0,3).map(i=>i.key.slice(6));
+ return ids.length?`<p class="note">Say each sound, then tap:</p><div class="due-list">${ids.map(id=>practisedBtn(k,id,'due-chip',`I said “${esc(LBY[id].g)}”`)).join('')}</div>`:'';
+}
 function rToday(){
  const k=kid();
  const due=dueItems(k);
@@ -810,7 +815,7 @@ function rToday(){
      <h3>Quick warm-up</h3>
      ${due.length
       ?`<p class="note">${due.length} item${due.length===1?'':'s'} due for review:</p>
-        <div class="due-list">${due.slice(0,3).map(it=>`<button type="button" class="due-chip ${it.st?'streak':''}" data-a="duego" data-key="${esc(it.key)}">${esc(it.label)} · ${esc(it.sub)}</button>${it.key.startsWith('sound:')?practisedBtn(k,it.key.slice(6),'due-chip',`I said “${esc(LBY[it.key.slice(6)].g)}”`):''}`).join('')}</div>`
+        <div class="due-list">${due.slice(0,3).map(it=>`<button type="button" class="due-chip ${it.st?'streak':''}" data-a="duego" data-key="${esc(it.key)}">${esc(it.label)} · ${esc(it.sub)}</button>`).join('')}</div>${soundReviewRow(k,due)}`
       :`<p class="note">Nothing overdue yet! Practice a quick Tricky word or review Group 1.</p>`}
     </div>
     <div class="plan-actions">
