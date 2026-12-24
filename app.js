@@ -39,12 +39,12 @@ function addDaysStr(str,delta){
 
 /* ---- Progress state & data safety (versioned v2 + snapshot before migrate/restore) ---- */
 function mk(n,a,h){
- const hand=(h==='left'||h==='right')?h:'right';
+ const hand=(h==='left'||h==='right')?h:'';
  return {
   name:String(n||'Child').trim().slice(0,20)||'Child',
   av:a||'🦊',
   hand,
-  handSet:!!h,
+  handSet:!!hand,
   sounds:{},
   tricky:{},
   stories:{},
@@ -78,8 +78,8 @@ function normKid(k){
  for(const e of Object.keys(k.found)){if(!Array.isArray(k.found[e]))delete k.found[e];}
  k.name=String(k.name||'Child').slice(0,20)||'Child';
  k.av=(typeof k.av==='string'&&k.av.length<=8&&k.av)||'🦊';
- k.hand=k.hand==='left'?'left':'right';
- k.handSet=k.handSet!==false;
+ k.hand=(k.handSet!==false&&(k.hand==='left'||k.hand==='right'))?k.hand:'';
+ k.handSet=!!k.hand;
  return k;
 }
 function defState(){return {version:SAVE_VERSION,cur:0,kids:[]};}
@@ -537,16 +537,25 @@ function closeModal(){
   if(el&&el.focus)el.focus();
  }
 }
+function trapTab(e){
+ const bg=$('#modal-bg');if(!bg)return;
+ const items=[...bg.querySelectorAll('button,input,select,textarea,a[href]')].filter(x=>!x.disabled);
+ if(!items.length){e.preventDefault();return;}
+ const i=items.indexOf(document.activeElement),last=items.length-1;
+ if(e.shiftKey?i<=0:(i<0||i===last)){e.preventDefault();items[e.shiftKey?last:0].focus();}
+}
 function showModal(opts){
  closeModal();
- U._lastFocusSelector=focusSelectorOf(document.activeElement);
+ // Safari does not focus a button on click, so fall back to the last one clicked
+ U._lastFocusSelector=focusSelectorOf(document.activeElement)||U._lastClicked;
  MODAL=opts;
  const bg=document.createElement('div');
  bg.id='modal-bg';bg.className='modal-bg';bg.setAttribute('role','dialog');bg.setAttribute('aria-modal','true');
  bg.setAttribute('aria-label',opts.title||'Dialog');
  bg.innerHTML=`<div class="modal" tabindex="-1"><h3>${esc(opts.title||'')}</h3>${opts.bodyHtml||''}<div class="row">${opts.buttonsHtml||''}</div></div>`;
  document.body.appendChild(bg);
- const firstFocus=bg.querySelector('input,button:not([data-a="mclose"])')||bg.querySelector('.modal');
+ // Never start on a destructive or confirming button
+ const firstFocus=bg.querySelector('input')||bg.querySelector('[data-a="mclose"]')||bg.querySelector('.modal');
  if(firstFocus&&firstFocus.focus)firstFocus.focus();
 }
 function openConfirm({title,message,confirmLabel,danger,onConfirm}){
@@ -602,24 +611,26 @@ function openBackupPreview(rawText){
   }
  });
 }
+const GATE_HOLD_MS=3000;
 function openParentGate(){
  if(U.parentUnlocked){navigate('parent');return;}
- const a=Math.floor(Math.random()*6)+4;
- const b=Math.floor(Math.random()*5)+3;
+ const a=Math.floor(Math.random()*4)+6;
+ const b=Math.floor(Math.random()*4)+6;
  U.gateAns=a+b;
  showModal({
   title:'Parent area check',
-  bodyHtml:`<p>To protect progress and settings, solve this sum (or press and hold the button below for 1 second):</p>
+  bodyHtml:`<p>To protect progress and settings, solve this sum (or press and hold the button below for 3 seconds):</p>
    <div class="gate-sum" aria-label="${a} plus ${b} equals?">${a} + ${b} = ?</div>
    <p><label for="gateIn">Answer</label><br><input class="nm" id="gateIn" type="number" inputmode="numeric" autocomplete="off" style="width:140px"></p>
    <p id="gatemsg" class="note" role="status"></p>
-   <p><button type="button" class="hold-btn" id="gateHold">Press &amp; hold to unlock (1s)</button></p>`,
+   <p><button type="button" class="hold-btn" id="gateHold">Press &amp; hold to unlock (3s)</button></p>`,
   buttonsHtml:`<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="gatecheck">Unlock</button>`
  });
  const holdBtn=$('#gateHold');
  if(holdBtn){
   let ht=null;
-  const startHold=()=>{ht=setTimeout(()=>{U.parentUnlocked=true;closeModal();navigate('parent');},1000);};
+  const gate=MODAL;
+  const startHold=()=>{clearTimeout(ht);ht=setTimeout(()=>{if(MODAL!==gate)return;U.parentUnlocked=true;closeModal();navigate('parent');},GATE_HOLD_MS);};
   const cancelHold=()=>{if(ht){clearTimeout(ht);ht=null;}};
   holdBtn.addEventListener('pointerdown',startHold);
   holdBtn.addEventListener('pointerup',cancelHold);
@@ -650,9 +661,12 @@ const U={
  trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:'right',trLhBar:false,trInk:'guided',trSize:1,
  nmMode:'0-10',nmSel:1,nmLit:{},nmTensLit:-1,nmHchart:false,nmCmp:null,nmCnt:null,
  mathLv:1,mathProb:null,mathSel:null,mathOk:false,mathHint:true,mathView:'frame',
- onboardAv:'🦊',onboardHand:'right',editingKid:-1,_lastFocusSelector:''
+ onboardAv:'🦊',onboardHand:'right',editingKid:-1,_lastFocusSelector:'',_lastClicked:''
 };
-if(hasKid()){U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');}
+/* The tracing layout needs a side even while the saved hand is unset */
+function syncHand(){U.trHand=kid().hand||'right';U.trLhBar=(U.trHand==='left');}
+function handLabel(h){return h==='left'?'Left hand':h==='right'?'Right hand':'Hand not set';}
+if(hasKid())syncHand();
 
 function activePageKey(){
  if(U.section==='reading'||U.section==='words'||U.section==='maths')return U.sub;
@@ -692,7 +706,7 @@ function applyRoute(sec,sub,opts){
  else if(SUB_TABS[sec]&&!SUB_TABS[sec].some(x=>x[0]===U.sub))U.sub=SUB_TABS[sec][0][0];
  U.story=null;U.turn=false;
  if(activePageKey()==='trace'&&hasKid()){
-  U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');trBuildScene();
+  syncHand();trBuildScene();
  }
  if(activePageKey()==='math'&&!U.mathProb)U.mathProb=newMathProb(U.mathLv);
  if(!opts.fromHash&&typeof location!=='undefined'){
@@ -752,7 +766,7 @@ function decodable(w,set){return w.split('').every(c=>set.has(c));}
 
 /* ---- Call after the current child (or their name) changes ---- */
 function kidChanged(){
- U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');
+ syncHand();
  U.mathProb=null;U.mathSel=null;U.mathOk=false;
 }
 
@@ -1157,7 +1171,7 @@ function rBedtime(){
   <p class="note" style="text-align:center">Tap any line to hear just that line gently. Read count for ${esc(kid().name)}: ${kid().bedtime[sel.id]||0}.</p>`;
  }
  if(U.btFull)return `<div class="bt-wrap bt-full" id="btdet" role="dialog" aria-label="Bedtime stories full screen"><div class="bt-inner">${inner}</div></div>`;
- return `<h2>Bedtime stories</h2>${tip('bedtime')}<div class="bt-wrap" id="btdet"><div class="bt-inner">${inner}</div></div>`;
+ return `<div class="bt-wrap" id="btdet"><div class="bt-inner">${inner}</div></div>${tip('bedtime')}`;
 }
 async function readBedtimeStory(id){
  const s=BTBY[id];if(!s)return;
@@ -1805,12 +1819,17 @@ function loadNoticeHtml(){
  return `<div class="warn-note" role="alert">${msg}${copyListHtml(copies)}${LOAD_NOTICE==='newer'?'':'<div class="row" style="justify-content:flex-start"><button type="button" data-a="copyhide">Hide this notice</button></div>'}</div>`;
 }
 
+function handAskHtml(){
+ return P.kids.map((c,i)=>c.hand?'':`<div class="warn-note">Which hand does <b>${esc(c.name)}</b> write with?
+  <div class="row" style="justify-content:flex-start"><button type="button" data-a="defhand" data-i="${i}" data-v="left">✋ Left hand</button><button type="button" data-a="defhand" data-i="${i}" data-v="right">🤚 Right hand</button></div></div>`).join('');
+}
+
 /* ---- Parent area (Guide, Progress & What to teach next, Profiles, Voice, Backup & Reset) ---- */
 function rParent(){
  const k=kid(),pt=U.parentTab;
  const tabs=[['guide','Guide'],['progress','Progress & next'],['profiles','Children'],['voice','Voice'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
- ${loadNoticeHtml()}
+ ${loadNoticeHtml()}${handAskHtml()}
  <div class="subnav" role="tablist" aria-label="Parent area sections">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${pt===t[0]}" class="${pt===t[0]?'on':''}" data-a="ptab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
  if(pt==='guide'){
   return `${head}<h2>Parent guide</h2>
@@ -1824,7 +1843,7 @@ function rParent(){
  if(pt==='profiles'){
   return `${head}<h2>Child profiles</h2>
   <div class="panel">${P.kids.map((c,i)=>`<div class="child-card ${i===P.cur?'cur':''}">
-   <div><b>${esc(c.av)} ${esc(c.name)}</b> · ${c.hand==='left'?'Left':'Right'} hand · ⭐ ${c.stars} stars${i===P.cur?' <span class="streak-pill solid">Active</span>':''}</div>
+   <div><b>${esc(c.av)} ${esc(c.name)}</b> · ${handLabel(c.hand)} · ⭐ ${c.stars} stars${i===P.cur?' <span class="streak-pill solid">Active</span>':''}</div>
    <div class="row" style="margin:0">
     ${i!==P.cur?`<button type="button" data-a="kid" data-i="${i}">Switch</button>`:''}
     <button type="button" class="alt" data-a="editkid" data-i="${i}">Edit</button>
@@ -1913,7 +1932,7 @@ function rParent(){
  <div class="panel"><h3>Word families: ${fFound} of ${fTotal} real words</h3><p class="note">${FAMS.map(f=>{const real=f.real.split(' '),n=(k.found[f.e]||[]).filter(c=>real.includes(c)).length;return `<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${n===real.length?'var(--good)':'var(--line)'};background:${n===real.length?'#d3f9d8':'#fff'}">-${f.e}: ${n}/${real.length}</span>`;}).join('')}</p></div>
  <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3><p>${TRICKY.map(t=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.tricky[t.w]==='k'?'var(--good)':'var(--line)'};background:${k.tricky[t.w]==='k'?'#d3f9d8':'#fff'}">${t.w}</span>`).join('')}</p></div>
  <div class="panel"><h3>Greetings: ${gr} of ${GREETINGS.length} · Bedtime: ${bt} of ${BEDTIME.length} · Stories: ${sr} of ${STORIES.length}</h3><p>${STORIES.map(s=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.stories[s.id]?'var(--good)':'var(--line)'}">${s.e} ${esc(s.t)}</span>`).join('')}</p></div>
- <div class="panel"><h3>Tracing (${k.hand==='left'?'Left':'Right'} hand): ${upDone+loDone+swDone+numTrDone} of ${TRACE_TOTAL}</h3><p class="note">Uppercase: ${upDone}/26 · Lowercase: ${loDone}/26 · Sight words: ${swDone}/${SIGHT_ALL.length} · Numbers: ${numTrDone}/${NUM_TRACE_ALL.length}</p></div>
+ <div class="panel"><h3>Tracing (${handLabel(k.hand)}): ${upDone+loDone+swDone+numTrDone} of ${TRACE_TOTAL}</h3><p class="note">Uppercase: ${upDone}/26 · Lowercase: ${loDone}/26 · Sight words: ${swDone}/${SIGHT_ALL.length} · Numbers: ${numTrDone}/${NUM_TRACE_ALL.length}</p></div>
  <div class="panel"><h3>Numbers &amp; Maths</h3><p class="note">Counting (0–20): ${nmCDone}/21 · Count by 10s: ${nmTDone}/10 · Add &amp; Subtract solved: ${mathSolved}</p></div>
  <div class="panel"><h3>Star chart: ${k.stars} stars</h3><p class="note">Limited to 1 star per item per day to keep progress meaningful.</p><div>${Array.from({length:Math.max(30,Math.ceil(k.stars/10)*10)},(_,i)=>`<span class="star ${i<k.stars?'on':''}" aria-hidden="true">⭐</span>`).join('')}</div><h3>Stickers</h3><div style="font-size:2.4rem">${Math.floor(k.stars/3)?STK.slice(0,Math.min(STK.length,Math.floor(k.stars/3))).join(' '):'<span class="note">Every 3 stars earns a sticker.</span>'}</div></div>`;
 }
@@ -2031,6 +2050,7 @@ document.addEventListener('pointercancel',trEndPointer);
 document.addEventListener('click',async e=>{
  const el=e.target.closest&&e.target.closest('[data-a]');if(!el)return;
  const a=el.dataset.a,d=el.dataset;
+ if(!MODAL)U._lastClicked=focusSelectorOf(el);
  switch(a){
  /* modal */
  case 'mclose':closeModal();break;
@@ -2320,6 +2340,9 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&MODAL){closeModal();return;}
+ if(e.key==='Tab'&&MODAL){trapTab(e);return;}
+ // The flash card is a div with role="button", so give it the button keys
+ if(!MODAL&&(e.key==='Enter'||e.key===' ')&&e.target&&e.target.id==='flash'){e.preventDefault();speak(e.target.dataset.w);return;}
  if(e.key==='Enter'&&MODAL&&$('#gateIn')&&document.activeElement===$('#gateIn')){
   const btn=$('[data-a="gatecheck"]');if(btn)btn.click();return;
  }
