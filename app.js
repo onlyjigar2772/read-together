@@ -8,6 +8,8 @@ const AVATARS=['🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐳','🐰','�
 
 const PKEY='readtogether.v1';
 const PREVKEY='readtogether.prev.v1';
+const CORRUPTKEY='readtogether.corrupt.v1';
+const KEEP_COPIES=3;
 const VKEY='readtogether.voice.v1';
 const SAVE_VERSION=2;
 
@@ -79,14 +81,37 @@ function normKid(k){
  return k;
 }
 function defState(){return {version:SAVE_VERSION,cur:0,kids:[]};}
+/* Lists of raw saves, newest last. A pre-list value (one raw save) reads as a single entry. */
+function readCopies(key){
+ let s='';
+ try{s=localStorage.getItem(key)||'';}catch(e){return [];}
+ if(!s)return [];
+ try{const a=JSON.parse(s);if(Array.isArray(a))return a.filter(x=>x&&typeof x.raw==='string');}catch(e){}
+ return [{at:'',raw:s}];
+}
+function writeCopies(key,list){
+ try{localStorage.setItem(key,JSON.stringify(list.slice(-KEEP_COPIES)));return true;}catch(e){return false;}
+}
 function saveSnapshot(raw){
- try{
-  if(raw&&typeof raw==='string'&&raw.length>2)localStorage.setItem(PREVKEY,raw);
- }catch(e){}
+ if(!raw||typeof raw!=='string'||raw.length<=2)return;
+ const list=readCopies(PREVKEY);
+ if(list.length&&list[list.length-1].raw===raw)return;
+ list.push({at:new Date().toISOString(),raw});
+ // If storage is tight, drop the oldest copies until the newest one fits
+ while(list.length&&!writeCopies(PREVKEY,list))list.shift();
 }
-function getSnapshot(){
- try{return localStorage.getItem(PREVKEY)||'';}catch(e){return '';}
+function getSnapshots(){return readCopies(PREVKEY).reverse();}
+
+/* ---- Unreadable or newer saves: keep the raw text before anything can overwrite it ---- */
+let SAVE_LOCK=false; // true = never write PKEY (newer save, or the raw copy could not be stored)
+let LOAD_NOTICE='';  // '' | 'corrupt' | 'newer'
+function keepRawCopy(raw,reason){
+ const list=readCopies(CORRUPTKEY);
+ if(list.some(x=>x.raw===raw))return true; // same text on every reload must not push older copies out
+ list.push({at:new Date().toISOString(),reason,raw});
+ return writeCopies(CORRUPTKEY,list);
 }
+function hideCopyNotices(){writeCopies(CORRUPTKEY,readCopies(CORRUPTKEY).map(x=>Object.assign(x,{seen:true})));}
 function validateBackupObj(j){
  if(!j||typeof j!=='object')return {ok:false,err:'Backup text is not a valid JSON object.'};
  if(!Array.isArray(j.kids))return {ok:false,err:'Backup is missing a kids list.'};
@@ -97,7 +122,7 @@ function validateBackupObj(j){
   ok:true,
   data:{version:SAVE_VERSION,cur,kids},
   meta:{
-   sourceVersion:j.version||1,
+   sourceVersion:Number(j.version)||1,
    exportedAt:j.exportedAt||null,
    kids:kids.map(k=>({
     name:k.name,
@@ -114,26 +139,39 @@ function validateBackupObj(j){
  };
 }
 function load(){
- try{
-  const raw=localStorage.getItem(PKEY);
-  if(!raw)return defState();
-  const j=JSON.parse(raw);
-  const v=validateBackupObj(j);
-  if(!v.ok)return defState();
-  // Snapshot older unversioned/v1 saves before migrating to v2
-  if((j.version||1)<SAVE_VERSION){
-   saveSnapshot(raw);
-   localStorage.setItem(PKEY,JSON.stringify(v.data));
-  }
-  return v.data;
- }catch(e){
-  return defState();
+ SAVE_LOCK=false;LOAD_NOTICE='';
+ let raw=null;
+ try{raw=localStorage.getItem(PKEY);}catch(e){return defState();}
+ if(!raw)return defState();
+ let j=null,v={ok:false};
+ try{j=JSON.parse(raw);v=validateBackupObj(j);}catch(e){v={ok:false};}
+ const newer=!!j&&Number(j.version)>SAVE_VERSION;
+ if(newer||!v.ok){
+  LOAD_NOTICE=newer?'newer':'corrupt';
+  const kept=keepRawCopy(raw,LOAD_NOTICE);
+  SAVE_LOCK=newer||!kept;
+  return v.ok?v.data:defState();
  }
+ // Snapshot older unversioned/v1 saves before migrating to v2
+ if((Number(j.version)||1)<SAVE_VERSION){
+  saveSnapshot(raw);
+  try{localStorage.setItem(PKEY,JSON.stringify(v.data));}catch(e){}
+ }
+ return v.data;
 }
 let P=load();
 function save(){
+ if(SAVE_LOCK)return;
  P.version=SAVE_VERSION;
  try{localStorage.setItem(PKEY,JSON.stringify(P));}catch(e){}
+}
+function downloadText(name,text){
+ const blob=new Blob([text],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;link.download=name;
+ document.body.appendChild(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 const hasKid=()=>P.kids.length>0;
 const kid=()=>P.kids[P.cur]||mk('Child','🦊','right');
@@ -531,6 +569,12 @@ function openBackupPreview(rawText){
   return;
  }
  const m=v.meta;
+ if(m.sourceVersion>SAVE_VERSION){
+  const err='This backup was made by a newer version of Read Together. Update the app, then restore it.';
+  toast(err,true);
+  const msg=$('#bkmsg');if(msg)msg.textContent=err;
+  return;
+ }
  const listHtml=m.kids.length
   ?`<ul>${m.kids.map(k=>`<li>${k.av} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
@@ -545,6 +589,8 @@ function openBackupPreview(rawText){
   onConfirm:()=>{
    saveSnapshot(JSON.stringify(P));
    P=v.data;
+   // An explicit restore replaces a newer save; its raw text is kept first
+   if(LOAD_NOTICE==='newer'&&keepRawCopy(localStorage.getItem(PKEY)||'','newer')){SAVE_LOCK=false;LOAD_NOTICE='';}
    save();
    U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');
    U.bk='';
@@ -689,6 +735,11 @@ const spk=(t,label)=>`<button type="button" class="spk" data-a="say" data-t="${e
 const tip=(k,extra)=>`<div class="tip"><b>Parent tip.</b> ${esc(TIPS[k])} ${extra||''}<div class="row" style="justify-content:flex-start"><button type="button" class="spk" data-a="listen" data-k="${k}" aria-label="Listen to this parent tip">🔊 Listen</button></div></div>`;
 
 function known(id){return !!kid().sounds[id];}
+function practisedToday(k,itemKey){const h=k.history[itemKey];return !!(h&&h.last===todayStr());}
+function practisedBtn(k,id,cls,label){
+ const done=practisedToday(k,'sound:'+id);
+ return `<button type="button" class="${cls}" data-a="practised" data-id="${id}" ${done?'disabled':''}>${done?'✓ Practised today':'👏 '+label}</button>`;
+}
 function knownSinglesFor(k){const s=new Set();LETTERS.forEach(l=>{if(l.g.length===1&&k.sounds[l.id])s.add(l.g);});return s;}
 function taughtFor(k){const s=knownSinglesFor(k);if(s.size<6){U.defaultTaught=true;return new Set('satpinmdgock'.split(''));}U.defaultTaught=false;return s;}
 const taught=()=>taughtFor(kid());
@@ -699,6 +750,7 @@ function rOnboard(){
  return `<div class="onboard">
   <div style="font-size:4rem;line-height:1" aria-hidden="true">📖</div>
   <h2>Welcome to Read Together</h2>
+  ${LOAD_NOTICE?'<div class="warn-note" role="alert"><b>Saved progress was found but could not be used.</b> It has been kept. Before adding a child, open the ⚙️ Parent area to download it.</div>':''}
   <p>Add your first child to start learning. Everything stays saved in this browser only—no accounts, no tracking.</p>
   <div class="form-row"><label for="obName"><b>Child's name</b></label><br><input class="nm" id="obName" maxlength="20" placeholder="Enter a name" style="width:100%"></div>
   <div class="form-row"><b>Pick a picture</b><div class="avs row" style="justify-content:flex-start">${AVATARS.map(a=>`<button type="button" data-a="obav" data-v="${a}" class="${U.onboardAv===a?'on':''}" aria-label="Choose ${a}" aria-pressed="${U.onboardAv===a}">${a}</button>`).join('')}</div></div>
@@ -740,7 +792,7 @@ function rToday(){
      <h3>Quick warm-up</h3>
      ${due.length
       ?`<p class="note">${due.length} item${due.length===1?'':'s'} due for review:</p>
-        <div class="due-list">${due.slice(0,3).map(it=>`<button type="button" class="due-chip ${it.st?'streak':''}" data-a="duego" data-key="${esc(it.key)}">${esc(it.label)} · ${esc(it.sub)}</button>`).join('')}</div>`
+        <div class="due-list">${due.slice(0,3).map(it=>`<button type="button" class="due-chip ${it.st?'streak':''}" data-a="duego" data-key="${esc(it.key)}">${esc(it.label)} · ${esc(it.sub)}</button>${it.key.startsWith('sound:')?practisedBtn(k,it.key.slice(6),'due-chip',`I said “${esc(LBY[it.key.slice(6)].g)}”`):''}`).join('')}</div>`
       :`<p class="note">Nothing overdue yet! Practice a quick Tricky word or review Group 1.</p>`}
     </div>
     <div class="plan-actions">
@@ -817,7 +869,7 @@ function rLetters(){
   <p style="text-align:center;font-size:1.6rem">${letterPhraseHtml(x.g,x.word,x.pos)}</p>
   <p class="note" style="text-align:center">${known(x.id)?`Streak: <b>${st} day${st===1?'':'s'} in a row</b> (goal: 4 days).`:'Tap Got it when your child can say the sound without help.'}</p>
   <div class="row"><button type="button" class="big alt" data-a="hear3" data-id="${x.id}" aria-label="Hear the keyword slowly, then normally">🔊 Hear it</button><button type="button" class="big alt" data-a="same" data-id="${x.id}" aria-label="Hear three words that share this sound">🔊 Same sound words</button><button type="button" class="spk" data-a="say" data-t="${esc(x.word)}" aria-label="Hear the word ${esc(x.word)}">🔊 ${x.word}</button>
-  <button type="button" class="big ${known(x.id)?'go':''}" data-a="got" data-id="${x.id}" aria-pressed="${known(x.id)}">${known(x.id)?'✅ Got it':'Got it'}</button></div>
+  ${known(x.id)?`${practisedBtn(k,x.id,'big go','I said it today')}<button type="button" data-a="unmark" data-id="${x.id}">Un-mark “Got it”</button>`:`<button type="button" class="big" data-a="got" data-id="${x.id}">Got it</button>`}</div>
   <div class="row">${x.ex.map(w=>`<button type="button" class="spk" data-a="say" data-t="${esc(w)}" aria-label="Hear the word ${esc(w)}">🔊 ${esc(w)}</button>`).join('')}</div>
   <p class="note" style="text-align:center">Hear it: the keyword slowly, then normally. Same sound words: three words that share the sound. Parent cue (not spoken): ${esc(x.st)}.</p>
   <div class="tip"><b>How to say it.</b> ${esc(x.hint)} ${esc(x.coach)}
@@ -1704,11 +1756,26 @@ function rMath(){
  <div class="num-pad" role="group" aria-label="Pick your answer">${padNums.map(v=>`<button type="button" class="num-ans ${U.mathOk&&v===p.ans?'ok':(!U.mathOk&&U.mathSel===v?'no':'')}" data-a="mathans" data-v="${v}">${v}</button>`).join('')}</div></div>`;
 }
 
+/* ---- Kept copies of unreadable / newer saves ---- */
+function copyWhen(at){return at?String(at).slice(0,16).replace('T',' ')+' UTC':'earlier';}
+function copyListHtml(copies){
+ return `<div class="row" style="justify-content:flex-start">${copies.map((c,i)=>`<button type="button" data-a="copydl" data-i="${i}">⬇️ Download kept copy (${esc(copyWhen(c.at))})</button>`).join('')}</div>`;
+}
+function loadNoticeHtml(){
+ const copies=readCopies(CORRUPTKEY);
+ if(!copies.some(x=>!x.seen)&&LOAD_NOTICE!=='newer')return '';
+ const msg=LOAD_NOTICE==='newer'
+  ?'<b>Saved by a newer version of Read Together.</b> Nothing new is being saved, so the newer progress is not overwritten. Reload the page while online to update the app.'
+  :'<b>Some saved progress could not be read.</b> The original text was kept and has not been deleted.';
+ return `<div class="warn-note" role="alert">${msg}${copyListHtml(copies)}${LOAD_NOTICE==='newer'?'':'<div class="row" style="justify-content:flex-start"><button type="button" data-a="copyhide">Hide this notice</button></div>'}</div>`;
+}
+
 /* ---- Parent area (Guide, Progress & What to teach next, Profiles, Voice, Backup & Reset) ---- */
 function rParent(){
  const k=kid(),pt=U.parentTab;
  const tabs=[['guide','Guide'],['progress','Progress & next'],['profiles','Children'],['voice','Voice'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
+ ${loadNoticeHtml()}
  <div class="subnav" role="tablist" aria-label="Parent area sections">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${pt===t[0]}" class="${pt===t[0]?'on':''}" data-a="ptab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
  if(pt==='guide'){
   return `${head}<h2>Parent guide</h2>
@@ -1758,7 +1825,7 @@ function rParent(){
   </div>`;
  }
  if(pt==='backup'){
-  const hasSnap=!!getSnapshot();
+  const snaps=getSnapshots(),copies=readCopies(CORRUPTKEY);
   return `${head}<h2>Backup &amp; reset</h2>
   <div class="warn-note"><b>Important (Safari):</b> Progress is stored only in this browser on this device. Safari may delete stored site data after <b>7 days without a visit</b>. Download a dated backup file regularly.</div>
   <div class="panel">
@@ -1772,8 +1839,9 @@ function rParent(){
    <p class="note">You will see a preview before anything is replaced, and your current save is kept locally so you can undo.</p>
    <div class="row" style="justify-content:flex-start">
     <label class="file-btn">📂 Choose backup file<input type="file" id="bkFile" accept=".json,application/json"></label>
-    ${hasSnap?`<button type="button" class="alt" data-a="bkundo">↩️ Undo last restore / migration</button>`:''}
+    ${snaps.map((s,i)=>`<button type="button" class="alt" data-a="bkundo" data-i="${i}">↩️ ${i===0?'Undo last change':'Older snapshot'} (${esc(copyWhen(s.at))})</button>`).join('')}
    </div>
+   ${copies.length?`<p class="note">Kept copies of saves this app could not use:</p>${copyListHtml(copies)}`:''}
    <textarea id="bk" aria-label="Backup text" spellcheck="false" placeholder="Or paste backup JSON text here">${esc(U.bk)}</textarea>
    <div class="row" style="justify-content:flex-start"><button type="button" data-a="bkload">Preview &amp; load from text</button></div>
    <p id="bkmsg" class="note" role="status"></p>
@@ -2004,14 +2072,23 @@ document.addEventListener('click',async e=>{
  case 'hear3':speakSeq(hearParts(LBY[d.id]));break;
  case 'same':speakSeq(sameParts(LBY[d.id]));break;
  case 'got':{
-  const k=kid(),id=d.id,l=LBY[id];
-  if(k.sounds[id]){
-   openConfirm({title:`Un-mark "${l?l.g:id}"?`,message:`Are you sure you want to remove "Got it" for "${l?l.g:id}"?`,confirmLabel:'Un-mark',danger:true,onConfirm:()=>{
-    delete k.sounds[id];save();go();toast(`Un-marked "${l?l.g:id}"`,true);
-   }});
-  }else{
+  const k=kid(),id=d.id;
+  if(!k.sounds[id]){
    k.sounds[id]=true;recordPractice('sound:'+id,'sound');const earned=awardStar('sound:'+id);save();cheer('',earned);go();
   }
+  break;
+ }
+ case 'practised':{
+  const k=kid(),key='sound:'+d.id;
+  if(!k.sounds[d.id]||practisedToday(k,key))break;
+  recordPractice(key,'review');const earned=awardStar(key);save();cheer('',earned);go();
+  break;
+ }
+ case 'unmark':{
+  const k=kid(),id=d.id,l=LBY[id];
+  openConfirm({title:`Un-mark "${l?l.g:id}"?`,message:`Are you sure you want to remove "Got it" for "${l?l.g:id}"?`,confirmLabel:'Un-mark',danger:true,onConfirm:()=>{
+   delete k.sounds[id];save();go();toast(`Un-marked "${l?l.g:id}"`,true);
+  }});
   break;
  }
  /* blend */
@@ -2153,12 +2230,7 @@ document.addEventListener('click',async e=>{
  /* backup & reset */
  case 'bkdl':{
   const payload=JSON.stringify(Object.assign({exportedAt:todayStr()},P),null,2);
-  const blob=new Blob([payload],{type:'application/json'});
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');
-  link.href=url;link.download=`read-together-backup-${todayStr()}.json`;
-  document.body.appendChild(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  downloadText(`read-together-backup-${todayStr()}.json`,payload);
   const m=$('#bkmsg');if(m)m.textContent=`Downloaded read-together-backup-${todayStr()}.json.`;
   toast('Backup downloaded!',false);
   break;
@@ -2172,9 +2244,11 @@ document.addEventListener('click',async e=>{
  }
  case 'bkload':openBackupPreview($('#bk')?$('#bk').value:'');break;
  case 'bkundo':{
-  const prev=getSnapshot();if(!prev){toast('No previous save available.',true);break;}
-  openBackupPreview(prev);break;
+  const prev=getSnapshots()[+d.i||0];if(!prev){toast('No previous save available.',true);break;}
+  openBackupPreview(prev.raw);break;
  }
+ case 'copydl':{const c=readCopies(CORRUPTKEY)[+d.i];if(c)downloadText(`read-together-kept-copy-${todayStr()}-${+d.i+1}.json`,c.raw);break;}
+ case 'copyhide':hideCopyNotices();go();break;
  case 'reset':{
   const k=kid();
   openConfirm({title:`Reset ${k.name}?`,message:`Reset all progress for ${k.name}? A backup snapshot is saved locally before resetting.`,confirmLabel:'Reset progress',danger:true,onConfirm:()=>{
@@ -2224,6 +2298,8 @@ document.addEventListener('touchend',e=>{if(!sx||!e.target.closest||!e.target.cl
 const bootBtn=$('#bootBtn');
 if(bootBtn)bootBtn.addEventListener('click',()=>{
  unlockAudio();
+ // Ask once per visit that the browser keep this site's storage
+ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
  if(SS){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
  const b=$('#boot');if(b)b.remove();
 });
