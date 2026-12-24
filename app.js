@@ -55,6 +55,7 @@ function mk(n,a,h){
   handSet:!!hand,
   sounds:{},
   tricky:{},
+  sight:{},
   stories:{},
   found:{},
   greetings:{},
@@ -105,6 +106,7 @@ function normKid(k){
  k.handSet=!!k.hand;
  normCoins(k);
  normBoards(k);
+ normSight(k);
  const l=normObj(k.listen),n=v=>toInt(v,0,1000000,0);
  k.listen={allowed:l.allowed===true,on:l.on===true,check:l.check===true,sentences:n(l.sentences),words:n(l.words),right:n(l.right),wrong:n(l.wrong)};
  return k;
@@ -183,6 +185,7 @@ function validateBackupObj(j){
     sounds:Object.keys(k.sounds).length,
     tricky:Object.values(k.tricky).filter(x=>x==='k').length,
     stories:Object.keys(k.stories).length,
+    sight:Object.values(k.sight).filter(x=>x==='k').length,
     daytime:Object.keys(k.daytime).length,
     bedtime:Object.keys(k.bedtime).length,
     tracing:Object.keys(k.tracing).length,
@@ -365,6 +368,7 @@ function awardStar(itemKey){
 function itemLabel(itemKey){
  if(itemKey.startsWith('sound:')){const id=itemKey.slice(6);const l=LBY[id];return l?`Sound "${l.g}" (${l.word})`:itemKey;}
  if(itemKey.startsWith('tricky:')){const w=itemKey.slice(7);return `${COMMON.some(x=>x.w===w)?'Common word':'Tricky'} "${w}"`;}
+ if(itemKey.startsWith('sight:'))return `Sight word "${itemKey.slice(6)}"`;
  if(itemKey.startsWith('story:')){const s=STORIES.find(x=>x.id===itemKey.slice(6));return s?`Story "${s.t}"`:itemKey;}
  if(itemKey.startsWith('greet:')){const g=GBY[itemKey.slice(6)];return g?`Greeting "${g.phrase}"`:itemKey;}
  if(itemKey.startsWith('bed:')){const b=BTBY[itemKey.slice(4)];return b?`Bedtime "${b.t}"`:itemKey;}
@@ -401,6 +405,7 @@ function dueItems(k){
    out.push({key,label:`${t.common?'Common word':'Tricky'} "${t.w}"`,sub:status==='a'?'Practice again':(st?`${st}/4 day streak`:'Due for review'),section:'reading',subTab:'tricky',action:{type:'tricky',lv:t.lv,w:t.w},gap,st});
   }
  });
+ out.push(...sightDue(k));
  return out.sort((a,b)=>(b.gap-a.gap)||(a.st-b.st)).slice(0,8);
 }
 function nextUnlearnedSound(k){
@@ -795,7 +800,7 @@ function openBackupPreview(rawText){
  const pics=normOwn(parsed.ownStickers);
  const skipped=(Array.isArray(parsed.ownStickers)?parsed.ownStickers.length:0)-pics.length;
  const listHtml=m.kids.length
-  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${coinDeco} ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
+  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${coinDeco} ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.sight} sight words · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
  showModal({
   title:'Preview backup before restoring',
@@ -865,7 +870,7 @@ const SECTIONS=[
  ['board','Sticker board','🖼️']
 ];
 const SUB_TABS={
- reading:[['letters','Letter sounds','🔤'],['blend','Blend it','🧩'],['fam','Word families','👪'],['tricky','Tricky words','⭐'],['read','Read sentences','📖'],['games','Games','🎮']],
+ reading:[['letters','Letter sounds','🔤'],['blend','Blend it','🧩'],['fam','Word families','👪'],['tricky','Tricky words','⭐'],['sight','Sight words','👀'],['read','Read sentences','📖'],['games','Games','🎮']],
  words:[['vocab','Words & meanings','🖼️'],['greet','Greetings','👋']],
  maths:[['numbers','Numbers & counting','🔢'],['math','Add & subtract','➕']],
  stories:[['day','Daytime stories','☀️'],['bedtime','Bedtime stories','🌙']]
@@ -2550,7 +2555,7 @@ function listenSettingsHtml(){
   <div class="warn-note"><b>Privacy.</b> When this is on, your child's voice is sent to the browser maker's speech service (Google for Chrome, Apple for Safari) to turn it into text. This app stores no audio.</div>
   ${!hasKid()?'<p class="note">Add a child first.</p>':why?`<p class="note"><b>Not available here.</b> ${esc(why)}</p>${l.allowed?box('rdallow',true,'Interactive reading (uses the microphone)'):''}`
   :`${box('rdallow',l.allowed,'Interactive reading (uses the microphone)')}
-   ${l.allowed?`<p class="note">A “Listen to me” switch now shows on each Read sentences story.</p>${box('rdcheckmode',l.check,'Check mode: after each try, tell me if the app was right')}`:''}`}
+   ${l.allowed?`<p class="note">A “Listen to me” switch now shows on each Read sentences story and on the Sight words cards.</p>${box('rdcheckmode',l.check,'Check mode: after each try, tell me if the app was right')}`:''}`}
   <h3>How it is going</h3>
   <p class="note">Sentences read aloud: <b>${l.sentences}</b> · Words the app heard correctly or you accepted: <b>${l.words}</b></p>
   <p class="note">Check mode: app was right <b>${l.right}</b>, wrong <b>${l.wrong}</b>${total?` (${Math.round(100*l.right/total)}% right)`:''}.</p>
@@ -2673,6 +2678,7 @@ function rParent(){
  <div class="panel"><h3>Word families: ${fFound} of ${fTotal} real words</h3>${chipList(FAMS.map(f=>{const real=f.real.split(' '),n=(k.found[f.e]||[]).filter(c=>real.includes(c)).length;return [`-${f.e}`,n===real.length,`${n}/${real.length}`];}))}</div>
  <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3>${chipList(TRICKY.map(t=>[t.w,k.tricky[t.w]==='k']))}
   <h3>Common words known: ${COMMON.filter(t=>k.tricky[t.w]==='k').length} of ${COMMON.length}</h3>${chipList(COMMON.map(t=>[t.w,k.tricky[t.w]==='k']))}</div>
+ <div class="panel"><h3>Sight words known: ${sightKnown(k,SIGHT_ALL)} of ${SIGHT_ALL.length}</h3><p class="note">Reading flash cards (tracing is listed separately below).</p>${chipList(SIGHT_ALL.map(x=>{const st=streakDays(k,'sight:'+x.w);return [x.w,k.sight[x.w]==='k',k.sight[x.w]==='a'?'(practise again)':st?`${st}/4d`:''];}))}</div>
  <div class="panel"><h3>Stories read: ${sr} of ${STORIES.length}</h3>${chipList(STORIES.map(x=>[`${x.e} ${x.t}`,k.stories[x.id]]))}</div>
  <div class="panel"><h3>Greetings practised: ${gr} of ${GREETINGS.length}</h3>${chipList(GREETINGS.map(x=>[`${x.e} ${x.phrase}`,k.greetings[x.id]]))}</div>
  <div class="panel"><h3>Daytime stories read: ${DAYTIME.filter(x=>k.daytime[x.id]).length} of ${DAYTIME.length}</h3>${chipList(DAYTIME.map(x=>[`${x.e} ${x.t}`,k.daytime[x.id]]))}</div>
@@ -2690,7 +2696,7 @@ function rParent(){
 }
 
 /* ---- Render & focus preservation ---- */
-const PAGE_RENDERERS={board:rBoard,shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
+const PAGE_RENDERERS={board:rBoard,shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,sight:rSight,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
 function focusSelectorOf(el){
  if(!el||el===document.body||el===document.documentElement)return '';
  if(el.id)return `#${el.id}`;
@@ -2918,6 +2924,7 @@ document.addEventListener('click',async e=>{
  case 'duego':{
   const key=d.key;
   if(key.startsWith('sound:')){const id=key.slice(6),l=LBY[id];if(l){U.grp=l.grp;U.letter=id;navigate('reading','letters');autoSpeak(hearParts(l));}}
+  else if(key.startsWith('sight:'))sightOpen(key.slice(6));
   else if(key.startsWith('tricky:')){const w=key.slice(7),t=SIGHT_DECK.find(x=>x.w===w);if(t){U.tl=t.lv;U.ti=deck().findIndex(x=>x.w===w);navigate('reading','tricky');autoSpeak([w]);}}
   break;
  }
@@ -3139,7 +3146,7 @@ document.addEventListener('click',async e=>{
   }});
   break;
  }
- default:boardClick(a,d);
+ default:if(!boardClick(a,d))sightClick(a,d);
  }
 });
 

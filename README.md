@@ -111,3 +111,13 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 - Keyboard: focus a placed sticker, then arrow keys move (Shift for bigger steps), `+` / `-` resize, `R` turns, Delete removes.
 - Each child has 6 boards. They save as you play, positions are kept as fractions of the board so they fit any screen, and they are part of the backup file. Stickers that no longer exist are dropped.
 - **Save picture** downloads the board as a PNG image.
+
+## Sight words in Reading
+
+**Reading → Sight words** (after Tricky words) has flash cards for the 40 Dolch Pre-K words that are also traced, in 5 sets of 8. The words and sentences come from `data/tracing.js`; the page is in [sight.js](sight.js).
+
+- The speaker says the word, then the word in a short sentence. **Read it in a sentence** shows the sentence with the word highlighted.
+- **I can read it** marks the word as known; **Again** marks it for practice. Both count towards the Today review step, and words come back in review on the same spacing as tricky words.
+- Reading every word of a set on the same day pays like a game round (1 coin), once a day for each set.
+- With **Interactive reading** on for the child, each card also has a microphone. The same privacy note applies: the voice goes to the browser maker's speech service.
+- Progress shows **Sight words known: X of 40**, and the words are part of the backup file.
