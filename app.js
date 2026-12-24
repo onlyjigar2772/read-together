@@ -74,6 +74,8 @@ function mk(n,a,h){
   coinDay:{},
   coinLog:[],
   owned:[],
+  boards:[],
+  boardAt:0,
   listen:defListen()
  };
 }
@@ -102,6 +104,7 @@ function normKid(k){
  k.hand=(k.handSet!==false&&(k.hand==='left'||k.hand==='right'))?k.hand:'';
  k.handSet=!!k.hand;
  normCoins(k);
+ normBoards(k);
  const l=normObj(k.listen),n=v=>toInt(v,0,1000000,0);
  k.listen={allowed:l.allowed===true,on:l.on===true,check:l.check===true,sentences:n(l.sentences),words:n(l.words),right:n(l.right),wrong:n(l.wrong)};
  return k;
@@ -816,7 +819,7 @@ function openBackupPreview(rawText){
    toast('Backup restored!',false);
    go();
    const msg=$('#bkmsg');if(msg)msg.textContent='Backup restored. Previous save kept for Undo.';
-   if(pics.length)restoreOwnStickers(pics);
+   if(pics.length)restoreOwnStickers(pics);else pruneBoards();
   }
  });
 }
@@ -858,7 +861,8 @@ const SECTIONS=[
  ['words','Words & talk','💬'],
  ['writing','Writing','✏️'],
  ['maths','Maths','🔢'],
- ['stories','Stories','📚']
+ ['stories','Stories','📚'],
+ ['board','Sticker board','🖼️']
 ];
 const SUB_TABS={
  reading:[['letters','Letter sounds','🔤'],['blend','Blend it','🧩'],['fam','Word families','👪'],['tricky','Tricky words','⭐'],['read','Read sentences','📖'],['games','Games','🎮']],
@@ -905,6 +909,7 @@ function parseHash(h){
  if(sec==='parent')return {section:'parent',sub:''};
  if(sec==='shop')return {section:'shop',sub:''};
  if(sec==='today')return {section:'today',sub:''};
+ if(sec==='board')return {section:'board',sub:''};
  // Backward compatibility for old single-word hashes
  if(SUB_TABS.reading.some(x=>x[0]===sec))return {section:'reading',sub:sec};
  if(SUB_TABS.words.some(x=>x[0]===sec))return {section:'words',sub:sec};
@@ -2444,7 +2449,7 @@ function deleteOwnSticker(id){
  const it=OWN.find(x=>x.id===id);if(!it)return;
  openConfirm({title:`Delete ${it.name}?`,message:'It leaves the shop and every sticker book. Coins already spent stay in the history.',confirmLabel:'Delete',danger:true,onConfirm:async()=>{
   try{await ownRemove(id);}catch(e){toast('This browser could not delete the picture.',true);return;}
-  OWN=OWN.filter(x=>x.id!==id);P.kids.forEach(k=>{k.owned=k.owned.filter(x=>x!==id);});save();go();
+  OWN=OWN.filter(x=>x.id!==id);P.kids.forEach(k=>{k.owned=k.owned.filter(x=>x!==id);});pruneBoards();save();go();
  }});
 }
 async function restoreOwnStickers(list){
@@ -2455,7 +2460,7 @@ async function restoreOwnStickers(list){
   try{await ownPut(it);}catch(e){failed++;continue;}
   if(at<0)OWN.push(it);else OWN[at]=it;
  }
- go();
+ pruneBoards();go();
  if(failed)toast(`${failed} of your pictures could not be restored.`,true);
 }
 const ownKb=()=>Math.ceil(OWN.reduce((n,x)=>n+x.data.length,0)/1024);
@@ -2494,7 +2499,7 @@ function rShop(){
  const themes=STICKER_THEMES.map(t=>[t.id,t.name]).concat(OWN.length?[['own','My own']]:[]);
  const theme=themes.find(t=>t[0]===U.stheme)||themes[0];
  return `<h2>Coin shop</h2>
- <p class="today-stats"><span class="streak-pill solid">${coinDeco} ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button></p>
+ <p class="today-stats"><span class="streak-pill solid">${coinDeco} ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button><button type="button" data-a="sec" data-s="board">🖼️ Play on the Sticker board</button></p>
  <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>`<span role="img" aria-label="${esc(i.name)}">${stickerArt(i)}</span>`).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
  <h3>Stickers</h3>
  <div class="chips" role="group" aria-label="Sticker themes">${themes.map(([id,name])=>`<button type="button" class="chip ${id===theme[0]?'on':''}" data-a="stheme" data-k="${id}" aria-pressed="${id===theme[0]}">${esc(name)}</button>`).join('')}</div>
@@ -2685,7 +2690,7 @@ function rParent(){
 }
 
 /* ---- Render & focus preservation ---- */
-const PAGE_RENDERERS={shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
+const PAGE_RENDERERS={board:rBoard,shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
 function focusSelectorOf(el){
  if(!el||el===document.body||el===document.documentElement)return '';
  if(el.id)return `#${el.id}`;
@@ -3134,6 +3139,7 @@ document.addEventListener('click',async e=>{
   }});
   break;
  }
+ default:boardClick(a,d);
  }
 });
 
@@ -3202,7 +3208,7 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location
 
 /* ---- Initial route from hash ---- */
 redirectOldHash();
-ownLoad().then(list=>{OWN=list;if(list.length&&(activePageKey()==='shop'||activePageKey()==='parent'))go();}).catch(()=>{});
+ownLoad().then(list=>{OWN=list;OWN_READY=true;pruneBoards();if(list.length&&['shop','parent','board'].includes(activePageKey()))go();}).catch(()=>{});
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}

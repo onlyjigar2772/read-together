@@ -102,3 +102,12 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 - Tab colors meet WCAG AA contrast (≥ 4.5:1) against white text.
 - Dialogs open with Cancel focused, keep Tab inside, close with Escape and return focus.
 - Parent area gate supports keyboard and VoiceOver via an addition sum; touch users can also press and hold for 3 seconds. It deters small children and is not a security lock.
+
+## Sticker board
+
+The **Sticker board** tab (also a button in the Coin shop) lets a child play with the stickers they own, including a parent's own stickers, on a background: park, beach, space, under the sea, farm, city, jungle, snowy night or a plain colour. The scenes are original drawings in [board.js](board.js).
+
+- Drag a sticker from the tray onto the picture (or tap it), drag to move, pinch or use **Smaller** / **Bigger**, **Turn**, **Bin**, and **Clear board** (asks first). An owned sticker can be placed as often as you like, up to 60 on one board.
+- Keyboard: focus a placed sticker, then arrow keys move (Shift for bigger steps), `+` / `-` resize, `R` turns, Delete removes.
+- Each child has 6 boards. They save as you play, positions are kept as fractions of the board so they fit any screen, and they are part of the backup file. Stickers that no longer exist are dropped.
+- **Save picture** downloads the board as a PNG image.
