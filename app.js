@@ -71,7 +71,7 @@ function mk(n,a,h){
   stars:0,
   coins:0,
   coinCap:COIN_DAILY_CAP,
-  capV:2,
+  capV:COIN_CAP_V,
   coinDay:{},
   coinLog:[],
   owned:[],
@@ -116,8 +116,8 @@ const shortStr=(v,max)=>typeof v==='string'?v.slice(0,max):'';
 function normCoins(k){
  k.coins=toInt(k.coins,0,1000000,0);
  k.coinCap=toInt(k.coinCap,0,COIN_CAP_MAX,COIN_DAILY_CAP);
- // Once per save: the old default cap moves up. capV stops a later parent choice of that number being changed.
- if(k.capV!==2){if(k.coinCap===COIN_OLD_DAILY_CAP)k.coinCap=COIN_DAILY_CAP;k.capV=2;}
+ // Once per save: an old default cap (20 or 100) moves up. capV stops a later parent choice of that number being changed.
+ if(k.capV!==COIN_CAP_V){if(COIN_OLD_DAILY_CAPS.includes(k.coinCap))k.coinCap=COIN_DAILY_CAP;k.capV=COIN_CAP_V;}
  const days=normObj(k.coinDay),out={};
  for(const d of Object.keys(days).filter(d=>parseLocalDate(d)).sort().slice(-30)){
   const v=normObj(days[d]);
@@ -282,11 +282,13 @@ function earnCoins(rule,item){
  const day=k.coinDay[td]||{keys:[],earned:0};
  if(!r.repeat&&day.keys.includes(key))return 0;
  const n=Math.min(r.coins,Math.max(0,k.coinCap-day.earned));
- if(!n)return 0;
+ // The daily limit is reached: say so kindly, never pay 0 in silence
+ if(!n){capFeedback();return 0;}
  if(!r.repeat)day.keys.push(key);
  day.earned+=n;k.coinDay[td]=day;
  Object.keys(k.coinDay).sort().slice(0,-30).forEach(d=>delete k.coinDay[d]);
- k.coins+=n;logCoins(k,n,r.why,'earn');save();hdr();coinFeedback(n,r.why,k.coins);
+ k.coins+=n;logCoins(k,n,r.why,'earn');save();
+ COIN_BUMP=Date.now();hdr();coinFeedback(n,day.earned>=k.coinCap?r.why+' '+CAP_MSG:r.why,k.coins);
  return n;
 }
 /* Parent changes and purchases. Returns the change actually made. */
@@ -300,6 +302,21 @@ function spendCoins(k,price,why){
  if(k.coins<price)return false;
  changeCoins(k,-price,why,'spend');
  return true;
+}
+function earnedToday(k){const d=k.coinDay[todayStr()];return d?d.earned:0;}
+const CAP_MSG='You have earned all your coins for today. Great practice!';
+let CAP_SHOWN=0;
+/* Shown when a finish would have paid but the daily limit is used up. At most every 20 seconds, so it does not nag. */
+function capFeedback(){
+ const now=Date.now();
+ if(now-CAP_SHOWN<20000)return;
+ CAP_SHOWN=now;
+ document.querySelectorAll('.coin-pop').forEach(x=>x.remove());
+ const d=document.createElement('div');
+ d.className='coin-pop cap';d.innerHTML=coinDeco+' '+esc(CAP_MSG);
+ document.body.appendChild(d);
+ const live=$('#coin-live');if(live)live.textContent=CAP_MSG;
+ setTimeout(()=>d.remove(),3500);
 }
 function earnedThisWeek(k){
  const from=addDaysStr(todayStr(),-6);
@@ -315,6 +332,7 @@ const coinIco='<span class="gcoin" role="img" aria-label="coins"></span>';
 const coinDeco='<span class="gcoin" aria-hidden="true"></span>';
 /* Coins earned close together (a step and its item) are shown as one message */
 let COIN_POP={n:0,timer:null};
+let COIN_BUMP=0; // when coins were last earned: the header counter pops for a moment
 function coinFeedback(n,why,balance){
  COIN_POP.n+=n;
  const msg=`+${COIN_POP.n} coin${COIN_POP.n===1?'':'s'}! ${why}`;
@@ -502,6 +520,7 @@ function stopSpeech(){
  TOK++;HUSH++;
  if(SS)speechSynthesis.cancel();
  if(LOCK.on){const id=LOCK.id;setTimeout(()=>unlock(id),0);}
+ if(NUM_LOCK.on){const id=NUM_LOCK.id;setTimeout(()=>numUnlock(id),0);}
  document.querySelectorAll('.wchip.hl,.hl-bed').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
 }
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
@@ -972,7 +991,7 @@ function hdr(){
  }
  const k=kid();
  kidsEl.innerHTML=P.kids.map((c,i)=>`<button type="button" data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-pressed="${i===P.cur}" aria-label="Switch to ${esc(c.name)}"><span aria-hidden="true">${esc(c.av)}</span>${esc(c.name)}</button>`).join('')+
-  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" class="coins" data-a="shop" aria-label="${k.coins} coins. Open the coin shop">${coinDeco} ${k.coins}</button><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
+  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" class="coins${Date.now()-COIN_BUMP<1200?' bump':''}" data-a="shop" aria-label="${k.coins} coins. Open the coin shop">${coinDeco} ${k.coins}</button><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
  tabsEl.innerHTML=SECTIONS.map(t=>`<button type="button" data-a="sec" data-s="${t[0]}" ${U.section===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`).join('');
 }
 function subnavHtml(sec){
@@ -1704,6 +1723,7 @@ function trBuildScene(){
  TR.step=0;TR.curIdx=0;TR.trail=[];TR.freePaths=[];TR.activeFree=null;
  TR.activePtrId=null;TR.activePtrType='';TR.done=false;TR.paid=false;TR.hintMsg='';TR.letterDone={};
  TR.waited=false;TR.nagged=false;
+ numLockEnd();
 }
 function trIntroFull(){
  const lv=U.trLv,sel=U.trSel;
@@ -1783,6 +1803,7 @@ function trHearHow(){
  return [g?g.cue:'',250,`Stroke ${st.strokeNum}: ${st.dir}`].filter(Boolean);
 }
 function trDirBannerHtml(){
+ if(TR.done&&U.trLv===4)return trNumDoneHtml();
  if(TR.done){
   const nextLabel=U.trLv===3?'Next word':U.trLv===4?'Next number':'Next letter';
   return `<div class="tr-donebar"><span>🎉 You traced <b>${esc(U.trSel)}</b>! ⭐</span><button type="button" class="big go" data-a="trnext">${nextLabel} ▶</button></div>`;
@@ -1815,6 +1836,7 @@ function trWordStripHtml(){
 }
 function trUpdateBannerDOM(){
  const d=$('#trDir');if(d)d.innerHTML=trDirBannerHtml();
+ const nb=$('#trSideNext');if(nb){nb.hidden=NUM_LOCK.on;nb.disabled=NUM_LOCK.on;}
  const s=$('#trSteps');if(s)s.innerHTML=trStepsHtml();
  const w=$('#trWletters');if(w)w.innerHTML=trWordStripHtml();
 }
@@ -1904,7 +1926,7 @@ function rTrace(){
      :`<button type="button" class="spk" data-a="trword">🔊 ${esc(gl.kw)}</button>`}
     <button type="button" data-a="trundo">↩️ Undo</button>
     <button type="button" data-a="trclear">🧽 Clear</button>
-    <button type="button" class="go" data-a="trnext">Next ▶</button>
+    <button type="button" class="go" id="trSideNext" data-a="trnext" ${NUM_LOCK.on?'hidden disabled':''}>Next ▶</button>
     <div class="tr-rest">${isLeft?'✋ Buttons stay on the right, away from your left hand. Rest your right hand here to steady the screen.':'🤚 Buttons stay on the left, away from your right hand. Rest your left hand here to steady the screen.'}</div>
    </div>
   </div>
@@ -2113,13 +2135,56 @@ function trCompleteStroke(){
   const earned=awardStar('trace:'+TR.key);
   save();trUpdateBannerDOM();trRenderCanvas();
   if(U.trLv===3)cheer(`You traced the word ${U.trSel}! ${trSightObj(U.trSel).s}`,earned);
-  else if(U.trLv===4){const nw=trNumObj(U.trSel);cheer(`You traced the number ${NUMBER_WORDS[nw.n]}! ${nw.s}`,earned);}
+  else if(U.trLv===4)trNumSay(earned);
   else cheer(`You traced ${U.trLv===1?'uppercase ':'lowercase '}${U.trSel}!`,earned);
   if(strictOn()&&TR.waited&&!TR.nagged&&awardStar('listen:'+TR.key))toast('👂 Good listening! ⭐');
   return;
  }
  const next=TR.strokes[TR.step],newChar=finished&&finished.ci!==next.ci;
  trChime(newChar?'letter':'stroke',TR.step);trUpdateBannerDOM();trRenderCanvas();gate(trStepSpeech(TR.step),true);
+}
+/* ---- Numbers: say the number and how it is made before Next appears ----
+   Relaxed and Strict alike. The wait always ends: the voice ends, errors or is cancelled,
+   or the fallback timer runs out (estimated length + 2 s, at most 15 s). No voice = no wait. */
+const NUM_LOCK={on:false,id:0,timer:null};
+const NUM_GATED=['trnext','trsel','trgrp','trundo','trclear','trdemo','trhear','trword','trspell','trmarkdone','trink','trmode','trjump','trtonum'];
+const capFirst=w=>w[0].toUpperCase()+w.slice(1);
+/* [number word, how it is made], e.g. ['Twelve.', 'Twelve is one ten and two ones.'] */
+function numFormParts(n){
+ const w=capFirst(NUMBER_WORDS[n]||String(n)),tens=Math.floor(n/10),ones=n%10;
+ const onesTxt=`${NUMBER_WORDS[ones]} ${ones===1?'one':'ones'}`;
+ if(n===0)return ['Zero.','Zero is zero ones. It means none at all.'];
+ if(n<10)return [w+'.',`${w} is ${onesTxt}.`];
+ return [w+'.',`${w} is ${NUMBER_WORDS[tens]} ${tens===1?'ten':'tens'} and ${onesTxt}.`];
+}
+function numLockEnd(){NUM_LOCK.id++;NUM_LOCK.on=false;clearTimeout(NUM_LOCK.timer);}
+function numUnlock(id){
+ if(!NUM_LOCK.on||id!==NUM_LOCK.id)return;
+ numLockEnd();
+ if(activePageKey()!=='trace')return;
+ trUpdateBannerDOM();
+ const nb=$('#trDir [data-a="trnext"]')||$('#trSideNext');if(nb&&nb.focus)nb.focus({preventScroll:true});
+ announce('Your turn. Tap Next number.');
+}
+/* earned: star result for the first telling (null = "Hear it again", no praise) */
+function trNumSay(earned){
+ const n=trNumObj(U.trSel).n,[head,body]=numFormParts(n);
+ let parts=[head,350,body];
+ if(earned!==null){const m=pick(PRAISE);toast(earned===false?'👏 '+m:'🌟 '+m,false);parts=[m,250,...parts];}
+ const id=++NUM_LOCK.id;clearTimeout(NUM_LOCK.timer);
+ NUM_LOCK.on=!!SS;
+ trUpdateBannerDOM();
+ if(!SS)return;
+ const said=speakSeq(parts);
+ NUM_LOCK.timer=setTimeout(()=>numUnlock(id),Math.min(LOCK_MAX_MS,speechMs(parts)+2000));
+ said.then(()=>numUnlock(id),()=>numUnlock(id));
+}
+function trNumDoneHtml(){
+ const n=trNumObj(U.trSel).n,[head,body]=numFormParts(n);
+ return `<div class="tr-donebar tr-numsay"><span>🎉 You traced <b>${esc(U.trSel)}</b>! ⭐</span>
+  <p class="tr-numline">${esc(head+' '+body)}</p>${pvHtml(n)}
+  <div class="row"><button type="button" class="spk" data-a="trnumagain">🔊 Hear it again</button>
+  ${NUM_LOCK.on?'<span class="tr-numwait" role="status">👂 Listen…</span>':'<button type="button" class="big go" data-a="trnext">Next number ▶</button>'}</div></div>`;
 }
 const TR_DEMO_MS=2000;
 function trReducedMotion(){return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}
@@ -2533,6 +2598,8 @@ function rCoinsTab(){
  const k=kid();
  return `<h2>Coins &amp; rewards for ${esc(k.name)}</h2>
  <div class="panel"><h3>Balance: ${coinIco} ${k.coins}</h3>
+  <p class="note">Earned today: <b>${earnedToday(k)}</b> of ${k.coinCap}.</p>
+  ${earnedToday(k)>=k.coinCap?`<p class="warn-note" role="status">${esc(k.name)} reached today's limit of ${k.coinCap} coins, so finishing more pays nothing until tomorrow. Raise the limit below to keep paying today.</p>`:''}
   <p><label for="coinCap">Most coins that can be earned in a day</label><br><input class="nm" id="coinCap" type="number" inputmode="numeric" min="0" max="${COIN_CAP_MAX}" value="${k.coinCap}"> <button type="button" data-a="capsave">Save limit</button></p>
   <p><label for="coinAmt">Coins to add or remove</label><br><input class="nm" id="coinAmt" type="number" inputmode="numeric" min="1" max="1000"></p>
   <p><label for="coinWhy">Reason</label><br><input class="nm" id="coinWhy" maxlength="60" placeholder="e.g. Helped tidy up"></p>
@@ -2747,12 +2814,14 @@ document.addEventListener('pointerdown',e=>{
  unlockAudio();
  // Strict mode: nothing is drawn or reset, and the voice carries on
  if(LOCK.on){e.preventDefault();TR.nagged=true;lockNudge();return;}
+ if(NUM_LOCK.on&&U.trMode!=='lines'){e.preventDefault();lockNudge();return;}
  if(TR.activePtrId!==null){
   if(e.pointerType==='pen'&&TR.activePtrType!=='pen'){TR.activePtrId=e.pointerId;TR.activePtrType='pen';}
   else return;
  }
- // A touch is always taken at once: stop the talking and any demo, never wait for them
- stopSpeech();
+ // A touch is always taken at once: stop the talking and any demo, never wait for them.
+ // Free writing on the lines may go on while a traced number is being said.
+ if(!NUM_LOCK.on)stopSpeech();
  const demoing=!!TR.demoPos;trStopDemo();if(demoing)trRenderCanvas();
  e.preventDefault();
  // Keep the pad position for the whole stroke: the banner above can change height while drawing
@@ -2821,6 +2890,8 @@ document.addEventListener('click',async e=>{
  if(!MODAL)U._lastClicked=focusSelectorOf(el);
  // Strict mode: this button is waiting for the question to finish
  if(LOCK.on&&GATED.includes(a)){lockNudge();return;}
+ // Numbers: Next and the other tracing buttons wait until the number has been said (Relaxed and Strict)
+ if(NUM_LOCK.on&&NUM_GATED.includes(a)){lockNudge();return;}
  // A tap stops the talking. Buttons that speak start their own speech below.
  // While the microphone is on nothing is being said, and stopping would drop what was heard.
  if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
@@ -3029,7 +3100,8 @@ document.addEventListener('click',async e=>{
   break;
  case 'trclear':trStopDemo();trBuildScene();go();break;
  case 'trnext':trAdvanceNext();break;
- case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');payTracing();const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);break;}
+ case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');payTracing();const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;if(U.trLv===4)trNumSay(earned);else{trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);}break;}
+ case 'trnumagain':if(TR.done&&U.trLv===4)trNumSay(null);break;
  /* numbers */
  case 'nmmode':stopSpeech();U.nmMode=d.v;U.nmLit={};U.nmTensLit=-1;if(d.v==='cmp'&&!U.nmCmp)newCmpRound();if(d.v==='cnt'&&!U.nmCnt)newCntRound();go();break;
  case 'nmsel':stopSpeech();U.nmSel=+d.n;U.nmLit={};go();autoSpeak(numCountParts(U.nmSel));break;
