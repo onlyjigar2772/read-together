@@ -73,9 +73,11 @@ function normKid(k){
  k.math=normObj(k.math);
  k.history=normObj(k.history);
  k.starLog=normObj(k.starLog);
- k.stars=Math.max(0,+k.stars||0);
+ k.stars=Math.min(100000,Math.max(0,Math.floor(+k.stars||0)));
+ for(let lv=1;lv<=5;lv++){const n=k.math['L'+lv];if(n!==undefined)k.math['L'+lv]=Math.max(0,Math.floor(+n||0));}
+ for(const e of Object.keys(k.found)){if(!Array.isArray(k.found[e]))delete k.found[e];}
  k.name=String(k.name||'Child').slice(0,20)||'Child';
- k.av=k.av||'🦊';
+ k.av=(typeof k.av==='string'&&k.av.length<=8&&k.av)||'🦊';
  k.hand=k.hand==='left'?'left':'right';
  k.handSet=k.handSet!==false;
  return k;
@@ -576,7 +578,7 @@ function openBackupPreview(rawText){
   return;
  }
  const listHtml=m.kids.length
-  ?`<ul>${m.kids.map(k=>`<li>${k.av} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.math} maths</li>`).join('')}</ul>`
+  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
  showModal({
   title:'Preview backup before restoring',
@@ -592,7 +594,7 @@ function openBackupPreview(rawText){
    // An explicit restore replaces a newer save; its raw text is kept first
    if(LOAD_NOTICE==='newer'&&keepRawCopy(localStorage.getItem(PKEY)||'','newer')){SAVE_LOCK=false;LOAD_NOTICE='';}
    save();
-   U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');
+   kidChanged();
    U.bk='';
    toast('Backup restored!',false);
    go();
@@ -705,7 +707,10 @@ function applyRoute(sec,sub,opts){
  if(activePageKey()==='math'&&U.mathProb&&hasKid())autoSpeak([U.mathProb.spoken]);
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
+const skipLink=$('.skip-link');
+if(skipLink)skipLink.addEventListener('click',e=>{e.preventDefault();const m=$('#main');if(m)m.focus();});
 window.addEventListener&&window.addEventListener('hashchange',()=>{
+ if(location.hash==='#main')return;
  const r=parseHash(location.hash);
  if(r.section==='parent'&&!U.parentUnlocked){navigate('today');openParentGate();return;}
  applyRoute(r.section,r.sub,{fromHash:true});
@@ -721,7 +726,7 @@ function hdr(){
   return;
  }
  const k=kid();
- kidsEl.innerHTML=P.kids.map((c,i)=>`<button type="button" data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-pressed="${i===P.cur}" aria-label="Switch to ${esc(c.name)}"><span aria-hidden="true">${c.av}</span>${esc(c.name)}</button>`).join('')+
+ kidsEl.innerHTML=P.kids.map((c,i)=>`<button type="button" data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-pressed="${i===P.cur}" aria-label="Switch to ${esc(c.name)}"><span aria-hidden="true">${esc(c.av)}</span>${esc(c.name)}</button>`).join('')+
   `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
  tabsEl.innerHTML=SECTIONS.map(t=>`<button type="button" data-a="sec" data-s="${t[0]}" ${U.section===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`).join('');
 }
@@ -744,6 +749,12 @@ function knownSinglesFor(k){const s=new Set();LETTERS.forEach(l=>{if(l.g.length=
 function taughtFor(k){const s=knownSinglesFor(k);if(s.size<6){U.defaultTaught=true;return new Set('satpinmdgock'.split(''));}U.defaultTaught=false;return s;}
 const taught=()=>taughtFor(kid());
 function decodable(w,set){return w.split('').every(c=>set.has(c));}
+
+/* ---- Call after the current child (or their name) changes ---- */
+function kidChanged(){
+ U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');
+ U.mathProb=null;U.mathSel=null;U.mathOk=false;
+}
 
 /* ---- First-time onboarding (replaces hardcoded names) ---- */
 function rOnboard(){
@@ -779,7 +790,7 @@ function rToday(){
  const doneCount=[revDone,sndDone,readDone,playDone].filter(Boolean).length;
  const sToday=starsToday(k);
  return `<div class="today-head">
-   <div><h2 style="margin:0">Today with ${k.av} ${esc(k.name)}</h2><p class="note" style="margin:2px 0 0">A calm, guided 15-minute routine. Stop while it is still fun.</p></div>
+   <div><h2 style="margin:0">Today with ${esc(k.av)} ${esc(k.name)}</h2><p class="note" style="margin:2px 0 0">A calm, guided 15-minute routine. Stop while it is still fun.</p></div>
    <div class="today-stats">
     <span class="streak-pill ${doneCount===4?'solid':'due'}">${doneCount}/4 steps today</span>
     <span class="streak-pill">⭐ ${sToday} star${sToday===1?'':'s'} today</span>
@@ -993,12 +1004,26 @@ function rGames(){
  }
  return `<h2>Games</h2>${tip('games')}${menu}${body}`;
 }
+/* Spellings that start with the same sound, and digraphs that start with the same letter */
+function startSound(g){return (g==='c'||g==='k'||g==='ck'||g==='q'||g==='qu')?'k':g;}
+function soundClash(a,b){
+ return startSound(a)===startSound(b)||(a.length>1&&b===a[0])||(b.length>1&&a===b[0]);
+}
+function soundDistractors(t,pool){
+ const out=[];
+ const base=LETTERS.filter(l=>l.start&&l.g.length===1&&'satpinmdgock'.includes(l.g));
+ for(const l of shuffle(pool).concat(shuffle(base))){
+  if(out.length===2)break;
+  if(l!==t&&!soundClash(t.g,l.g)&&!out.some(o=>soundClash(o.g,l.g)))out.push(l);
+ }
+ return out;
+}
 function newQ(kind){
  const T=taught();let q=null;
  if(kind==='sound'){
   let pool=LETTERS.filter(l=>l.start&&(l.g.length===1?T.has(l.g):known(l.id)));
   if(pool.length<3)pool=LETTERS.filter(l=>l.start&&l.g.length===1&&'satpinmdgock'.includes(l.g));
-  const t=pick(pool),others=shuffle(pool.filter(l=>l!==t)).slice(0,2);
+  const t=pick(pool),others=soundDistractors(t,pool);
   const ch=shuffle([t,...others]).map(l=>({html:l.g,label:l.g,ok:l===t,txt:1}));
   const startDesc=t.g.length===1?`the letter ${t.g}`:`the letters ${t.g.split('').join(' ')}`;
   q={prompt:`Tap the letter that starts ${t.word}`,say:[`Tap the letter that starts`,{t:t.word,r:.8},500,t.word],choices:ch,after:[`${t.word} starts with ${startDesc}.`]};
@@ -1041,12 +1066,17 @@ function rVocab(){
  <div class="row"><button type="button" class="big alt" data-a="vsay" aria-label="Hear the word, the meaning and the sentence">🔊 Hear it all</button><button type="button" class="spk" data-a="say" data-t="${esc(c[1])}" aria-label="Hear the word">🔊 word</button><button type="button" class="spk" data-a="say" data-t="${esc(c[2])}" aria-label="Hear the meaning">🔊 meaning</button><button type="button" class="spk" data-a="say" data-t="${esc(c[3])}" aria-label="Hear the sentence">🔊 sentence</button><button type="button" class="spk" data-a="slow" data-w="${esc(c[1])}" aria-label="Say the word slowly">🐢 slowly</button></div></div>`:''}
  <div class="tip"><b>Talk about it.</b> ${esc(th.talk)}<div class="row" style="justify-content:flex-start"><button type="button" class="spk" data-a="say" data-t="${esc(th.talk)}" aria-label="Listen to the prompt">🔊 Listen</button></div></div>`;
 }
+function knownTrickySet(){
+ const t=kid().tricky;
+ return new Set(Object.keys(t).filter(w=>t[w]==='k').map(w=>w.toLowerCase()).filter(w=>TRICKY_SET.has(w)));
+}
 function gSentHtml(raw){
+ const mine=knownTrickySet();
  return fillName(raw).split(' ').map(tok=>{
   const m=tok.match(/^(.*?)([.,!?]*)$/);
   const core=m[1],punct=m[2];
   const clean=core.toLowerCase().replace(/[^a-z']/g,'');
-  const isT=clean&&TRICKY_SET.has(clean);
+  const isT=clean&&mine.has(clean);
   return `<button type="button" class="wchip${isT?' tw':''}" data-a="say" data-t="${esc(core)}" aria-label="${esc(core)}${isT?' (tricky word)':''}">${esc(core)}</button><span class="punct">${esc(punct)}</span>`;
  }).join(' ');
 }
@@ -1073,7 +1103,7 @@ function rGreet(){
   <p class="note" style="text-align:center">Tap a word to hear it, then clap each beat together.</p>
   <h3>3. Sound spotter (parent note)</h3>
   ${x.spot.map(sp=>`<div class="spot"><div class="spot-head">${esc(sp.p)}</div><p style="margin:4px 0 0">${esc(sp.n)}</p></div>`).join('')}
-  <h3>4. Real sentences <span class="note">(yellow = Tricky word)</span></h3>
+  <h3>4. Real sentences <span class="note">(yellow = Tricky word you know)</span></h3>
   ${x.sents.map(s=>`<div class="sent">${gSentHtml(s)} ${spk(fillName(s),'Hear the sentence')}</div>`).join('')}
   <h3>5. You say / I say</h3>
   <div class="tip"><b>Parent asks:</b> ${esc(x.ask)} ${spk(x.ask,'Hear the question')}</div>
@@ -1794,7 +1824,7 @@ function rParent(){
  if(pt==='profiles'){
   return `${head}<h2>Child profiles</h2>
   <div class="panel">${P.kids.map((c,i)=>`<div class="child-card ${i===P.cur?'cur':''}">
-   <div><b>${c.av} ${esc(c.name)}</b> · ${c.hand==='left'?'Left':'Right'} hand · ⭐ ${c.stars} stars${i===P.cur?' <span class="streak-pill solid">Active</span>':''}</div>
+   <div><b>${esc(c.av)} ${esc(c.name)}</b> · ${c.hand==='left'?'Left':'Right'} hand · ⭐ ${c.stars} stars${i===P.cur?' <span class="streak-pill solid">Active</span>':''}</div>
    <div class="row" style="margin:0">
     ${i!==P.cur?`<button type="button" data-a="kid" data-i="${i}">Switch</button>`:''}
     <button type="button" class="alt" data-a="editkid" data-i="${i}">Edit</button>
@@ -1870,7 +1900,7 @@ function rParent(){
  const fTotal=FAMS.reduce((a,f)=>a+f.real.split(' ').length,0);
  const fFound=FAMS.reduce((a,f)=>{const real=f.real.split(' ');return a+(k.found[f.e]||[]).filter(c=>real.includes(c)).length;},0);
  const STK=['🐶','🐱','🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐳','🐰','🐻','🦉','🐝','🚀','🌈'];
- return `${head}<h2>Progress for ${k.av} ${esc(k.name)}</h2>${tip('prog')}
+ return `${head}<h2>Progress for ${esc(k.av)} ${esc(k.name)}</h2>${tip('prog')}
  <div class="panel"><h3>What to teach next</h3>
   ${nextL?`<div class="next-item"><span><b>New sound:</b> ${nextL.emoji} ${esc(nextL.g)} (${esc(nextL.word)}) — Group ${nextL.grp}</span><button type="button" class="go" data-a="goletter" data-id="${nextL.id}" data-grp="${nextL.grp}">Open</button></div>`:`<div class="next-item"><span>🎉 All ${LETTERS.length} sounds have been marked known!</span></div>`}
   <div class="next-item"><span><b>Next story:</b> ${nextS.e} ${esc(nextS.t)} (Level ${nextS.lv})</span><button type="button" class="alt" data-a="gostory" data-id="${nextS.id}">Open</button></div>
@@ -2018,20 +2048,20 @@ document.addEventListener('click',async e=>{
   const nm=($('#obName')&&$('#obName').value.trim())||'';
   if(!nm){toast('Please enter a name.',true);return;}
   P.kids.push(mk(nm,U.onboardAv,U.onboardHand));P.cur=P.kids.length-1;
-  U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');save();navigate('today');break;
+  kidChanged();save();navigate('today');break;
  }
  case 'addkid':{
   const nm=($('#newKidName')&&$('#newKidName').value.trim())||'';
   if(!nm){toast('Please enter a name.',true);return;}
   P.kids.push(mk(nm,U.onboardAv,U.onboardHand));P.cur=P.kids.length-1;
-  U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');save();toast(`Added ${nm}!`,false);go();break;
+  kidChanged();save();toast(`Added ${nm}!`,false);go();break;
  }
  case 'editkid':U.editingKid=U.editingKid===+d.i?-1:+d.i;go();break;
- case 'doneedit':U.editingKid=-1;save();go();break;
+ case 'doneedit':U.editingKid=-1;kidChanged();save();go();break;
  case 'delkid':{
   const idx=+d.i,target=P.kids[idx];if(!target||P.kids.length<=1)break;
   openConfirm({title:`Remove ${target.name}?`,message:`This removes ${target.name}'s profile from this device. A snapshot is saved first for Undo.`,confirmLabel:'Remove',danger:true,onConfirm:()=>{
-   saveSnapshot(JSON.stringify(P));P.kids.splice(idx,1);P.cur=Math.max(0,Math.min(P.cur,P.kids.length-1));U.editingKid=-1;save();go();toast(`Removed ${target.name}`,true);
+   saveSnapshot(JSON.stringify(P));P.kids.splice(idx,1);P.cur=Math.max(0,Math.min(P.cur,P.kids.length-1));U.editingKid=-1;kidChanged();save();go();toast(`Removed ${target.name}`,true);
   }});
   break;
  }
@@ -2043,7 +2073,7 @@ document.addEventListener('click',async e=>{
  case 'parentlock':U.parentUnlocked=false;U.editingKid=-1;navigate('today');break;
  case 'kid':
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
-  U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');
+  kidChanged();
   if(activePageKey()==='trace')trBuildScene();
   save();go();if(activePageKey()==='trace')autoSpeak(trIntroSpeech());break;
  case 'defhand':{
