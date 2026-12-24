@@ -13,6 +13,7 @@ const KEEP_COPIES=3;
 const VKEY='readtogether.voice.v1';
 const SAVE_VERSION=2;
 const TRACE_TIPS=['short','full','off'];
+const PATIENCE=['relaxed','strict'];
 /* My own stickers: pictures the parent adds. Declared here because load() checks their ids. */
 const OWN_ID=/^own-[a-z0-9]{1,24}$/;
 const OWN_DATA=/^data:image\/(png;base64,iVBOR|jpeg;base64,\/9j\/)[A-Za-z0-9+\/]*={0,2}$/;
@@ -61,6 +62,7 @@ function mk(n,a,h){
   daytime:{},
   tracing:{},
   traceTips:'short',
+  patience:'relaxed',
   numbers:{},
   math:{},
   history:{},
@@ -86,6 +88,7 @@ function normKid(k){
  k.daytime=normObj(k.daytime);
  k.tracing=normObj(k.tracing);
  k.traceTips=TRACE_TIPS.includes(k.traceTips)?k.traceTips:'short';
+ k.patience=PATIENCE.includes(k.patience)?k.patience:'relaxed';
  k.numbers=normObj(k.numbers);
  k.math=normObj(k.math);
  k.history=normObj(k.history);
@@ -478,9 +481,76 @@ function stopSpeech(){
  stopListening();
  TOK++;HUSH++;
  if(SS)speechSynthesis.cancel();
+ if(LOCK.on){const id=LOCK.id;setTimeout(()=>unlock(id),0);}
  document.querySelectorAll('.wchip.hl,.hl-bed').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
 }
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
+/* ---- Strict patience mode: wait for the instruction to finish ----
+   Relaxed (default) never locks anything. In Strict, gate() locks while an instruction plays.
+   A lock always ends: the voice ends, errors or is cancelled, or the fallback timer runs out. */
+const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
+/* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
+const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef'];
+const LOCK_MAX_MS=15000;
+function strictOn(){return hasKid()&&kid().patience==='strict';}
+/* How long the parts should take to say, in milliseconds */
+function speechMs(parts){
+ return (parts||[]).reduce((ms,p)=>{
+  if(typeof p==='number')return ms+p;
+  const o=typeof p==='string'?{t:p}:p;
+  return ms+String(o.t||'').length*80/(VS.rate*(o.r||1));
+ },0);
+}
+/* Every instruction and question goes through here. auto = said without being asked.
+   anim is a promise for a demo that must also finish. */
+function gate(parts,auto,anim){
+ const speaking=SS&&parts&&parts.length&&(!auto||VS.auto)&&!(activePageKey()==='trace'&&trTips()==='off');
+ const said=auto&&!VS.auto?null:speakSeq(parts);
+ if(!strictOn()||(!speaking&&!anim)){releaseLock();return;}
+ const ms=Math.min(LOCK_MAX_MS,Math.max(speaking?speechMs(parts):0,anim?TR_DEMO_MS:0)+2000);
+ const id=++LOCK.id;
+ clearTimeout(LOCK.timer);
+ Object.assign(LOCK,{on:true,page:activePageKey(),ms});
+ LOCK.timer=setTimeout(()=>unlock(id),ms);
+ Promise.all([speaking?said:null,anim]).then(()=>unlock(id),()=>unlock(id));
+ lockUI();announce('Listen first');
+}
+/* The wait is over: say so */
+function unlock(id){
+ if(!LOCK.on||id!==LOCK.id)return;
+ releaseLock();
+ if(activePageKey()!==LOCK.page)return;
+ if(LOCK.page==='trace')TR.waited=true;
+ announce('Your turn');
+ document.querySelectorAll('.lock-go').forEach(x=>x.remove());
+ const d=document.createElement('div');
+ d.className='lock-go';d.textContent='Go!';
+ document.body.appendChild(d);setTimeout(()=>d.remove(),900);
+ try{if(ensureAudio()){tone(ACTX.destination,659.25,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,880,ACTX.currentTime+0.1,0.22,0.09);}}catch(e){}
+}
+/* Ends a lock without any fanfare (leaving the page, or nothing to wait for) */
+function releaseLock(){
+ if(!LOCK.on)return;
+ LOCK.on=false;clearTimeout(LOCK.timer);lockUI();
+}
+function lockUI(){
+ const b=document.body;if(b&&b.classList)b.classList.toggle('waiting',LOCK.on);
+ const pad=$('#trPad');if(pad&&pad.classList)pad.classList.toggle('locked',LOCK.on);
+ const cover=$('#trLock');
+ if(cover){cover.hidden=!LOCK.on;const bar=$('#trBar');if(bar&&bar.style)bar.style.animationDuration=LOCK.ms+'ms';}
+ document.querySelectorAll('.lock-pill').forEach(x=>x.remove());
+ if(LOCK.on&&LOCK.page!=='trace'){
+  const d=document.createElement('div');
+  d.className='lock-pill';d.textContent='👂 Listen first';
+  document.body.appendChild(d);
+ }
+}
+function lockNudge(){
+ const now=Date.now();
+ if(now-LOCK.nudged<2000)return;
+ LOCK.nudged=now;toast('👂 Listen first',true);
+}
 const LBY=Object.fromEntries(LETTERS.map(l=>[l.id,l]));
 const GBY=Object.fromEntries(GREETINGS.map(x=>[x.id,x]));
 const BTBY=Object.fromEntries(BEDTIME.map(x=>[x.id,x]));
@@ -833,8 +903,8 @@ function applyRoute(sec,sub,opts){
  }
  go({focusHeading:true});
  if(typeof window!=='undefined'&&window.scrollTo)window.scrollTo(0,0);
- if(activePageKey()==='trace'&&hasKid())autoSpeak(trIntroSpeech());
- if(activePageKey()==='math'&&U.mathProb&&hasKid())autoSpeak([U.mathProb.spoken]);
+ if(activePageKey()==='trace'&&hasKid())gate(trIntroSpeech(),true);
+ if(activePageKey()==='math'&&U.mathProb&&hasKid())gate([U.mathProb.spoken],true);
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
 function redirectOldHash(){
@@ -1375,7 +1445,7 @@ function newRhymeDefault(){
  const choices=shuffle([c,...wr]).map(w=>({html:w,label:w,ok:w===c,txt:1}));
  return {key:t,prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
 }
-function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.G.kind===k)?U.G.score:0,kind:k,state:{},done:false});go();autoSpeak(U.G.say);}
+function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.G.kind===k)?U.G.score:0,kind:k,state:{},done:false});go();gate(U.G.say,true);}
 
 /* ---- Words & talk ---- */
 function rVocab(){
@@ -1592,6 +1662,7 @@ function trBuildScene(){
  TR.toY=toY;TR.chars=builtChars;TR.strokes=strokes;
  TR.step=0;TR.curIdx=0;TR.trail=[];TR.freePaths=[];TR.activeFree=null;
  TR.activePtrId=null;TR.activePtrType='';TR.done=false;TR.hintMsg='';TR.letterDone={};
+ TR.waited=false;TR.nagged=false;
 }
 function trIntroFull(){
  const lv=U.trLv,sel=U.trSel;
@@ -1734,6 +1805,7 @@ function rTrace(){
    <button type="button" class="chip ${!isLeft?'on':''}" data-a="trhand" data-v="right">🤚 Right hand</button>
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+   <span class="tr-badge tr-patience">${strictOn()?'👂 Patience: Strict':'Patience: Relaxed'}</span>
    <span class="tr-badge">${isDef?`${esc(k.name)}'s default`:`Switched for now`}</span>
    ${!isDef?`<button type="button" class="chip alt" data-a="trsavedef" style="min-height:48px">Save as ${esc(k.name)}'s default</button>`:''}
    ${isLeft?`<label class="tr-opt"><input type="checkbox" id="trLhBar" ${U.trLhBar?'checked':''}> Crossbars right → left</label>`:''}
@@ -1771,7 +1843,7 @@ function rTrace(){
   <div id="trDir">${trDirBannerHtml()}</div>
   <div class="tr-layout ${isLeft?'hand-left':'hand-right'}">
    <div class="tr-stage">
-    <div class="tr-pad-wrap"><canvas id="trCanvas" width="${TR.vw}" height="${TR.vh}" aria-label="Tracing pad for ${esc(U.trSel)}. Follow the colored dots and arrows."></canvas></div>
+    <div class="tr-pad-wrap${LOCK.on?' locked':''}" id="trPad"><div class="tr-lock" id="trLock" aria-hidden="true" ${LOCK.on?'':'hidden'}><span class="tr-ear">👂</span><b>Listen first</b><span class="tr-bar"><i id="trBar" style="animation-duration:${LOCK.ms}ms"></i></span></div><canvas id="trCanvas" width="${TR.vw}" height="${TR.vh}" aria-label="Tracing pad for ${esc(U.trSel)}. Follow the colored dots and arrows."></canvas></div>
     <div class="tr-legend">
      <span><i class="tr-swatch" style="background:#2b8a3e"></i>1st stroke</span>
      <span><i class="tr-swatch" style="background:#1c7ed6"></i>2nd</span>
@@ -2002,26 +2074,27 @@ function trCompleteStroke(){
   if(U.trLv===3)cheer(`You traced the word ${U.trSel}! ${trSightObj(U.trSel).s}`,earned);
   else if(U.trLv===4){const nw=trNumObj(U.trSel);cheer(`You traced the number ${NUMBER_WORDS[nw.n]}! ${nw.s}`,earned);}
   else cheer(`You traced ${U.trLv===1?'uppercase ':'lowercase '}${U.trSel}!`,earned);
+  if(strictOn()&&TR.waited&&!TR.nagged&&awardStar('listen:'+TR.key))toast('👂 Good listening! ⭐');
   return;
  }
  const next=TR.strokes[TR.step],newChar=finished&&finished.ci!==next.ci;
- trChime(newChar?'letter':'stroke',TR.step);trUpdateBannerDOM();trRenderCanvas();autoSpeak(trStepSpeech(TR.step));
+ trChime(newChar?'letter':'stroke',TR.step);trUpdateBannerDOM();trRenderCanvas();gate(trStepSpeech(TR.step),true);
 }
 const TR_DEMO_MS=2000;
 function trReducedMotion(){return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}
 async function trRunDemo(){
  trStopDemo();if(U.trMode==='lines'||!TR.strokes.length)return;
  const my=++TR.demoTok,act=TR.done?TR.strokes[0]:TR.strokes[TR.step],seq=TR.done?TR.strokes:[act];
- if(!TR.done&&trTips()==='short')autoSpeak([`Watch. ${trShortWords(act)}.`]);
- else if(!TR.done&&trTips()==='full'){
-  if(U.trLv<3)autoSpeak([`Watch carefully. ${act.dir}`]);
-  else if(U.trLv===3)autoSpeak([`Watch letter ${act.ch.toUpperCase()}. ${act.dir}`]);
-  else autoSpeak([`Watch digit ${NUMBER_WORDS[+act.ch]||act.ch}. ${act.dir}`]);
- }
+ let words=null;
+ if(!TR.done&&trTips()==='short')words=`Watch. ${trShortWords(act)}.`;
+ else if(!TR.done&&trTips()==='full')words=U.trLv<3?`Watch carefully. ${act.dir}`:U.trLv===3?`Watch letter ${act.ch.toUpperCase()}. ${act.dir}`:`Watch digit ${NUMBER_WORDS[+act.ch]||act.ch}. ${act.dir}`;
+ let shown;
+ const anim=new Promise(res=>{shown=res;});
+ if(words)gate([words],true,anim);else if(strictOn())gate([],true,anim);
  const each=Math.min(1500,TR_DEMO_MS/seq.length),still=trReducedMotion();
  const live=()=>my===TR.demoTok&&activePageKey()==='trace';
  for(const s of seq){
-  if(!live())return;
+  if(!live()){shown();return;}
   const total=s.pts.length;
   if(still){TR.demoPts=s.pts;TR.demoPos=s.pts[0];trRenderCanvas();await sleep(each);continue;}
   TR.demoPts=[];const dur=each*0.9,t0=performance.now();
@@ -2036,13 +2109,14 @@ async function trRunDemo(){
   });
  }
  if(my===TR.demoTok){TR.demoPos=null;TR.demoPts=null;trRenderCanvas();}
+ shown();
 }
 function trAdvanceNext(){
  const all=trAllItems(U.trLv),idx=all.indexOf(U.trSel),nxt=all[(idx+1)%all.length];
  U.trSel=nxt;
  const foundG=trGroupList(U.trLv).find(g=>(U.trLv===3||U.trLv===4)?g.w.some(x=>x.w===nxt):g.letters.includes(nxt));
  if(foundG)U.trGrp=foundG.n;
- trBuildScene();go();autoSpeak(trIntroSpeech());
+ trBuildScene();go();gate(trIntroSpeech(),true);
 }
 
 /* ---- Numbers & Maths ---- */
@@ -2505,7 +2579,9 @@ function rParent(){
   <h2>Tracing tips for ${esc(k.name)}</h2>
   <div class="panel"><p><label for="traceTips"><b>Tracing tips</b></label><br><select id="traceTips" style="font-size:1.1rem;min-height:56px;width:100%;border-radius:14px">
    ${[['short','Short: a few words for each stroke'],['full','Full: the whole sentence'],['off','Off: no spoken or written tips']].map(([v,t])=>`<option value="${v}" ${k.traceTips===v?'selected':''}>${t}</option>`).join('')}</select></p>
-   <p class="note">Touching the pad always stops the voice. The Hear how button gives the full tip at any setting.</p></div>${listenSettingsHtml()}`;
+   <p class="note">The Hear how button gives the full tip at any setting.</p>
+   <p><label for="patience"><b>Patience mode</b></label><br><select id="patience" style="font-size:1.1rem;min-height:56px;width:100%;border-radius:14px">
+   ${[['relaxed','Relaxed: a touch is taken at once and stops the voice'],['strict','Strict: wait for the instruction to finish']].map(([v,t])=>`<option value="${v}" ${k.patience===v?'selected':''}>${t}</option>`).join('')}</select></p></div>${listenSettingsHtml()}`;
  }
  if(pt==='backup'){
   const snaps=getSnapshots(),copies=readCopies(CORRUPTKEY);
@@ -2605,6 +2681,7 @@ function go(opts){
  const sn=SUB_TABS[U.section]?subnavHtml(U.section):'';
  const fn=PAGE_RENDERERS[pk]||rToday;
  main.innerHTML=sn+fn();
+ if(LOCK.on&&(LOCK.page!==pk||!strictOn()))releaseLock();
  if(pk==='trace')trMountCanvas();
  else{trStopDemo();trStopPulse();}
  if(U.section==='parent'&&U.parentTab==='voice')fillVoiceSelect();
@@ -2628,6 +2705,8 @@ document.addEventListener('pointerdown',e=>{
  const cv=e.target.closest&&e.target.closest('#trCanvas');
  if(!cv||activePageKey()!=='trace')return;
  unlockAudio();
+ // Strict mode: nothing is drawn or reset, and the voice carries on
+ if(LOCK.on){e.preventDefault();TR.nagged=true;lockNudge();return;}
  if(TR.activePtrId!==null){
   if(e.pointerType==='pen'&&TR.activePtrType!=='pen'){TR.activePtrId=e.pointerId;TR.activePtrType='pen';}
   else return;
@@ -2700,6 +2779,8 @@ document.addEventListener('click',async e=>{
  const el=e.target.closest&&e.target.closest('[data-a]');if(!el)return;
  const a=el.dataset.a,d=el.dataset;
  if(!MODAL)U._lastClicked=focusSelectorOf(el);
+ // Strict mode: this button is waiting for the question to finish
+ if(LOCK.on&&GATED.includes(a)){lockNudge();return;}
  // A tap stops the talking. Buttons that speak start their own speech below.
  // While the microphone is on nothing is being said, and stopping would drop what was heard.
  if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
@@ -2784,7 +2865,7 @@ document.addEventListener('click',async e=>{
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
   kidChanged();
   if(activePageKey()==='trace')trBuildScene();
-  save();go();if(activePageKey()==='trace')autoSpeak(trIntroSpeech());break;
+  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);break;
  case 'defhand':{
   const target=d.i!==undefined?P.kids[+d.i]:kid();
   target.hand=d.v==='left'?'left':'right';target.handSet=true;
@@ -2806,7 +2887,7 @@ document.addEventListener('click',async e=>{
  }
  /* speech */
  case 'vtest':speakSentences('Hello. This is how I sound. Snake. Sun. Sock.');break;
- case 'say':speak(d.t);break;
+ case 'say':gate(String(d.t).length>140?splitSentences(d.t).flatMap((x,i)=>i?[220,x]:[x]):[d.t]);break;
  case 'listen':speakSentences(d.k==='start'?START_TEXT:TIPS[d.k]);break;
  case 'slow':speakSeq(slowParts(d.w));break;
  case 'sayword':speak(d.w);break;
@@ -2876,9 +2957,9 @@ document.addEventListener('click',async e=>{
  case 'bttimer':setSleepTimer(+d.m);go();break;
  case 'btfull':U.btFull=!U.btFull;go();break;
  /* tracing */
- case 'trlv':U.trLv=+d.n;U.trGrp=1;U.trSel=trItemsInGroup(U.trLv,1)[0];trBuildScene();go();autoSpeak(trIntroSpeech());break;
- case 'trgrp':U.trGrp=+d.n;U.trSel=trItemsInGroup(U.trLv,U.trGrp)[0];trBuildScene();go();autoSpeak(trIntroSpeech());break;
- case 'trsel':U.trSel=d.v;trBuildScene();go();autoSpeak(trIntroSpeech());break;
+ case 'trlv':U.trLv=+d.n;U.trGrp=1;U.trSel=trItemsInGroup(U.trLv,1)[0];trBuildScene();go();gate(trIntroSpeech(),true);break;
+ case 'trgrp':U.trGrp=+d.n;U.trSel=trItemsInGroup(U.trLv,U.trGrp)[0];trBuildScene();go();gate(trIntroSpeech(),true);break;
+ case 'trsel':U.trSel=d.v;trBuildScene();go();gate(trIntroSpeech(),true);break;
  case 'trmode':U.trMode=d.v;TR.activePtrId=null;TR.trail=[];TR.curIdx=0;TR.hintMsg='';go();break;
  case 'trhand':U.trHand=d.v==='left'?'left':'right';U.trLhBar=(U.trHand==='left');trBuildScene();go();speak(U.trHand==='left'?'Left hand mode. Buttons moved to the right side.':'Right hand mode. Buttons moved to the left side.');break;
  case 'trsavedef':kid().hand=U.trHand;kid().handSet=true;save();go();toast(`${kid().name}'s default: ${U.trHand} hand`,false);break;
@@ -2886,16 +2967,16 @@ document.addEventListener('click',async e=>{
  case 'trink':U.trInk=d.v;trRenderCanvas();go();break;
  case 'trtonum':{const n=+d.n;U.nmMode=n<=10?'0-10':'11-20';U.nmSel=n;U.nmLit={};navigate('maths','numbers');autoSpeak(numCountParts(n));break;}
  case 'trhear':
-  if(U.trMode==='lines'){speak(U.trLv<3?TRACE_GLYPHS[U.trSel].cue:U.trLv===3?`Write the word ${U.trSel}.`:`Write the number ${NUMBER_WORDS[trNumObj(U.trSel).n]}.`);}
-  else speakSeq(trHearHow());
+  if(U.trMode==='lines'){gate([U.trLv<3?TRACE_GLYPHS[U.trSel].cue:U.trLv===3?`Write the word ${U.trSel}.`:`Write the number ${NUMBER_WORDS[trNumObj(U.trSel).n]}.`]);}
+  else gate(trHearHow());
   break;
  case 'trword':
-  if(U.trLv===3){const sw=trSightObj(U.trSel);speakSeq([{t:U.trSel,r:.7},450,U.trSel,450,sw.s]);}
-  else if(U.trLv===4)speakSeq(numCountParts(trNumObj(U.trSel).n));
-  else{const gl=TRACE_GLYPHS[U.trSel];speakSeq([{t:gl.kw,r:.65},450,gl.kw]);}
+  if(U.trLv===3){const sw=trSightObj(U.trSel);gate([{t:U.trSel,r:.7},450,U.trSel,450,sw.s]);}
+  else if(U.trLv===4)gate(numCountParts(trNumObj(U.trSel).n));
+  else{const gl=TRACE_GLYPHS[U.trSel];gate([{t:gl.kw,r:.65},450,gl.kw]);}
   break;
- case 'trspell':if(U.trLv===3)speakSeq([U.trSel.split('').map(c=>c.toUpperCase()).join(', '),500,U.trSel]);break;
- case 'trjump':{const ci=+d.ci,idx=TR.strokes.findIndex(s=>s.ci===ci);if(idx>=0){trStopDemo();TR.done=false;TR.step=idx;TR.curIdx=0;TR.trail=[];TR.hintMsg='';delete TR.letterDone[ci];trUpdateBannerDOM();trRenderCanvas();autoSpeak(trStepSpeech(idx));}break;}
+ case 'trspell':if(U.trLv===3)gate([U.trSel.split('').map(c=>c.toUpperCase()).join(', '),500,U.trSel]);break;
+ case 'trjump':{const ci=+d.ci,idx=TR.strokes.findIndex(s=>s.ci===ci);if(idx>=0){trStopDemo();TR.done=false;TR.step=idx;TR.curIdx=0;TR.trail=[];TR.hintMsg='';delete TR.letterDone[ci];trUpdateBannerDOM();trRenderCanvas();gate(trStepSpeech(idx),true);}break;}
  case 'trundo':
   trStopDemo();
   if(U.trMode==='lines'){TR.freePaths.pop();trRenderCanvas();}
@@ -2942,8 +3023,8 @@ document.addEventListener('click',async e=>{
  case 'cntans':{const g=U.nmCnt;if(!g||g.done)break;const v=+d.v;g.pick=v;if(v===g.n){g.done=true;recordPractice(`cnt:${g.n}`,'play');const earned=awardStar(`cnt:${g.n}`);earnCoins('mathRound',`cnt:${g.n}`);go();cheer(`Yes! There are ${NUMBER_WORDS[g.n]} ${g.nm}!`,earned);}else{go();gentle();}break;}
  case 'cntnew':newCntRound();go();break;
  /* math */
- case 'mathlv':stopSpeech();U.mathLv=+d.n;U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();autoSpeak([U.mathProb.spoken]);break;
- case 'mathsay':if(U.mathProb)speak(U.mathProb.spoken);break;
+ case 'mathlv':stopSpeech();U.mathLv=+d.n;U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();gate([U.mathProb.spoken],true);break;
+ case 'mathsay':if(U.mathProb)gate([U.mathProb.spoken]);break;
  case 'mathhint':U.mathHint=!U.mathHint;go();break;
  case 'mathview':U.mathView=d.v;U.mathHint=true;go();break;
  case 'mathans':{
@@ -2958,7 +3039,7 @@ document.addEventListener('click',async e=>{
   }else{go();gentle();}
   break;
  }
- case 'mathnext':stopSpeech();U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();autoSpeak([U.mathProb.spoken]);break;
+ case 'mathnext':stopSpeech();U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();gate([U.mathProb.spoken],true);break;
  /* read */
  case 'story':U.story=d.id;U.turn=false;U.sp=null;RD.id=null;Object.keys(U.storyOrder).forEach(k=>{if(k.startsWith(d.id+':'))delete U.storyOrder[k];});go({focusHeading:true});window.scrollTo(0,0);break;
  case 'sback':stopSpeech();U.story=null;U.turn=false;go({focusHeading:true});break;
@@ -2985,7 +3066,7 @@ document.addEventListener('click',async e=>{
  case 'rdreset':{const l=kid().listen;l.right=0;l.wrong=0;save();go();break;}
  /* games */
  case 'game':U.G=null;startGame(d.k);break;
- case 'gsay':if(U.G)speakSeq(U.G.say);break;
+ case 'gsay':if(U.G)gate(U.G.say);break;
  case 'gnext':startGame(U.gm);break;
  case 'gans':{
   const G=U.G;if(G.done)break;const c=G.choices[+d.i];
@@ -3043,9 +3124,10 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;if(!t)return;
  if(t.id==='vsel'){VS.voice=t.value;saveVS();loadVoices();speakSeq(['Hello. This is how I sound.']);}
- if(t.id==='trLhBar'){U.trLhBar=t.checked;trBuildScene();go();autoSpeak(trStepSpeech(TR.step));}
+ if(t.id==='trLhBar'){U.trLhBar=t.checked;trBuildScene();go();gate(trStepSpeech(TR.step),true);}
  if(t.id==='bkPics'){U.bkPics=t.checked;U.bk='';const b=$('#bk');if(b)b.value='';}
  if(t.id==='traceTips'&&hasKid()){kid().traceTips=TRACE_TIPS.includes(t.value)?t.value:'short';save();}
+ if(t.id==='patience'&&hasKid()){kid().patience=PATIENCE.includes(t.value)?t.value:'relaxed';releaseLock();save();}
  if(t.id==='trGhost'){U.trGhost=t.checked;trRenderCanvas();}
  if(t.id==='trSize'){U.trSize=+t.value||1;const sp=t.nextElementSibling;if(sp)sp.textContent=U.trSize<=0.8?'Fine':U.trSize>=1.3?'Thick':'Med';trRenderCanvas();}
  if(t.id==='bkFile'&&t.files&&t.files[0]){

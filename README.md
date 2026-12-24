@@ -68,6 +68,9 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 - **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings.
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.
+- **Patience mode** (per child, Parent area → Voice & reading; a badge on the tracing screen shows it):
+  - **Relaxed** (default): a touch is taken at once and stops the voice.
+  - **Strict:** the pad and answer buttons wait until the instruction, question or demo has finished, showing *Listen first* and then *Go!*. A touch while waiting draws nothing, resets nothing and does not stop the voice. Speaker buttons and moving to another page always work. The wait also ends if the voice fails or after at most 15 seconds, and there is none when auto-speak or tracing tips are off. Waiting and then tracing correctly earns one extra *Good listening* star for that item per day (no coins).
 - **Maths:** Numbers & counting (0–20, count by 10s, compare, count game) and Add & subtract within 10.
 - **Stories:** Two choices. **Daytime stories** are eight bright read-aloud stories with talk-about-it questions for the parent. **Bedtime stories** are slow and gentle, with night mode, optional lullabies, sleep timer, and dimmer. Old `#bedtime` links open Bedtime stories.
 - **Parent area (⚙️):** Parent guide (read aloud sentence by sentence), Progress & "What to teach next", Coins & rewards, Child profiles, Voice settings and Interactive reading, Backup/restore, and Reset.

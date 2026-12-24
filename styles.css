@@ -257,6 +257,19 @@ ul{padding-left:1.3em}
 .coin-pop{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff3bf;border:5px solid var(--c2);border-radius:30px;padding:12px 24px;font-size:1.3rem;font-weight:800;z-index:121;pointer-events:none;max-width:92vw;text-align:center;animation:coinpop .5s ease both}
 @keyframes coinpop{0%{transform:translate(-50%,40px) scale(.6);opacity:0}70%{transform:translate(-50%,-6px) scale(1.06);opacity:1}100%{transform:translate(-50%,0) scale(1)}}
 .stickers{font-size:2.4rem;margin:0}
+.tr-lock{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;font-size:1.5rem}
+.tr-lock[hidden]{display:none}
+.tr-pad-wrap.locked canvas{opacity:.35}
+.tr-ear{font-size:3.5rem;line-height:1}
+.tr-bar{display:block;width:60%;max-width:280px;height:12px;border-radius:999px;background:#e9ecef;overflow:hidden}
+.tr-bar i{display:block;height:100%;background:#74c0fc;animation:lockfill linear both}
+@keyframes lockfill{from{width:0}to{width:100%}}
+.lock-pill,.lock-go{position:fixed;left:50%;transform:translateX(-50%);z-index:120;pointer-events:none;font-weight:800;border-radius:30px;border:5px solid var(--c4);background:#d0ebff;padding:10px 24px}
+.lock-pill{bottom:24px;font-size:1.3rem}
+.lock-go{top:40%;font-size:3rem;border-color:var(--good);background:#d3f9d8;animation:golock .4s ease both}
+@keyframes golock{from{transform:translateX(-50%) scale(.6);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+body.waiting [data-a="qans"],body.waiting [data-a="gans"],body.waiting [data-a="mathans"],body.waiting [data-a="cntans"],body.waiting [data-a="cmpans"],body.waiting [data-a="trnext"],body.waiting [data-a="trundo"],body.waiting [data-a="trclear"],body.waiting [data-a="trdemo"],body.waiting [data-a="mathnext"],body.waiting [data-a="gnext"]{border-style:dashed;cursor:wait}
+@media (prefers-reduced-motion:reduce){.tr-bar{display:none}}
 .stk-svg svg{width:1.15em;height:1.15em;vertical-align:-.2em}
 .stk-img{width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.2em}
 .next-item .stk-img{width:48px;height:48px;vertical-align:middle}
