@@ -70,6 +70,7 @@ function mk(n,a,h){
   stars:0,
   coins:0,
   coinCap:COIN_DAILY_CAP,
+  capV:2,
   coinDay:{},
   coinLog:[],
   owned:[],
@@ -110,6 +111,8 @@ const shortStr=(v,max)=>typeof v==='string'?v.slice(0,max):'';
 function normCoins(k){
  k.coins=toInt(k.coins,0,1000000,0);
  k.coinCap=toInt(k.coinCap,0,COIN_CAP_MAX,COIN_DAILY_CAP);
+ // Once per save: the old default cap moves up. capV stops a later parent choice of that number being changed.
+ if(k.capV!==2){if(k.coinCap===COIN_OLD_DAILY_CAP)k.coinCap=COIN_DAILY_CAP;k.capV=2;}
  const days=normObj(k.coinDay),out={};
  for(const d of Object.keys(days).filter(d=>parseLocalDate(d)).sort().slice(-30)){
   const v=normObj(days[d]);
@@ -266,15 +269,16 @@ function logCoins(k,n,why,t){
  k.coinLog.push({d:todayStr(),n,why:String(why).slice(0,80),t});
  if(k.coinLog.length>100)k.coinLog=k.coinLog.slice(-100);
 }
-/* Pays a rule once per item per day, up to the daily cap. Returns the coins paid. */
+/* Pays a rule once per item per day (every time for repeat rules), up to the daily cap. Returns the coins paid. */
 function earnCoins(rule,item){
  if(!hasKid())return 0;
  const r=COIN_RULES[rule],k=kid(),td=todayStr(),key=(rule+':'+item).slice(0,80);
  const day=k.coinDay[td]||{keys:[],earned:0};
- if(day.keys.includes(key))return 0;
+ if(!r.repeat&&day.keys.includes(key))return 0;
  const n=Math.min(r.coins,Math.max(0,k.coinCap-day.earned));
  if(!n)return 0;
- day.keys.push(key);day.earned+=n;k.coinDay[td]=day;
+ if(!r.repeat)day.keys.push(key);
+ day.earned+=n;k.coinDay[td]=day;
  Object.keys(k.coinDay).sort().slice(0,-30).forEach(d=>delete k.coinDay[d]);
  k.coins+=n;logCoins(k,n,r.why,'earn');save();hdr();coinFeedback(n,r.why,k.coins);
  return n;
@@ -295,6 +299,14 @@ function earnedThisWeek(k){
  const from=addDaysStr(todayStr(),-6);
  return Object.keys(k.coinDay).filter(d=>d>=from).reduce((s,d)=>s+k.coinDay[d].earned,0);
 }
+/* One coin for each attempt: undo and redo, or a second tap, do not pay again. trBuildScene starts a new attempt. */
+function payTracing(){
+ if(TR.paid)return;
+ TR.paid=true;earnCoins('tracing',TR.key);
+}
+/* The gold coin picture. coinIco is read as "coins"; coinDeco is for places whose text already says it. */
+const coinIco='<span class="gcoin" role="img" aria-label="coins"></span>';
+const coinDeco='<span class="gcoin" aria-hidden="true"></span>';
 /* Coins earned close together (a step and its item) are shown as one message */
 let COIN_POP={n:0,timer:null};
 function coinFeedback(n,why,balance){
@@ -302,7 +314,7 @@ function coinFeedback(n,why,balance){
  const msg=`+${COIN_POP.n} coin${COIN_POP.n===1?'':'s'}! ${why}`;
  document.querySelectorAll('.coin-pop').forEach(x=>x.remove());
  const d=document.createElement('div');
- d.className='coin-pop';d.textContent='🪙 '+msg;
+ d.className='coin-pop';d.innerHTML=coinDeco+' '+esc(msg);
  document.body.appendChild(d);
  const live=$('#coin-live');if(live)live.textContent=`${msg} You now have ${balance}.`;
  clearTimeout(COIN_POP.timer);
@@ -761,7 +773,7 @@ function openBackupPreview(rawText){
  const pics=normOwn(parsed.ownStickers);
  const skipped=(Array.isArray(parsed.ownStickers)?parsed.ownStickers.length:0)-pics.length;
  const listHtml=m.kids.length
-  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · 🪙 ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
+  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${coinDeco} ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
  showModal({
   title:'Preview backup before restoring',
@@ -931,7 +943,7 @@ function hdr(){
  }
  const k=kid();
  kidsEl.innerHTML=P.kids.map((c,i)=>`<button type="button" data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-pressed="${i===P.cur}" aria-label="Switch to ${esc(c.name)}"><span aria-hidden="true">${esc(c.av)}</span>${esc(c.name)}</button>`).join('')+
-  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" class="coins" data-a="shop" aria-label="${k.coins} coins. Open the coin shop">🪙 ${k.coins}</button><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
+  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" class="coins" data-a="shop" aria-label="${k.coins} coins. Open the coin shop">${coinDeco} ${k.coins}</button><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
  tabsEl.innerHTML=SECTIONS.map(t=>`<button type="button" data-a="sec" data-s="${t[0]}" ${U.section===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`).join('');
 }
 function subnavHtml(sec){
@@ -1661,7 +1673,7 @@ function trBuildScene(){
  TR.key=trItemKey(lv,sel);TR.vw=vw;TR.vh=vh;TR.scale=sc;TR.yScale=yScale;TR.topPad=topPad;
  TR.toY=toY;TR.chars=builtChars;TR.strokes=strokes;
  TR.step=0;TR.curIdx=0;TR.trail=[];TR.freePaths=[];TR.activeFree=null;
- TR.activePtrId=null;TR.activePtrType='';TR.done=false;TR.hintMsg='';TR.letterDone={};
+ TR.activePtrId=null;TR.activePtrType='';TR.done=false;TR.paid=false;TR.hintMsg='';TR.letterDone={};
  TR.waited=false;TR.nagged=false;
 }
 function trIntroFull(){
@@ -2068,7 +2080,7 @@ function trCompleteStroke(){
  if(TR.step>=TR.strokes.length){
   TR.done=true;trChime('done');
   const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;
-  recordPractice('trace:'+TR.key,'write');earnCoins('tracing',TR.key);
+  recordPractice('trace:'+TR.key,'write');payTracing();
   const earned=awardStar('trace:'+TR.key);
   save();trUpdateBannerDOM();trRenderCanvas();
   if(U.trLv===3)cheer(`You traced the word ${U.trSel}! ${trSightObj(U.trSel).s}`,earned);
@@ -2352,7 +2364,7 @@ function normOwn(list){
  for(const raw of Array.isArray(list)?list:[]){
   const x=normObj(raw),name=shortStr(x.name,24).trim();
   if(!OWN_ID.test(x.id)||seen.has(x.id)||!name||typeof x.data!=='string'||x.data.length>OWN_DATA_MAX||!OWN_DATA.test(x.data))continue;
-  seen.add(x.id);out.push({id:x.id,name,price:toInt(x.price,1,100,10),data:x.data});
+  seen.add(x.id);out.push({id:x.id,name,price:toInt(x.price,1,100,OWN_PRICE_DEFAULT),data:x.data});
   if(out.length>=OWN_MAX)break;
  }
  return out;
@@ -2437,10 +2449,10 @@ function ownPanelHtml(){
  return `<div class="panel"><h3>My own stickers</h3>
   <p class="note">Pictures you add are shrunk and stored on this device only. They appear in the coin shop for every child.</p>
   ${typeof indexedDB==='undefined'?'<p class="note"><b>Not available in this browser.</b></p>':`
-  ${OWN.map(x=>`<div class="next-item"><span><img class="stk-img" src="${x.data}" alt=""> <b>${esc(x.name)}</b> · 🪙 ${x.price}</span><button type="button" class="danger" data-a="owndel" data-id="${x.id}" aria-label="Delete sticker ${esc(x.name)}">Delete</button></div>`).join('')||'<p class="note">None yet.</p>'}
+  ${OWN.map(x=>`<div class="next-item"><span><img class="stk-img" src="${x.data}" alt=""> <b>${esc(x.name)}</b> · ${coinIco} ${x.price}</span><button type="button" class="danger" data-a="owndel" data-id="${x.id}" aria-label="Delete sticker ${esc(x.name)}">Delete</button></div>`).join('')||'<p class="note">None yet.</p>'}
   <p><label for="ownFile">Picture</label><br><input id="ownFile" type="file" accept="image/*"></p>
   <p><label for="ownName">Name</label><br><input class="nm" id="ownName" maxlength="24" placeholder="Our dog"></p>
-  <p><label for="ownPrice">Price in coins</label><br><input class="nm" id="ownPrice" type="number" inputmode="numeric" min="1" max="100" value="10"></p>
+  <p><label for="ownPrice">Price in coins</label><br><input class="nm" id="ownPrice" type="number" inputmode="numeric" min="1" max="100" value="${OWN_PRICE_DEFAULT}"></p>
   <button type="button" class="go" data-a="ownadd">+ Add sticker</button>`}</div>`;
 }
 
@@ -2454,23 +2466,23 @@ function rShop(){
  const k=kid(),has=id=>k.owned.includes(id);
  const need=p=>k.coins<p?`<span class="note">${p-k.coins} more to go</span>`:'';
  const card=it=>{
-  const own=has(it.id),using=k.av===it.e,label=esc(it.e||it.name),special=it.kind==='sticker'&&it.theme!=='own'&&it.price>=20;
+  const own=has(it.id),using=k.av===it.e,label=esc(it.e||it.name),special=it.kind==='sticker'&&it.theme!=='own'&&it.price>=60;
   const action=!own?`data-a="buy" data-id="${it.id}" ${k.coins<it.price?'disabled':''} aria-label="Buy ${esc(it.name||it.e)} for ${it.price} coins"`
    :it.kind==='avatar'?`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${label} as my picture"`:`disabled aria-label="${esc(it.name||it.e)} is in your sticker book"`;
-  return `<button type="button" class="vcard ${own?'done':''}${special?' special':''}" ${action}><span class="ve" aria-hidden="true">${stickerArt(it)}</span>${it.theme==='own'?`<span class="vw">${esc(it.name)}</span>`:''}${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`${special?'<span class="note">Special</span>':''}<span class="vw">🪙 ${it.price}</span>${need(it.price)}`}</button>`;
+  return `<button type="button" class="vcard ${own?'done':''}${special?' special':''}" ${action}><span class="ve" aria-hidden="true">${stickerArt(it)}</span>${it.theme==='own'?`<span class="vw">${esc(it.name)}</span>`:''}${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`${special?'<span class="note">Special</span>':''}<span class="vw">${coinIco} ${it.price}</span>${need(it.price)}`}</button>`;
  };
  const all=stickerItems(),mine=all.filter(i=>has(i.id));
  const themes=STICKER_THEMES.map(t=>[t.id,t.name]).concat(OWN.length?[['own','My own']]:[]);
  const theme=themes.find(t=>t[0]===U.stheme)||themes[0];
  return `<h2>Coin shop</h2>
- <p class="today-stats"><span class="streak-pill solid">🪙 ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button></p>
+ <p class="today-stats"><span class="streak-pill solid">${coinDeco} ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button></p>
  <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>`<span role="img" aria-label="${esc(i.name)}">${stickerArt(i)}</span>`).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
  <h3>Stickers</h3>
  <div class="chips" role="group" aria-label="Sticker themes">${themes.map(([id,name])=>`<button type="button" class="chip ${id===theme[0]?'on':''}" data-a="stheme" data-k="${id}" aria-pressed="${id===theme[0]}">${esc(name)}</button>`).join('')}</div>
  <h4>${esc(theme[1])}</h4><div class="grid">${all.filter(i=>i.theme===theme[0]).map(card).join('')}</div>
  <h3>Pictures for my name</h3><div class="grid">${SHOP_ITEMS.filter(i=>i.kind==='avatar').map(card).join('')}</div>
  <h3>Real rewards</h3>
- ${P.rewards.length?`<p class="note">A grown-up needs to say yes.</p><div class="grid">${P.rewards.map(r=>`<button type="button" class="vcard" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}><span class="ve" aria-hidden="true">${esc(r.e)}</span><span class="vw">${esc(r.name)}</span><span class="vw">🪙 ${r.price}</span>${need(r.price)}</button>`).join('')}</div>`:'<p class="note">A grown-up can add real rewards in the Parent area.</p>'}`;
+ ${P.rewards.length?`<p class="note">A grown-up needs to say yes.</p><div class="grid">${P.rewards.map(r=>`<button type="button" class="vcard" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}><span class="ve" aria-hidden="true">${esc(r.e)}</span><span class="vw">${esc(r.name)}</span><span class="vw">${coinIco} ${r.price}</span>${need(r.price)}</button>`).join('')}</div>`:'<p class="note">A grown-up can add real rewards in the Parent area.</p>'}`;
 }
 function redeemReward(id){
  const r=P.rewards.find(x=>x.id===id),k=kid();
@@ -2483,27 +2495,27 @@ function redeemReward(id){
 /* ---- Parent: coins and rewards ---- */
 function coinHistoryHtml(k){
  const rows=k.coinLog.slice(-20).reverse();
- return rows.length?`<ul class="coin-log">${rows.map(x=>`<li><span>${esc(x.d)}</span> <b>${x.n>0?'+':''}${x.n}</b> ${esc(x.why)}</li>`).join('')}</ul>`:'<p class="note">No coins yet.</p>';
+ return rows.length?`<ul class="coin-log">${rows.map(x=>`<li><span>${esc(x.d)}</span> <b>${x.n>0?'+':''}${x.n}</b> ${coinIco} ${esc(x.why)}</li>`).join('')}</ul>`:'<p class="note">No coins yet.</p>';
 }
 function coinSummaryHtml(k){
- return `<div class="panel"><h3>Coins: ${k.coins}</h3><p class="note">Earned in the last 7 days: <b>${earnedThisWeek(k)}</b></p><h4>History (last 20)</h4>${coinHistoryHtml(k)}</div>`;
+ return `<div class="panel"><h3>${coinDeco} Coins: ${k.coins}</h3><p class="note">Earned in the last 7 days: <b>${earnedThisWeek(k)}</b></p><h4>History (last 20)</h4>${coinHistoryHtml(k)}</div>`;
 }
 function rCoinsTab(){
  const k=kid();
  return `<h2>Coins &amp; rewards for ${esc(k.name)}</h2>
- <div class="panel"><h3>Balance: 🪙 ${k.coins}</h3>
+ <div class="panel"><h3>Balance: ${coinIco} ${k.coins}</h3>
   <p><label for="coinCap">Most coins that can be earned in a day</label><br><input class="nm" id="coinCap" type="number" inputmode="numeric" min="0" max="${COIN_CAP_MAX}" value="${k.coinCap}"> <button type="button" data-a="capsave">Save limit</button></p>
   <p><label for="coinAmt">Coins to add or remove</label><br><input class="nm" id="coinAmt" type="number" inputmode="numeric" min="1" max="1000"></p>
   <p><label for="coinWhy">Reason</label><br><input class="nm" id="coinWhy" maxlength="60" placeholder="e.g. Helped tidy up"></p>
   <div class="row" style="justify-content:flex-start"><button type="button" class="go" data-a="coinadd">+ Add</button><button type="button" class="alt" data-a="coinsub">− Remove</button></div></div>
  <div class="panel"><h3>Real rewards</h3>
-  ${P.rewards.map(r=>`<div class="next-item"><span>${esc(r.e)} <b>${esc(r.name)}</b> · 🪙 ${r.price}</span><span><button type="button" class="go" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}>Redeem for ${esc(k.name)}</button> <button type="button" class="danger" data-a="rwdel" data-id="${esc(r.id)}" aria-label="Delete reward ${esc(r.name)}">Delete</button></span></div>`).join('')||'<p class="note">None yet. Add one, for example "Park trip, 30 coins".</p>'}
+  ${P.rewards.map(r=>`<div class="next-item"><span>${esc(r.e)} <b>${esc(r.name)}</b> · ${coinIco} ${r.price}</span><span><button type="button" class="go" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}>Redeem for ${esc(k.name)}</button> <button type="button" class="danger" data-a="rwdel" data-id="${esc(r.id)}" aria-label="Delete reward ${esc(r.name)}">Delete</button></span></div>`).join('')||'<p class="note">None yet. Add one, for example "Park trip, 30 coins".</p>'}
   <p><label for="rwName">Reward name</label><br><input class="nm" id="rwName" maxlength="30" placeholder="Park trip"></p>
   <p><label for="rwEmoji">Emoji</label><br><input class="nm" id="rwEmoji" maxlength="8" placeholder="🛝"></p>
   <p><label for="rwPrice">Price in coins</label><br><input class="nm" id="rwPrice" type="number" inputmode="numeric" min="1" max="100000" placeholder="30"></p>
   <button type="button" class="go" data-a="rwadd">+ Add reward</button></div>
  ${ownPanelHtml()}
- <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Each item pays once a day.</p></div>
+ <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing pays every time one is finished. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
  ${coinSummaryHtml(k)}`;
 }
 
@@ -2986,7 +2998,7 @@ document.addEventListener('click',async e=>{
   break;
  case 'trclear':trStopDemo();trBuildScene();go();break;
  case 'trnext':trAdvanceNext();break;
- case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');earnCoins('tracing',TR.key);const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);break;}
+ case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');payTracing();const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);break;}
  /* numbers */
  case 'nmmode':stopSpeech();U.nmMode=d.v;U.nmLit={};U.nmTensLit=-1;if(d.v==='cmp'&&!U.nmCmp)newCmpRound();if(d.v==='cnt'&&!U.nmCnt)newCntRound();go();break;
  case 'nmsel':stopSpeech();U.nmSel=+d.n;U.nmLit={};go();autoSpeak(numCountParts(U.nmSel));break;

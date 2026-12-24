@@ -52,13 +52,15 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A daytime or bedtime story (read to the end, or marked read) | 2 |
 | A whole story read aloud with Interactive reading | 2 |
 | A game round | 1 |
-| A tracing item | 1 |
+| A tracing item (every time) | 1 |
 | A maths round | 1 |
 
-- The same item pays once per day. Each child can earn up to 20 coins a day; change this in the Parent area.
-- Tap the coin counter in the header to open the **Coin shop**: stickers and new pictures cost 5 to 15 coins, and a few special stickers cost 20 to 30.
+- **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
+- Everything else pays once a day for the same item.
+- Each child can earn up to 100 coins a day; change this in the Parent area (0 to 200). A save still on the earlier default of 20 moves to 100 once; any other limit is kept.
+- Tap the coin counter in the header to open the **Coin shop**: stickers and new pictures cost 15 to 45 coins, and a few special stickers cost 60 to 90.
 - Sticker themes: Heroes, Animals, Dinosaurs, Sea, Space, Vehicles, Fairy tale, Sports, Food and treats, Bugs, Music, and Weather and nature. They are emoji and a few original drawings. No branded characters are included.
-- **My own stickers** (Parent area → Coins & rewards): pick a picture from the device, give it a name and a price, and it appears in the shop. It is shrunk to at most 256 px and **stored only on this device** (IndexedDB). It is never uploaded or added to the app. It is included in a backup file only if you tick *Include my own pictures*. A parent can delete it. Up to 40 pictures.
+- **My own stickers** (Parent area → Coins & rewards): pick a picture from the device, give it a name and a price (30 is suggested), and it appears in the shop. It is shrunk to at most 256 px and **stored only on this device** (IndexedDB). It is never uploaded or added to the app. It is included in a backup file only if you tick *Include my own pictures*. A parent can delete it. Up to 40 pictures.
 - Parents can add **real rewards** (name, emoji, price). Redeeming one asks the parent check every time. Parents can also add or remove coins with a reason. The balance never goes below zero.
 - Coins, purchases, rewards and history are part of the backup file.
 
