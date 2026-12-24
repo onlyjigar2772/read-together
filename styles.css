@@ -142,6 +142,12 @@ button.tr-patience{min-height:48px;text-decoration:underline}
 .patience-opts button[aria-pressed="true"]{background:var(--ink);color:#fff}
 .patience-opts p{margin:6px 0 0}
 .tr-donebar{background:#d3f9d8;border:3px solid var(--good);border-radius:20px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:1.15rem;font-weight:800}
+.tr-numsay{flex-direction:column;align-items:flex-start}
+.tr-numline{margin:0;font-size:1.3rem;font-weight:800}
+.tr-numsay .pv-wrap{gap:14px}
+.tr-numsay .pv-rod{height:90px;width:18px}
+.tr-numwait{font-size:1.1rem;font-weight:800;color:#5c5470}
+#trSideNext[hidden]{display:none}
 .tr-opt{display:inline-flex;align-items:center;gap:8px;font-size:.95rem;font-weight:700;cursor:pointer}
 .tr-opt input{width:24px;height:24px}
 .tr-item-grid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
@@ -268,6 +274,9 @@ button.tr-patience{min-height:48px;text-decoration:underline}
 .coin-pop{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--gold-soft);border:5px solid var(--gold-rim);border-radius:30px;padding:12px 24px;font-size:1.3rem;font-weight:800;z-index:121;pointer-events:none;max-width:92vw;text-align:center;animation:coinpop .5s ease both}
 .coin-pop .gcoin{width:1.6em;height:1.6em;font-size:1.25em;animation:coinspin .8s ease both}
 @keyframes coinspin{from{transform:rotateY(0)}to{transform:rotateY(720deg)}}
+.kids button.coins.bump{animation:coinbump .6s ease both}
+@keyframes coinbump{0%{transform:scale(1)}40%{transform:scale(1.25);box-shadow:0 0 0 6px var(--gold-soft)}100%{transform:scale(1)}}
+.coin-pop.cap{font-size:1.15rem}
 @keyframes coinpop{0%{transform:translate(-50%,40px) scale(.6);opacity:0}70%{transform:translate(-50%,-6px) scale(1.06);opacity:1}100%{transform:translate(-50%,0) scale(1)}}
 .stickers{font-size:2.4rem;margin:0}
 .tr-lock{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;font-size:1.5rem}
