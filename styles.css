@@ -133,6 +133,13 @@ ul{padding-left:1.3em}
 .tr-legend span{display:inline-flex;align-items:center;gap:5px}
 .tr-swatch{width:14px;height:14px;border-radius:50%;display:inline-block}
 .tr-badge{display:inline-block;padding:4px 12px;border-radius:999px;background:#fff3bf;border:2px solid var(--c2);font-size:.92rem;font-weight:800}
+button.tr-patience{min-height:48px;text-decoration:underline}
+.patience-panel h3{margin-top:0}
+.patience-opts{display:flex;flex-wrap:wrap;gap:12px}
+.patience-opts>div{flex:1 1 220px}
+.patience-opts button{width:100%;font-size:1.3rem;font-weight:800}
+.patience-opts button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.patience-opts p{margin:6px 0 0}
 .tr-donebar{background:#d3f9d8;border:3px solid var(--good);border-radius:20px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:1.15rem;font-weight:800}
 .tr-opt{display:inline-flex;align-items:center;gap:8px;font-size:.95rem;font-weight:700;cursor:pointer}
 .tr-opt input{width:24px;height:24px}
