@@ -12,6 +12,7 @@ const CORRUPTKEY='readtogether.corrupt.v1';
 const KEEP_COPIES=3;
 const VKEY='readtogether.voice.v1';
 const SAVE_VERSION=2;
+const TRACE_TIPS=['short','full','off'];
 
 /* ---- Local date helpers (never UTC toISOString, so evening sessions stay on today) ---- */
 function fmtLocalDate(d){
@@ -55,6 +56,7 @@ function mk(n,a,h){
   bedtime:{},
   daytime:{},
   tracing:{},
+  traceTips:'short',
   numbers:{},
   math:{},
   history:{},
@@ -79,6 +81,7 @@ function normKid(k){
  k.bedtime=normObj(k.bedtime);
  k.daytime=normObj(k.daytime);
  k.tracing=normObj(k.tracing);
+ k.traceTips=TRACE_TIPS.includes(k.traceTips)?k.traceTips:'short';
  k.numbers=normObj(k.numbers);
  k.math=normObj(k.math);
  k.history=normObj(k.history);
@@ -299,7 +302,7 @@ function coinFeedback(n,why,balance){
  COIN_POP.timer=setTimeout(()=>{COIN_POP.n=0;d.remove();},2800);
  try{if(ACTX){tone(ACTX.destination,987.77,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,1318.5,ACTX.currentTime+0.09,0.28,0.09);}}catch(e){}
  // Optional spoken message, queued after the praise that is already being said
- if(VS.coinSay&&SS)setTimeout(()=>say1(msg),1600);
+ if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH)say1(msg);},1600);}
 }
 function streakDays(k,itemKey){
  const h=k&&k.history&&k.history[itemKey];
@@ -432,6 +435,7 @@ function splitSentences(text){
 }
 
 let TOK=0;
+let HUSH=0; // counts stopSpeech calls, so queued messages know a tap came after them
 let RD={id:null,rec:null,timer:null}; // interactive reading, see below
 function say1(text,rate,pitch){
  return new Promise(res=>{
@@ -468,7 +472,7 @@ function speakSentences(text){
 const speak=t=>t&&t.length>140?speakSentences(t):speakSeq([t]);
 function stopSpeech(){
  stopListening();
- TOK++;
+ TOK++;HUSH++;
  if(SS)speechSynthesis.cancel();
  document.querySelectorAll('.wchip.hl,.hl-bed').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
 }
@@ -1512,7 +1516,7 @@ async function readStoryAloud(kind,id){
 }
 
 /* ===== TRACING MODULE ===== */
-let TR={key:'',vw:620,vh:430,scale:3.5,strokes:[],chars:[],step:0,curIdx:0,trail:[],freePaths:[],activeFree:null,activePtrId:null,activePtrType:'',done:false,hintMsg:'',demoTok:0,demoPts:null,demoPos:null,pulsePhase:0,pulseRaf:0,letterDone:{}};
+let TR={key:'',vw:620,vh:430,scale:3.5,strokes:[],chars:[],step:0,curIdx:0,trail:[],att:null,rect:null,freePaths:[],activeFree:null,activePtrId:null,activePtrType:'',done:false,hintMsg:'',demoTok:0,demoPts:null,demoPos:null,pulsePhase:0,pulseRaf:0,letterDone:{}};
 function trStopDemo(){TR.demoTok++;TR.demoPos=null;TR.demoPts=null;}
 function trStopPulse(){if(TR.pulseRaf){cancelAnimationFrame(TR.pulseRaf);TR.pulseRaf=0;}}
 function trIsMulti(){return U.trLv===3||(U.trLv===4&&TR.chars.length>1);}
@@ -1579,7 +1583,7 @@ function trBuildScene(){
  TR.step=0;TR.curIdx=0;TR.trail=[];TR.freePaths=[];TR.activeFree=null;
  TR.activePtrId=null;TR.activePtrType='';TR.done=false;TR.hintMsg='';TR.letterDone={};
 }
-function trIntroSpeech(){
+function trIntroFull(){
  const lv=U.trLv,sel=U.trSel;
  if(!TR.strokes.length)return [];
  const st=TR.strokes[TR.step]||TR.strokes[0];
@@ -1597,7 +1601,7 @@ function trIntroSpeech(){
  const sw=trSightObj(sel),spell=sel.split('').map(c=>c.toUpperCase()).join(', ');
  return [`Trace the word ${sel}. ${sel.length===1?'One letter':'Letters: '+spell}.`,300,`First letter ${st.ch.toUpperCase()}. ${st.dir}`];
 }
-function trStepSpeech(idx){
+function trStepFull(idx){
  const st=TR.strokes[idx];if(!st)return [];
  if((U.trLv===3||U.trLv===4)&&idx>0&&TR.strokes[idx-1].ci!==st.ci){
   const nm=U.trLv===4?`digit ${NUMBER_WORDS[+st.ch]||st.ch}`:`letter ${st.ch.toUpperCase()}`;
@@ -1605,20 +1609,71 @@ function trStepSpeech(idx){
  }
  return [`Stroke ${st.strokeNum}, ${st.cname}. ${st.dir}`];
 }
+/* Tracing tips (Parent area): short is a few words per stroke, full is the whole sentence, off is silent */
+function trTips(){return kid().traceTips;}
+function trSegWord(a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1];
+ if(Math.abs(dx)<Math.abs(dy)*0.35)return dy>0?'down':'up';
+ if(Math.abs(dy)<Math.abs(dx)*0.35)return dx>0?'across':'pull left';
+ return dy>0?'slant down':'slant up';
+}
+/* A few words worked out from the shape of the stroke: "down", "down, then across", "curve around" */
+function trShortWords(st){
+ if(st.dot)return 'Tap the dot';
+ const p=st.pts,turns=[0];
+ let smooth=0;
+ for(let i=1;i<p.length-1;i++){
+  let t=Math.atan2(p[i+1][1]-p[i][1],p[i+1][0]-p[i][0])-Math.atan2(p[i][1]-p[i-1][1],p[i][0]-p[i-1][0]);
+  t=Math.abs(Math.atan2(Math.sin(t),Math.cos(t)))*180/Math.PI;
+  if(t>35)turns.push(i);else if(t>3)smooth+=t;
+ }
+ turns.push(p.length-1);
+ let words;
+ if(smooth>60){
+  // A straight first part, then a curve (J, the number 2 and so on)
+  const a=p[0],b=p[Math.floor(p.length*0.35)];
+  const straight=trPathDist(p[Math.floor(p.length*0.18)],[a,b])<trDist(a,b)*0.05;
+  words=straight?trSegWord(a,b)+', then curve':'curve around';
+ }else words=turns.slice(1).map((to,i)=>trSegWord(p[turns[i]],p[to])).filter((w,i,all)=>w!==all[i-1]).join(', then ');
+ return words[0].toUpperCase()+words.slice(1);
+}
+/* What is said without being asked */
+function trIntroSpeech(){
+ const tips=trTips();
+ if(tips==='off'||!TR.strokes.length)return [];
+ if(tips==='full')return trIntroFull();
+ const st=TR.strokes[TR.step]||TR.strokes[0];
+ const words=TR.strokes.filter(x=>x.ci===st.ci).map(trShortWords);
+ const name=U.trLv===4?NUMBER_WORDS[trNumObj(U.trSel).n]:U.trSel;
+ return [name+'.',200,words.join('. Then ').replace(/Then (.)/g,(m,c)=>'Then '+c.toLowerCase())+'.'];
+}
+function trStepSpeech(idx){
+ const tips=trTips(),st=TR.strokes[idx];
+ if(tips==='off'||!st)return [];
+ if(tips==='full')return trStepFull(idx);
+ const newChar=idx>0&&TR.strokes[idx-1].ci!==st.ci;
+ return [`${newChar?`Next, ${st.ch}. `:''}${trShortWords(st)}.`];
+}
+/* The "Hear how" button: always the whole cue, whatever the setting */
+function trHearHow(){
+ if(TR.done||!TR.strokes[TR.step])return trIntroFull();
+ const st=TR.strokes[TR.step],g=TRACE_GLYPHS[st.ch];
+ return [g?g.cue:'',250,`Stroke ${st.strokeNum}: ${st.dir}`].filter(Boolean);
+}
 function trDirBannerHtml(){
  if(TR.done){
   const nextLabel=U.trLv===3?'Next word':U.trLv===4?'Next number':'Next letter';
   return `<div class="tr-donebar"><span>🎉 You traced <b>${esc(U.trSel)}</b>! ⭐</span><button type="button" class="big go" data-a="trnext">${nextLabel} ▶</button></div>`;
  }
  if(U.trMode==='lines'){
-  const lCue=U.trLv<3?TRACE_GLYPHS[U.trSel].cue:U.trLv===3?trSightObj(U.trSel).s:trNumObj(U.trSel).s;
+  const lCue=trTips()!=='full'?'':U.trLv<3?TRACE_GLYPHS[U.trSel].cue:U.trLv===3?trSightObj(U.trSel).s:trNumObj(U.trSel).s;
   return `<div class="tr-dir"><span class="tr-dtxt">Free practice: write <b>${esc(U.trSel)}</b> on the lines! ${esc(lCue)}</span><button type="button" class="go" data-a="trmarkdone">Nice writing! ⭐</button></div>`;
  }
  const st=TR.strokes[TR.step];if(!st)return '';
  const prefix=U.trLv===3?`Letter ${st.ci+1} of ${TR.chars.length} (<b>${esc(st.ch)}</b>) · `:(U.trLv===4&&TR.chars.length>1)?`Digit ${st.ci+1} of ${TR.chars.length} (<b>${esc(st.ch)}</b>) · `:'';
  const colBadge=`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${st.color};vertical-align:middle;margin-right:6px;border:2px solid #26243a"></span>`;
  const hint=TR.hintMsg?`<div style="font-size:.98rem;color:#c92a2a;margin-top:4px">${esc(TR.hintMsg)}</div>`:'';
- return `<div class="tr-dir"><span class="tr-dtxt">${colBadge}${prefix}Stroke ${st.strokeNum} of ${st.totalInChar} (${st.cname}): ${esc(st.dir)} ${st.hbar&&U.trHand==='left'&&U.trLhBar?'<span class="tr-badge">Left-hand pull ←</span>':''}${hint}</span><button type="button" class="spk" data-a="trhear" aria-label="Hear stroke direction">🔊</button></div>`;
+ return `<div class="tr-dir"><span class="tr-dtxt">${colBadge}${prefix}Stroke ${st.strokeNum} of ${st.totalInChar} (${st.cname})${trTips()==='off'?'':': '+esc(trTips()==='full'?st.dir:trShortWords(st)+'.')} ${st.hbar&&U.trHand==='left'&&U.trLhBar?'<span class="tr-badge">Left-hand pull ←</span>':''}${hint}</span><button type="button" class="spk" data-a="trhear" aria-label="Hear how">🔊</button></div>`;
 }
 function trStepsHtml(){
  if(U.trMode==='lines')return '';
@@ -1654,7 +1709,7 @@ function rTrace(){
  const lObj=U.trLv<3?LBY[U.trSel.toLowerCase()]:null;
  const headTitle=U.trLv===1?`Uppercase ${U.trSel}`:U.trLv===2?`Lowercase ${U.trSel}`:U.trLv===3?`Sight word: ${U.trSel}`:`Number ${U.trSel} (${NUMBER_WORDS[nw.n]})`;
  const headEmoji=U.trLv===3?sw.e:U.trLv===4?nw.e:gl.e;
- const headSub=U.trLv===3?sw.s:U.trLv===4?(U.trSel.length===1?TRACE_GLYPHS[U.trSel].cue:nw.s):`${lObj?letterPhrasePlain(U.trSel,gl.kw,lObj.pos):`${U.trSel} is for ${gl.kw}`}. ${gl.cue}`;
+ const headSub=U.trLv===3?sw.s:U.trLv===4?(U.trSel.length===1&&trTips()==='full'?TRACE_GLYPHS[U.trSel].cue:nw.s):`${lObj?letterPhrasePlain(U.trSel,gl.kw,lObj.pos):`${U.trSel} is for ${gl.kw}`}.${trTips()==='full'?' '+gl.cue:''}`;
  return `<h2>Tracing</h2>${tip('trace')}
  <div class="chips" role="group" aria-label="Tracing levels">
   <button type="button" class="chip ${U.trLv===1?'on':''}" data-a="trlv" data-n="1">Level 1: Uppercase (A–Z)</button>
@@ -1718,7 +1773,7 @@ function rTrace(){
    </div>
    <div class="tr-side">
     <button type="button" class="alt" data-a="trdemo">▶️ Show me</button>
-    <button type="button" class="spk" data-a="trhear">🔊 Directions</button>
+    <button type="button" class="spk" data-a="trhear">🔊 Hear how</button>
     ${U.trLv===3
      ?`<button type="button" class="spk" data-a="trword">🔊 Word &amp; sentence</button><button type="button" data-a="trspell">🔤 Spell it</button>`
      :U.trLv===4
@@ -1876,8 +1931,53 @@ function trMountCanvas(){
   TR.pulseRaf=requestAnimationFrame(tick);
  }
 }
-function trCanvasPoint(cv,e){const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*(TR.vw/r.width),(e.clientY-r.top)*(TR.vh/r.height)];}
+function trCanvasPoint(cv,e){const r=TR.rect||cv.getBoundingClientRect();return [(e.clientX-r.left)*(TR.vw/r.width),(e.clientY-r.top)*(TR.vh/r.height)];}
 function trDist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1]);}
+function trPathDist(pt,pts){
+ let best=Infinity;
+ for(let i=1;i<pts.length;i++){
+  const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;
+  const t=l?Math.max(0,Math.min(1,((pt[0]-a[0])*dx+(pt[1]-a[1])*dy)/l)):0;
+  best=Math.min(best,Math.hypot(pt[0]-a[0]-t*dx,pt[1]-a[1]-t*dy));
+ }
+ return pts.length>1?best:trDist(pt,pts[0]);
+}
+/* One attempt = finger down to finger up. It is kept only if it mostly stayed on the path
+   (TR_ON_PATH) and did not travel much farther than the progress it made (TR_WANDER).
+   The whole attempt is judged at lift-off. It finishes sooner only when the finger is right on the
+   end, so a scribble that happens to cross the end does not count. */
+const TR_STEP=8,TR_WOBBLE=20,TR_ON_PATH=0.75,TR_WANDER=1.6,TR_AT_END=0.5;
+function trTrackTol(){return trIsMulti()?40:54;}
+function trBeginAttempt(pt){TR.att={start:TR.curIdx,last:pt,mark:pt,n:0,on:0,travel:0};}
+function trAttemptClean(act){
+ const a=TR.att;if(!a||!a.n)return true;
+ let made=0;
+ for(let i=a.start+1;i<=TR.curIdx;i++)made+=trDist(act.pts[i-1],act.pts[i]);
+ return a.on/a.n>=TR_ON_PATH&&a.travel<=made*TR_WANDER+2*trTrackTol();
+}
+/* Takes the next finger position and fills in the gap from the last one, so fast strokes
+   with few events still count. Returns true when the stroke is finished. */
+function trFeed(pt,force){
+ const act=TR.strokes[TR.step],a=TR.att;if(!act||act.dot||!a)return false;
+ const gap=trDist(a.last,pt);
+ if(!gap&&!force)return false;
+ // Travel is measured in hops of TR_WOBBLE, so a shaky finger is not counted as wandering
+ const hop=trDist(a.mark,pt);
+ if(hop>=TR_WOBBLE||force){a.travel+=hop;a.mark=pt;}
+ const from=a.last,n=Math.max(1,Math.ceil(gap/TR_STEP)),len=act.pts.length,tol=trTrackTol(),end=act.pts[len-1];
+ a.last=pt;
+ for(let s=1;s<=n;s++){
+  const p=[from[0]+(pt[0]-from[0])*s/n,from[1]+(pt[1]-from[1])*s/n];
+  TR.trail.push(p);a.n++;
+  if(trPathDist(p,act.pts)<=tol)a.on++;
+  const maxLook=Math.min(len-1,TR.curIdx+Math.max(8,Math.floor(len*0.3)));
+  let best=TR.curIdx,bestD=tol+1;
+  for(let i=TR.curIdx;i<=maxLook;i++){const d=trDist(p,act.pts[i]);if(d<bestD){bestD=d;best=i;}}
+  if(bestD<=tol)TR.curIdx=best;
+  if(TR.curIdx>=len-2&&trDist(p,end)<=tol*TR_AT_END&&trAttemptClean(act))return true;
+ }
+ return false;
+}
 function trCompleteStroke(){
  const finished=TR.strokes[TR.step];
  TR.trail=[];TR.curIdx=0;TR.hintMsg='';
@@ -1897,21 +1997,30 @@ function trCompleteStroke(){
  const next=TR.strokes[TR.step],newChar=finished&&finished.ci!==next.ci;
  trChime(newChar?'letter':'stroke',TR.step);trUpdateBannerDOM();trRenderCanvas();autoSpeak(trStepSpeech(TR.step));
 }
+const TR_DEMO_MS=2000;
+function trReducedMotion(){return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}
 async function trRunDemo(){
  trStopDemo();if(U.trMode==='lines'||!TR.strokes.length)return;
  const my=++TR.demoTok,act=TR.done?TR.strokes[0]:TR.strokes[TR.step],seq=TR.done?TR.strokes:[act];
- if(!TR.done&&U.trLv<3)autoSpeak([`Watch carefully. ${act.dir}`]);
- else if(!TR.done&&U.trLv===3)autoSpeak([`Watch letter ${act.ch.toUpperCase()}. ${act.dir}`]);
- else if(!TR.done&&U.trLv===4)autoSpeak([`Watch digit ${NUMBER_WORDS[+act.ch]||act.ch}. ${act.dir}`]);
+ if(!TR.done&&trTips()==='short')autoSpeak([`Watch. ${trShortWords(act)}.`]);
+ else if(!TR.done&&trTips()==='full'){
+  if(U.trLv<3)autoSpeak([`Watch carefully. ${act.dir}`]);
+  else if(U.trLv===3)autoSpeak([`Watch letter ${act.ch.toUpperCase()}. ${act.dir}`]);
+  else autoSpeak([`Watch digit ${NUMBER_WORDS[+act.ch]||act.ch}. ${act.dir}`]);
+ }
+ const each=Math.min(1500,TR_DEMO_MS/seq.length),still=trReducedMotion();
+ const live=()=>my===TR.demoTok&&activePageKey()==='trace';
  for(const s of seq){
-  if(my!==TR.demoTok||activePageKey()!=='trace')return;
-  TR.demoPts=[];const total=s.pts.length,dur=s.dot?700:Math.max(950,Math.min(1800,total*32)),t0=performance.now();
+  if(!live())return;
+  const total=s.pts.length;
+  if(still){TR.demoPts=s.pts;TR.demoPos=s.pts[0];trRenderCanvas();await sleep(each);continue;}
+  TR.demoPts=[];const dur=each*0.9,t0=performance.now();
   await new Promise(res=>{
    const stepFrame=now=>{
-    if(my!==TR.demoTok||activePageKey()!=='trace'){res();return;}
-    const p=Math.min(1,(now-t0)/dur),idx=Math.min(total-1,Math.floor(p*(total-1)));
+    if(!live()){res();return;}
+    const p=Math.max(0,Math.min(1,(now-t0)/dur)),idx=Math.min(total-1,Math.floor(p*(total-1)));
     TR.demoPts=s.pts.slice(0,idx+1);TR.demoPos=s.pts[idx];trRenderCanvas();
-    if(p<1)requestAnimationFrame(stepFrame);else setTimeout(res,260);
+    if(p<1)requestAnimationFrame(stepFrame);else setTimeout(res,each*0.1);
    };
    requestAnimationFrame(stepFrame);
   });
@@ -2273,7 +2382,11 @@ function rParent(){
    <p><label><input type="checkbox" id="vcoin" ${VS.coinSay?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Say coin messages aloud</label></p>
    <div class="row" style="justify-content:flex-start"><button type="button" class="big go" data-a="vtest">Test voice</button><button type="button" class="spk" data-a="stopsp">⏹ Stop</button></div>
    <p id="vmsg" class="note"></p>
-  </div>${listenSettingsHtml()}`;
+  </div>
+  <h2>Tracing tips for ${esc(k.name)}</h2>
+  <div class="panel"><p><label for="traceTips"><b>Tracing tips</b></label><br><select id="traceTips" style="font-size:1.1rem;min-height:56px;width:100%;border-radius:14px">
+   ${[['short','Short: a few words for each stroke'],['full','Full: the whole sentence'],['off','Off: no spoken or written tips']].map(([v,t])=>`<option value="${v}" ${k.traceTips===v?'selected':''}>${t}</option>`).join('')}</select></p>
+   <p class="note">Touching the pad always stops the voice. The Hear how button gives the full tip at any setting.</p></div>${listenSettingsHtml()}`;
  }
  if(pt==='backup'){
   const snaps=getSnapshots(),copies=readCopies(CORRUPTKEY);
@@ -2399,7 +2512,12 @@ document.addEventListener('pointerdown',e=>{
   if(e.pointerType==='pen'&&TR.activePtrType!=='pen'){TR.activePtrId=e.pointerId;TR.activePtrType='pen';}
   else return;
  }
- trStopDemo();e.preventDefault();
+ // A touch is always taken at once: stop the talking and any demo, never wait for them
+ stopSpeech();
+ const demoing=!!TR.demoPos;trStopDemo();if(demoing)trRenderCanvas();
+ e.preventDefault();
+ // Keep the pad position for the whole stroke: the banner above can change height while drawing
+ TR.rect=null;TR.rect=cv.getBoundingClientRect();
  try{cv.setPointerCapture(e.pointerId);}catch(err){}
  const pt=trCanvasPoint(cv,e),isMulti=trIsMulti();
  if(U.trMode==='lines'){TR.activePtrId=e.pointerId;TR.activePtrType=e.pointerType||'touch';TR.activeFree=[pt];trRenderCanvas();return;}
@@ -2407,7 +2525,7 @@ document.addEventListener('pointerdown',e=>{
  const act=TR.strokes[TR.step];if(!act)return;
  if(act.dot){
   if(trDist(pt,act.pts[0])<=(isMulti?40:54))trCompleteStroke();
-  else{TR.hintMsg='Tap right on the glowing dot!';trChime('nudge');trUpdateBannerDOM();trRenderCanvas();speak('Tap the glowing dot.');}
+  else{TR.hintMsg='Tap right on the glowing dot!';trChime('nudge');trUpdateBannerDOM();trRenderCanvas();if(trTips()!=='off')speak('Tap the dot.');}
   return;
  }
  const startPt=TR.curIdx>1?act.pts[TR.curIdx]:act.pts[0],dStart=trDist(pt,startPt),dZero=trDist(pt,act.pts[0]),startTol=isMulti?38:52;
@@ -2419,26 +2537,21 @@ document.addEventListener('pointerdown',e=>{
  if(dStart<=startTol||dZero<=startTol||nearEarly>=0){
   TR.activePtrId=e.pointerId;TR.activePtrType=e.pointerType||'touch';
   if(nearEarly>TR.curIdx)TR.curIdx=nearEarly;
-  TR.trail=[pt];TR.hintMsg='';trUpdateBannerDOM();trRenderCanvas();
+  trBeginAttempt(pt);TR.trail=[pt];TR.hintMsg='';trUpdateBannerDOM();trRenderCanvas();
  }else{
-  TR.hintMsg=`Start on the ${act.cname} dot (${act.strokeNum})!`;trChime('nudge');trUpdateBannerDOM();trRenderCanvas();speak(`Start on the ${act.cname} dot.`);
+  TR.hintMsg=`Start on the ${act.cname} dot (${act.strokeNum})!`;trChime('nudge');trUpdateBannerDOM();trRenderCanvas();
+  if(trTips()!=='off')speak(trTips()==='full'?`Start on the ${act.cname} dot.`:`${act.cname} dot.`);
  }
 },{passive:false});
 document.addEventListener('pointermove',e=>{
  if(TR.activePtrId===null||e.pointerId!==TR.activePtrId)return;
  const cv=$('#trCanvas');if(!cv)return;e.preventDefault();
- const pt=trCanvasPoint(cv,e),isMulti=trIsMulti();
- if(U.trMode==='lines'){if(TR.activeFree){TR.activeFree.push(pt);trRenderCanvas();}return;}
+ // Pencil and fast fingers report several positions per event
+ const merged=e.getCoalescedEvents?e.getCoalescedEvents():[];
+ const points=(merged.length?merged:[e]).map(ev=>trCanvasPoint(cv,ev));
+ if(U.trMode==='lines'){if(TR.activeFree){TR.activeFree.push(...points);trRenderCanvas();}return;}
  if(TR.done)return;
- const act=TR.strokes[TR.step];if(!act||act.dot)return;
- TR.trail.push(pt);
- const len=act.pts.length,trackTol=isMulti?40:54,maxLook=Math.min(len-1,TR.curIdx+Math.max(10,Math.floor(len*0.42)));
- let bestIdx=TR.curIdx,bestD=trackTol+1;
- for(let i=TR.curIdx;i<=maxLook;i++){const d=trDist(pt,act.pts[i]);if(d<bestD){bestD=d;bestIdx=i;}}
- if(bestD<=trackTol&&bestIdx>=TR.curIdx)TR.curIdx=bestIdx;
- if(TR.curIdx>=len-2||(TR.curIdx>=Math.floor(len*0.80)&&trDist(pt,act.pts[len-1])<=trackTol*0.85)){
-  TR.activePtrId=null;TR.activePtrType='';trCompleteStroke();return;
- }
+ for(const pt of points)if(trFeed(pt)){TR.activePtrId=null;TR.activePtrType='';trCompleteStroke();return;}
  trRenderCanvas();
 },{passive:false});
 function trEndPointer(e){
@@ -2446,8 +2559,14 @@ function trEndPointer(e){
  TR.activePtrId=null;TR.activePtrType='';
  if(U.trMode==='lines'){if(TR.activeFree&&TR.activeFree.length){TR.freePaths.push(TR.activeFree);TR.activeFree=null;}trRenderCanvas();return;}
  if(!TR.done&&TR.strokes[TR.step]){
-  const act=TR.strokes[TR.step];
-  if(TR.curIdx>=Math.floor(act.pts.length*0.78)){trCompleteStroke();return;}
+  const act=TR.strokes[TR.step],cv=$('#trCanvas');
+  // The lift-off point is part of a quick flick
+  if(!act.dot&&cv&&e&&e.type==='pointerup'&&e.clientX!==undefined&&trFeed(trCanvasPoint(cv,e),true)){trCompleteStroke();return;}
+  if(!act.dot&&!trAttemptClean(act)){
+   TR.curIdx=TR.att.start;TR.att=null;TR.trail=[];TR.hintMsg='Follow the dots from the colored one.';
+   trChime('nudge');trUpdateBannerDOM();trRenderCanvas();return;
+  }
+  if(!act.dot&&TR.curIdx>=Math.floor(act.pts.length*0.78)){trCompleteStroke();return;}
   if(TR.curIdx>1){TR.hintMsg='Nice start! Keep tracing to the red stop dot.';trUpdateBannerDOM();}
   TR.trail=[];trRenderCanvas();
  }
@@ -2456,10 +2575,14 @@ document.addEventListener('pointerup',trEndPointer);
 document.addEventListener('pointercancel',trEndPointer);
 
 /* ---- Click handler ---- */
+const KEEP_TALKING=['lull','bttimer','btfull']; // bedtime comfort controls must not end the story
 document.addEventListener('click',async e=>{
  const el=e.target.closest&&e.target.closest('[data-a]');if(!el)return;
  const a=el.dataset.a,d=el.dataset;
  if(!MODAL)U._lastClicked=focusSelectorOf(el);
+ // A tap stops the talking. Buttons that speak start their own speech below.
+ // While the microphone is on nothing is being said, and stopping would drop what was heard.
+ if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
  switch(a){
  /* modal */
  case 'mclose':closeModal();break;
@@ -2640,8 +2763,7 @@ document.addEventListener('click',async e=>{
  case 'trtonum':{const n=+d.n;U.nmMode=n<=10?'0-10':'11-20';U.nmSel=n;U.nmLit={};navigate('maths','numbers');autoSpeak(numCountParts(n));break;}
  case 'trhear':
   if(U.trMode==='lines'){speak(U.trLv<3?TRACE_GLYPHS[U.trSel].cue:U.trLv===3?`Write the word ${U.trSel}.`:`Write the number ${NUMBER_WORDS[trNumObj(U.trSel).n]}.`);}
-  else if(TR.done)speakSeq(trIntroSpeech());
-  else speakSeq(trStepSpeech(TR.step));
+  else speakSeq(trHearHow());
   break;
  case 'trword':
   if(U.trLv===3){const sw=trSightObj(U.trSel);speakSeq([{t:U.trSel,r:.7},450,U.trSel,450,sw.s]);}
@@ -2798,6 +2920,7 @@ document.addEventListener('change',e=>{
  const t=e.target;if(!t)return;
  if(t.id==='vsel'){VS.voice=t.value;saveVS();loadVoices();speakSeq(['Hello. This is how I sound.']);}
  if(t.id==='trLhBar'){U.trLhBar=t.checked;trBuildScene();go();autoSpeak(trStepSpeech(TR.step));}
+ if(t.id==='traceTips'&&hasKid()){kid().traceTips=TRACE_TIPS.includes(t.value)?t.value:'short';save();}
  if(t.id==='trGhost'){U.trGhost=t.checked;trRenderCanvas();}
  if(t.id==='trSize'){U.trSize=+t.value||1;const sp=t.nextElementSibling;if(sp)sp.textContent=U.trSize<=0.8?'Fine':U.trSize>=1.3?'Thick':'Med';trRenderCanvas();}
  if(t.id==='bkFile'&&t.files&&t.files[0]){

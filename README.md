@@ -65,7 +65,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
 - **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings.
-- **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts).
+- **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.
 - **Maths:** Numbers & counting (0–20, count by 10s, compare, count game) and Add & subtract within 10.
 - **Stories:** Two choices. **Daytime stories** are eight bright read-aloud stories with talk-about-it questions for the parent. **Bedtime stories** are slow and gentle, with night mode, optional lullabies, sleep timer, and dimmer. Old `#bedtime` links open Bedtime stories.
 - **Parent area (⚙️):** Parent guide (read aloud sentence by sentence), Progress & "What to teach next", Coins & rewards, Child profiles, Voice settings and Interactive reading, Backup/restore, and Reset.

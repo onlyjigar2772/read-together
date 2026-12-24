@@ -1,5 +1,5 @@
 /* Read Together offline service worker (works on HTTPS / localhost, skipped on file://) */
-const CACHE = 'read-together-v3';
+const CACHE = 'read-together-v4';
 const ASSETS = [
   './',
   './index.html',
