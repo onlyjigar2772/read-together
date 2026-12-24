@@ -52,11 +52,15 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A daytime or bedtime story (read to the end, or marked read) | 2 |
 | A whole story read aloud with Interactive reading | 2 |
 | A game round | 1 |
-| A tracing item | 1 |
+| A tracing item (every time) | 1 |
 | A maths round | 1 |
 
-- The same item pays once per day. Each child can earn up to 20 coins a day; change this in the Parent area.
-- Tap the coin counter in the header to open the **Coin shop**: stickers and new pictures cost 5 to 15 coins.
+- **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
+- Everything else pays once a day for the same item.
+- Each child can earn up to 100 coins a day; change this in the Parent area (0 to 200). A save still on the earlier default of 20 moves to 100 once; any other limit is kept.
+- Tap the coin counter in the header to open the **Coin shop**: stickers and new pictures cost 15 to 45 coins, and a few special stickers cost 60 to 90.
+- Sticker themes: Heroes, Animals, Dinosaurs, Sea, Space, Vehicles, Fairy tale, Sports, Food and treats, Bugs, Music, and Weather and nature. They are emoji and a few original drawings. No branded characters are included.
+- **My own stickers** (Parent area → Coins & rewards): pick a picture from the device, give it a name and a price (30 is suggested), and it appears in the shop. It is shrunk to at most 256 px and **stored only on this device** (IndexedDB). It is never uploaded or added to the app. It is included in a backup file only if you tick *Include my own pictures*. A parent can delete it. Up to 40 pictures.
 - Parents can add **real rewards** (name, emoji, price). Redeeming one asks the parent check every time. Parents can also add or remove coins with a reason. The balance never goes below zero.
 - Coins, purchases, rewards and history are part of the backup file.
 
@@ -65,7 +69,10 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
 - **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings.
-- **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts).
+- **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.
+- **Patience mode** (per child, Parent area → Voice & reading; a badge on the tracing screen shows it):
+  - **Relaxed** (default): a touch is taken at once and stops the voice.
+  - **Strict:** the pad and answer buttons wait until the instruction, question or demo has finished, showing *Listen first* and then *Go!*. A touch while waiting draws nothing, resets nothing and does not stop the voice. Speaker buttons and moving to another page always work. The wait also ends if the voice fails or after at most 15 seconds, and there is none when auto-speak or tracing tips are off. Waiting and then tracing correctly earns one extra *Good listening* star for that item per day (no coins).
 - **Maths:** Numbers & counting (0–20, count by 10s, compare, count game) and Add & subtract within 10.
 - **Stories:** Two choices. **Daytime stories** are eight bright read-aloud stories with talk-about-it questions for the parent. **Bedtime stories** are slow and gentle, with night mode, optional lullabies, sleep timer, and dimmer. Old `#bedtime` links open Bedtime stories.
 - **Parent area (⚙️):** Parent guide (read aloud sentence by sentence), Progress & "What to teach next", Coins & rewards, Child profiles, Voice settings and Interactive reading, Backup/restore, and Reset.
@@ -81,7 +88,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | `data/vocab.js` | Vocabulary themes and greetings |
 | `data/stories.js` | Decodable stories, quiz questions, bedtime stories, lullabies, parent guide |
 | `data/daytime.js` | Daytime stories and their talk-about-it questions |
-| `data/coins.js` | Coin earning rules and shop items |
+| `data/coins.js` | Coin earning rules, sticker themes and shop items |
 | `data/math.js` | Number words, tens, comparison emojis, maths stories, level descriptions |
 | `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
 | `manifest.json` | Web App Manifest for home-screen install |

@@ -12,6 +12,12 @@ const CORRUPTKEY='readtogether.corrupt.v1';
 const KEEP_COPIES=3;
 const VKEY='readtogether.voice.v1';
 const SAVE_VERSION=2;
+const TRACE_TIPS=['short','full','off'];
+const PATIENCE=['relaxed','strict'];
+/* My own stickers: pictures the parent adds. Declared here because load() checks their ids. */
+const OWN_ID=/^own-[a-z0-9]{1,24}$/;
+const OWN_DATA=/^data:image\/(png;base64,iVBOR|jpeg;base64,\/9j\/)[A-Za-z0-9+\/]*={0,2}$/;
+const OWN_MAX=40,OWN_DATA_MAX=400000,OWN_PX=256;
 
 /* ---- Local date helpers (never UTC toISOString, so evening sessions stay on today) ---- */
 function fmtLocalDate(d){
@@ -55,6 +61,8 @@ function mk(n,a,h){
   bedtime:{},
   daytime:{},
   tracing:{},
+  traceTips:'short',
+  patience:'relaxed',
   numbers:{},
   math:{},
   history:{},
@@ -62,6 +70,7 @@ function mk(n,a,h){
   stars:0,
   coins:0,
   coinCap:COIN_DAILY_CAP,
+  capV:2,
   coinDay:{},
   coinLog:[],
   owned:[],
@@ -79,6 +88,8 @@ function normKid(k){
  k.bedtime=normObj(k.bedtime);
  k.daytime=normObj(k.daytime);
  k.tracing=normObj(k.tracing);
+ k.traceTips=TRACE_TIPS.includes(k.traceTips)?k.traceTips:'short';
+ k.patience=PATIENCE.includes(k.patience)?k.patience:'relaxed';
  k.numbers=normObj(k.numbers);
  k.math=normObj(k.math);
  k.history=normObj(k.history);
@@ -100,6 +111,8 @@ const shortStr=(v,max)=>typeof v==='string'?v.slice(0,max):'';
 function normCoins(k){
  k.coins=toInt(k.coins,0,1000000,0);
  k.coinCap=toInt(k.coinCap,0,COIN_CAP_MAX,COIN_DAILY_CAP);
+ // Once per save: the old default cap moves up. capV stops a later parent choice of that number being changed.
+ if(k.capV!==2){if(k.coinCap===COIN_OLD_DAILY_CAP)k.coinCap=COIN_DAILY_CAP;k.capV=2;}
  const days=normObj(k.coinDay),out={};
  for(const d of Object.keys(days).filter(d=>parseLocalDate(d)).sort().slice(-30)){
   const v=normObj(days[d]);
@@ -107,7 +120,7 @@ function normCoins(k){
  }
  k.coinDay=out;
  k.coinLog=(Array.isArray(k.coinLog)?k.coinLog:[]).slice(-100).map(x=>{x=normObj(x);return {d:shortStr(x.d,10),n:toInt(x.n,-1000000,1000000,0),why:shortStr(x.why,80),t:['earn','spend','parent'].includes(x.t)?x.t:'earn'};});
- k.owned=[...new Set((Array.isArray(k.owned)?k.owned:[]).filter(id=>SHOP_ITEMS.some(i=>i.id===id)))];
+ k.owned=[...new Set((Array.isArray(k.owned)?k.owned:[]).filter(id=>typeof id==='string'&&(OWN_ID.test(id)||SHOP_ITEMS.some(i=>i.id===id))))].slice(0,600);
 }
 /* Real rewards are set up by a parent and shared by all children */
 function normRewards(list){
@@ -256,15 +269,16 @@ function logCoins(k,n,why,t){
  k.coinLog.push({d:todayStr(),n,why:String(why).slice(0,80),t});
  if(k.coinLog.length>100)k.coinLog=k.coinLog.slice(-100);
 }
-/* Pays a rule once per item per day, up to the daily cap. Returns the coins paid. */
+/* Pays a rule once per item per day (every time for repeat rules), up to the daily cap. Returns the coins paid. */
 function earnCoins(rule,item){
  if(!hasKid())return 0;
  const r=COIN_RULES[rule],k=kid(),td=todayStr(),key=(rule+':'+item).slice(0,80);
  const day=k.coinDay[td]||{keys:[],earned:0};
- if(day.keys.includes(key))return 0;
+ if(!r.repeat&&day.keys.includes(key))return 0;
  const n=Math.min(r.coins,Math.max(0,k.coinCap-day.earned));
  if(!n)return 0;
- day.keys.push(key);day.earned+=n;k.coinDay[td]=day;
+ if(!r.repeat)day.keys.push(key);
+ day.earned+=n;k.coinDay[td]=day;
  Object.keys(k.coinDay).sort().slice(0,-30).forEach(d=>delete k.coinDay[d]);
  k.coins+=n;logCoins(k,n,r.why,'earn');save();hdr();coinFeedback(n,r.why,k.coins);
  return n;
@@ -285,6 +299,14 @@ function earnedThisWeek(k){
  const from=addDaysStr(todayStr(),-6);
  return Object.keys(k.coinDay).filter(d=>d>=from).reduce((s,d)=>s+k.coinDay[d].earned,0);
 }
+/* One coin for each attempt: undo and redo, or a second tap, do not pay again. trBuildScene starts a new attempt. */
+function payTracing(){
+ if(TR.paid)return;
+ TR.paid=true;earnCoins('tracing',TR.key);
+}
+/* The gold coin picture. coinIco is read as "coins"; coinDeco is for places whose text already says it. */
+const coinIco='<span class="gcoin" role="img" aria-label="coins"></span>';
+const coinDeco='<span class="gcoin" aria-hidden="true"></span>';
 /* Coins earned close together (a step and its item) are shown as one message */
 let COIN_POP={n:0,timer:null};
 function coinFeedback(n,why,balance){
@@ -292,14 +314,14 @@ function coinFeedback(n,why,balance){
  const msg=`+${COIN_POP.n} coin${COIN_POP.n===1?'':'s'}! ${why}`;
  document.querySelectorAll('.coin-pop').forEach(x=>x.remove());
  const d=document.createElement('div');
- d.className='coin-pop';d.textContent='🪙 '+msg;
+ d.className='coin-pop';d.innerHTML=coinDeco+' '+esc(msg);
  document.body.appendChild(d);
  const live=$('#coin-live');if(live)live.textContent=`${msg} You now have ${balance}.`;
  clearTimeout(COIN_POP.timer);
  COIN_POP.timer=setTimeout(()=>{COIN_POP.n=0;d.remove();},2800);
  try{if(ACTX){tone(ACTX.destination,987.77,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,1318.5,ACTX.currentTime+0.09,0.28,0.09);}}catch(e){}
  // Optional spoken message, queued after the praise that is already being said
- if(VS.coinSay&&SS)setTimeout(()=>say1(msg),1600);
+ if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH)say1(msg);},1600);}
 }
 function streakDays(k,itemKey){
  const h=k&&k.history&&k.history[itemKey];
@@ -432,6 +454,7 @@ function splitSentences(text){
 }
 
 let TOK=0;
+let HUSH=0; // counts stopSpeech calls, so queued messages know a tap came after them
 let RD={id:null,rec:null,timer:null}; // interactive reading, see below
 function say1(text,rate,pitch){
  return new Promise(res=>{
@@ -468,11 +491,78 @@ function speakSentences(text){
 const speak=t=>t&&t.length>140?speakSentences(t):speakSeq([t]);
 function stopSpeech(){
  stopListening();
- TOK++;
+ TOK++;HUSH++;
  if(SS)speechSynthesis.cancel();
+ if(LOCK.on){const id=LOCK.id;setTimeout(()=>unlock(id),0);}
  document.querySelectorAll('.wchip.hl,.hl-bed').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
 }
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
+/* ---- Strict patience mode: wait for the instruction to finish ----
+   Relaxed (default) never locks anything. In Strict, gate() locks while an instruction plays.
+   A lock always ends: the voice ends, errors or is cancelled, or the fallback timer runs out. */
+const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
+/* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
+const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef'];
+const LOCK_MAX_MS=15000;
+function strictOn(){return hasKid()&&kid().patience==='strict';}
+/* How long the parts should take to say, in milliseconds */
+function speechMs(parts){
+ return (parts||[]).reduce((ms,p)=>{
+  if(typeof p==='number')return ms+p;
+  const o=typeof p==='string'?{t:p}:p;
+  return ms+String(o.t||'').length*80/(VS.rate*(o.r||1));
+ },0);
+}
+/* Every instruction and question goes through here. auto = said without being asked.
+   anim is a promise for a demo that must also finish. */
+function gate(parts,auto,anim){
+ const speaking=SS&&parts&&parts.length&&(!auto||VS.auto)&&!(activePageKey()==='trace'&&trTips()==='off');
+ const said=auto&&!VS.auto?null:speakSeq(parts);
+ if(!strictOn()||(!speaking&&!anim)){releaseLock();return;}
+ const ms=Math.min(LOCK_MAX_MS,Math.max(speaking?speechMs(parts):0,anim?TR_DEMO_MS:0)+2000);
+ const id=++LOCK.id;
+ clearTimeout(LOCK.timer);
+ Object.assign(LOCK,{on:true,page:activePageKey(),ms});
+ LOCK.timer=setTimeout(()=>unlock(id),ms);
+ Promise.all([speaking?said:null,anim]).then(()=>unlock(id),()=>unlock(id));
+ lockUI();announce('Listen first');
+}
+/* The wait is over: say so */
+function unlock(id){
+ if(!LOCK.on||id!==LOCK.id)return;
+ releaseLock();
+ if(activePageKey()!==LOCK.page)return;
+ if(LOCK.page==='trace')TR.waited=true;
+ announce('Your turn');
+ document.querySelectorAll('.lock-go').forEach(x=>x.remove());
+ const d=document.createElement('div');
+ d.className='lock-go';d.textContent='Go!';
+ document.body.appendChild(d);setTimeout(()=>d.remove(),900);
+ try{if(ensureAudio()){tone(ACTX.destination,659.25,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,880,ACTX.currentTime+0.1,0.22,0.09);}}catch(e){}
+}
+/* Ends a lock without any fanfare (leaving the page, or nothing to wait for) */
+function releaseLock(){
+ if(!LOCK.on)return;
+ LOCK.on=false;clearTimeout(LOCK.timer);lockUI();
+}
+function lockUI(){
+ const b=document.body;if(b&&b.classList)b.classList.toggle('waiting',LOCK.on);
+ const pad=$('#trPad');if(pad&&pad.classList)pad.classList.toggle('locked',LOCK.on);
+ const cover=$('#trLock');
+ if(cover){cover.hidden=!LOCK.on;const bar=$('#trBar');if(bar&&bar.style)bar.style.animationDuration=LOCK.ms+'ms';}
+ document.querySelectorAll('.lock-pill').forEach(x=>x.remove());
+ if(LOCK.on&&LOCK.page!=='trace'){
+  const d=document.createElement('div');
+  d.className='lock-pill';d.textContent='👂 Listen first';
+  document.body.appendChild(d);
+ }
+}
+function lockNudge(){
+ const now=Date.now();
+ if(now-LOCK.nudged<2000)return;
+ LOCK.nudged=now;toast('👂 Listen first',true);
+}
 const LBY=Object.fromEntries(LETTERS.map(l=>[l.id,l]));
 const GBY=Object.fromEntries(GREETINGS.map(x=>[x.id,x]));
 const BTBY=Object.fromEntries(BEDTIME.map(x=>[x.id,x]));
@@ -680,8 +770,10 @@ function openBackupPreview(rawText){
   const msg=$('#bkmsg');if(msg)msg.textContent=err;
   return;
  }
+ const pics=normOwn(parsed.ownStickers);
+ const skipped=(Array.isArray(parsed.ownStickers)?parsed.ownStickers.length:0)-pics.length;
  const listHtml=m.kids.length
-  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · 🪙 ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
+  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${coinDeco} ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
  showModal({
   title:'Preview backup before restoring',
@@ -689,6 +781,8 @@ function openBackupPreview(rawText){
    <p style="margin:0 0 6px"><b>Format version:</b> v${m.sourceVersion}${m.exportedAt?` · <b>Exported:</b> ${esc(m.exportedAt)}`:''}</p>
    <p style="margin:0 0 4px"><b>Profiles (${m.kids.length}):</b></p>${listHtml}
    ${m.rewards.length?`<p style="margin:6px 0 0"><b>Real rewards:</b> ${esc(m.rewards.join(', '))}</p>`:''}
+   ${pics.length?`<p style="margin:6px 0 0"><b>My own pictures:</b> ${esc(pics.map(x=>x.name).join(', '))}</p>`:''}
+   ${skipped>0?`<p style="margin:6px 0 0">${skipped} picture(s) skipped: not a small PNG or JPEG.</p>`:''}
   </div>
   <p class="warn-note">Restoring replaces the current data on this device. Your current save will be backed up locally first so you can undo if needed.</p>`,
   buttonsHtml:`<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="mconfirm">Restore this backup</button>`,
@@ -703,6 +797,7 @@ function openBackupPreview(rawText){
    toast('Backup restored!',false);
    go();
    const msg=$('#bkmsg');if(msg)msg.textContent='Backup restored. Previous save kept for Undo.';
+   if(pics.length)restoreOwnStickers(pics);
   }
  });
 }
@@ -755,6 +850,7 @@ const SUB_TABS={
 const U={
  section:'today',sub:'letters',parentTab:'guide',parentUnlocked:false,gateAns:0,
  grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,
+ stheme:'heroes',bkPics:false,
  glv:0,gsel:null,daysel:null,btlv:0,btsel:null,btFull:false,btDim:0,
  story:null,storyOrder:{},turn:false,slow:false,gm:null,G:null,bk:'',
  trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:'right',trLhBar:false,trInk:'guided',trSize:1,
@@ -819,8 +915,8 @@ function applyRoute(sec,sub,opts){
  }
  go({focusHeading:true});
  if(typeof window!=='undefined'&&window.scrollTo)window.scrollTo(0,0);
- if(activePageKey()==='trace'&&hasKid())autoSpeak(trIntroSpeech());
- if(activePageKey()==='math'&&U.mathProb&&hasKid())autoSpeak([U.mathProb.spoken]);
+ if(activePageKey()==='trace'&&hasKid())gate(trIntroSpeech(),true);
+ if(activePageKey()==='math'&&U.mathProb&&hasKid())gate([U.mathProb.spoken],true);
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
 function redirectOldHash(){
@@ -847,7 +943,7 @@ function hdr(){
  }
  const k=kid();
  kidsEl.innerHTML=P.kids.map((c,i)=>`<button type="button" data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-pressed="${i===P.cur}" aria-label="Switch to ${esc(c.name)}"><span aria-hidden="true">${esc(c.av)}</span>${esc(c.name)}</button>`).join('')+
-  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" class="coins" data-a="shop" aria-label="${k.coins} coins. Open the coin shop">🪙 ${k.coins}</button><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
+  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" class="coins" data-a="shop" aria-label="${k.coins} coins. Open the coin shop">${coinDeco} ${k.coins}</button><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
  tabsEl.innerHTML=SECTIONS.map(t=>`<button type="button" data-a="sec" data-s="${t[0]}" ${U.section===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`).join('');
 }
 function subnavHtml(sec){
@@ -1361,7 +1457,7 @@ function newRhymeDefault(){
  const choices=shuffle([c,...wr]).map(w=>({html:w,label:w,ok:w===c,txt:1}));
  return {key:t,prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
 }
-function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.G.kind===k)?U.G.score:0,kind:k,state:{},done:false});go();autoSpeak(U.G.say);}
+function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.G.kind===k)?U.G.score:0,kind:k,state:{},done:false});go();gate(U.G.say,true);}
 
 /* ---- Words & talk ---- */
 function rVocab(){
@@ -1512,7 +1608,7 @@ async function readStoryAloud(kind,id){
 }
 
 /* ===== TRACING MODULE ===== */
-let TR={key:'',vw:620,vh:430,scale:3.5,strokes:[],chars:[],step:0,curIdx:0,trail:[],freePaths:[],activeFree:null,activePtrId:null,activePtrType:'',done:false,hintMsg:'',demoTok:0,demoPts:null,demoPos:null,pulsePhase:0,pulseRaf:0,letterDone:{}};
+let TR={key:'',vw:620,vh:430,scale:3.5,strokes:[],chars:[],step:0,curIdx:0,trail:[],att:null,rect:null,freePaths:[],activeFree:null,activePtrId:null,activePtrType:'',done:false,hintMsg:'',demoTok:0,demoPts:null,demoPos:null,pulsePhase:0,pulseRaf:0,letterDone:{}};
 function trStopDemo(){TR.demoTok++;TR.demoPos=null;TR.demoPts=null;}
 function trStopPulse(){if(TR.pulseRaf){cancelAnimationFrame(TR.pulseRaf);TR.pulseRaf=0;}}
 function trIsMulti(){return U.trLv===3||(U.trLv===4&&TR.chars.length>1);}
@@ -1577,9 +1673,10 @@ function trBuildScene(){
  TR.key=trItemKey(lv,sel);TR.vw=vw;TR.vh=vh;TR.scale=sc;TR.yScale=yScale;TR.topPad=topPad;
  TR.toY=toY;TR.chars=builtChars;TR.strokes=strokes;
  TR.step=0;TR.curIdx=0;TR.trail=[];TR.freePaths=[];TR.activeFree=null;
- TR.activePtrId=null;TR.activePtrType='';TR.done=false;TR.hintMsg='';TR.letterDone={};
+ TR.activePtrId=null;TR.activePtrType='';TR.done=false;TR.paid=false;TR.hintMsg='';TR.letterDone={};
+ TR.waited=false;TR.nagged=false;
 }
-function trIntroSpeech(){
+function trIntroFull(){
  const lv=U.trLv,sel=U.trSel;
  if(!TR.strokes.length)return [];
  const st=TR.strokes[TR.step]||TR.strokes[0];
@@ -1597,7 +1694,7 @@ function trIntroSpeech(){
  const sw=trSightObj(sel),spell=sel.split('').map(c=>c.toUpperCase()).join(', ');
  return [`Trace the word ${sel}. ${sel.length===1?'One letter':'Letters: '+spell}.`,300,`First letter ${st.ch.toUpperCase()}. ${st.dir}`];
 }
-function trStepSpeech(idx){
+function trStepFull(idx){
  const st=TR.strokes[idx];if(!st)return [];
  if((U.trLv===3||U.trLv===4)&&idx>0&&TR.strokes[idx-1].ci!==st.ci){
   const nm=U.trLv===4?`digit ${NUMBER_WORDS[+st.ch]||st.ch}`:`letter ${st.ch.toUpperCase()}`;
@@ -1605,20 +1702,71 @@ function trStepSpeech(idx){
  }
  return [`Stroke ${st.strokeNum}, ${st.cname}. ${st.dir}`];
 }
+/* Tracing tips (Parent area): short is a few words per stroke, full is the whole sentence, off is silent */
+function trTips(){return kid().traceTips;}
+function trSegWord(a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1];
+ if(Math.abs(dx)<Math.abs(dy)*0.35)return dy>0?'down':'up';
+ if(Math.abs(dy)<Math.abs(dx)*0.35)return dx>0?'across':'pull left';
+ return dy>0?'slant down':'slant up';
+}
+/* A few words worked out from the shape of the stroke: "down", "down, then across", "curve around" */
+function trShortWords(st){
+ if(st.dot)return 'Tap the dot';
+ const p=st.pts,turns=[0];
+ let smooth=0;
+ for(let i=1;i<p.length-1;i++){
+  let t=Math.atan2(p[i+1][1]-p[i][1],p[i+1][0]-p[i][0])-Math.atan2(p[i][1]-p[i-1][1],p[i][0]-p[i-1][0]);
+  t=Math.abs(Math.atan2(Math.sin(t),Math.cos(t)))*180/Math.PI;
+  if(t>35)turns.push(i);else if(t>3)smooth+=t;
+ }
+ turns.push(p.length-1);
+ let words;
+ if(smooth>60){
+  // A straight first part, then a curve (J, the number 2 and so on)
+  const a=p[0],b=p[Math.floor(p.length*0.35)];
+  const straight=trPathDist(p[Math.floor(p.length*0.18)],[a,b])<trDist(a,b)*0.05;
+  words=straight?trSegWord(a,b)+', then curve':'curve around';
+ }else words=turns.slice(1).map((to,i)=>trSegWord(p[turns[i]],p[to])).filter((w,i,all)=>w!==all[i-1]).join(', then ');
+ return words[0].toUpperCase()+words.slice(1);
+}
+/* What is said without being asked */
+function trIntroSpeech(){
+ const tips=trTips();
+ if(tips==='off'||!TR.strokes.length)return [];
+ if(tips==='full')return trIntroFull();
+ const st=TR.strokes[TR.step]||TR.strokes[0];
+ const words=TR.strokes.filter(x=>x.ci===st.ci).map(trShortWords);
+ const name=U.trLv===4?NUMBER_WORDS[trNumObj(U.trSel).n]:U.trSel;
+ return [name+'.',200,words.join('. Then ').replace(/Then (.)/g,(m,c)=>'Then '+c.toLowerCase())+'.'];
+}
+function trStepSpeech(idx){
+ const tips=trTips(),st=TR.strokes[idx];
+ if(tips==='off'||!st)return [];
+ if(tips==='full')return trStepFull(idx);
+ const newChar=idx>0&&TR.strokes[idx-1].ci!==st.ci;
+ return [`${newChar?`Next, ${st.ch}. `:''}${trShortWords(st)}.`];
+}
+/* The "Hear how" button: always the whole cue, whatever the setting */
+function trHearHow(){
+ if(TR.done||!TR.strokes[TR.step])return trIntroFull();
+ const st=TR.strokes[TR.step],g=TRACE_GLYPHS[st.ch];
+ return [g?g.cue:'',250,`Stroke ${st.strokeNum}: ${st.dir}`].filter(Boolean);
+}
 function trDirBannerHtml(){
  if(TR.done){
   const nextLabel=U.trLv===3?'Next word':U.trLv===4?'Next number':'Next letter';
   return `<div class="tr-donebar"><span>🎉 You traced <b>${esc(U.trSel)}</b>! ⭐</span><button type="button" class="big go" data-a="trnext">${nextLabel} ▶</button></div>`;
  }
  if(U.trMode==='lines'){
-  const lCue=U.trLv<3?TRACE_GLYPHS[U.trSel].cue:U.trLv===3?trSightObj(U.trSel).s:trNumObj(U.trSel).s;
+  const lCue=trTips()!=='full'?'':U.trLv<3?TRACE_GLYPHS[U.trSel].cue:U.trLv===3?trSightObj(U.trSel).s:trNumObj(U.trSel).s;
   return `<div class="tr-dir"><span class="tr-dtxt">Free practice: write <b>${esc(U.trSel)}</b> on the lines! ${esc(lCue)}</span><button type="button" class="go" data-a="trmarkdone">Nice writing! ⭐</button></div>`;
  }
  const st=TR.strokes[TR.step];if(!st)return '';
  const prefix=U.trLv===3?`Letter ${st.ci+1} of ${TR.chars.length} (<b>${esc(st.ch)}</b>) · `:(U.trLv===4&&TR.chars.length>1)?`Digit ${st.ci+1} of ${TR.chars.length} (<b>${esc(st.ch)}</b>) · `:'';
  const colBadge=`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${st.color};vertical-align:middle;margin-right:6px;border:2px solid #26243a"></span>`;
  const hint=TR.hintMsg?`<div style="font-size:.98rem;color:#c92a2a;margin-top:4px">${esc(TR.hintMsg)}</div>`:'';
- return `<div class="tr-dir"><span class="tr-dtxt">${colBadge}${prefix}Stroke ${st.strokeNum} of ${st.totalInChar} (${st.cname}): ${esc(st.dir)} ${st.hbar&&U.trHand==='left'&&U.trLhBar?'<span class="tr-badge">Left-hand pull ←</span>':''}${hint}</span><button type="button" class="spk" data-a="trhear" aria-label="Hear stroke direction">🔊</button></div>`;
+ return `<div class="tr-dir"><span class="tr-dtxt">${colBadge}${prefix}Stroke ${st.strokeNum} of ${st.totalInChar} (${st.cname})${trTips()==='off'?'':': '+esc(trTips()==='full'?st.dir:trShortWords(st)+'.')} ${st.hbar&&U.trHand==='left'&&U.trLhBar?'<span class="tr-badge">Left-hand pull ←</span>':''}${hint}</span><button type="button" class="spk" data-a="trhear" aria-label="Hear how">🔊</button></div>`;
 }
 function trStepsHtml(){
  if(U.trMode==='lines')return '';
@@ -1654,7 +1802,7 @@ function rTrace(){
  const lObj=U.trLv<3?LBY[U.trSel.toLowerCase()]:null;
  const headTitle=U.trLv===1?`Uppercase ${U.trSel}`:U.trLv===2?`Lowercase ${U.trSel}`:U.trLv===3?`Sight word: ${U.trSel}`:`Number ${U.trSel} (${NUMBER_WORDS[nw.n]})`;
  const headEmoji=U.trLv===3?sw.e:U.trLv===4?nw.e:gl.e;
- const headSub=U.trLv===3?sw.s:U.trLv===4?(U.trSel.length===1?TRACE_GLYPHS[U.trSel].cue:nw.s):`${lObj?letterPhrasePlain(U.trSel,gl.kw,lObj.pos):`${U.trSel} is for ${gl.kw}`}. ${gl.cue}`;
+ const headSub=U.trLv===3?sw.s:U.trLv===4?(U.trSel.length===1&&trTips()==='full'?TRACE_GLYPHS[U.trSel].cue:nw.s):`${lObj?letterPhrasePlain(U.trSel,gl.kw,lObj.pos):`${U.trSel} is for ${gl.kw}`}.${trTips()==='full'?' '+gl.cue:''}`;
  return `<h2>Tracing</h2>${tip('trace')}
  <div class="chips" role="group" aria-label="Tracing levels">
   <button type="button" class="chip ${U.trLv===1?'on':''}" data-a="trlv" data-n="1">Level 1: Uppercase (A–Z)</button>
@@ -1669,6 +1817,7 @@ function rTrace(){
    <button type="button" class="chip ${!isLeft?'on':''}" data-a="trhand" data-v="right">🤚 Right hand</button>
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+   <span class="tr-badge tr-patience">${strictOn()?'👂 Patience: Strict':'Patience: Relaxed'}</span>
    <span class="tr-badge">${isDef?`${esc(k.name)}'s default`:`Switched for now`}</span>
    ${!isDef?`<button type="button" class="chip alt" data-a="trsavedef" style="min-height:48px">Save as ${esc(k.name)}'s default</button>`:''}
    ${isLeft?`<label class="tr-opt"><input type="checkbox" id="trLhBar" ${U.trLhBar?'checked':''}> Crossbars right → left</label>`:''}
@@ -1706,7 +1855,7 @@ function rTrace(){
   <div id="trDir">${trDirBannerHtml()}</div>
   <div class="tr-layout ${isLeft?'hand-left':'hand-right'}">
    <div class="tr-stage">
-    <div class="tr-pad-wrap"><canvas id="trCanvas" width="${TR.vw}" height="${TR.vh}" aria-label="Tracing pad for ${esc(U.trSel)}. Follow the colored dots and arrows."></canvas></div>
+    <div class="tr-pad-wrap${LOCK.on?' locked':''}" id="trPad"><div class="tr-lock" id="trLock" aria-hidden="true" ${LOCK.on?'':'hidden'}><span class="tr-ear">👂</span><b>Listen first</b><span class="tr-bar"><i id="trBar" style="animation-duration:${LOCK.ms}ms"></i></span></div><canvas id="trCanvas" width="${TR.vw}" height="${TR.vh}" aria-label="Tracing pad for ${esc(U.trSel)}. Follow the colored dots and arrows."></canvas></div>
     <div class="tr-legend">
      <span><i class="tr-swatch" style="background:#2b8a3e"></i>1st stroke</span>
      <span><i class="tr-swatch" style="background:#1c7ed6"></i>2nd</span>
@@ -1718,7 +1867,7 @@ function rTrace(){
    </div>
    <div class="tr-side">
     <button type="button" class="alt" data-a="trdemo">▶️ Show me</button>
-    <button type="button" class="spk" data-a="trhear">🔊 Directions</button>
+    <button type="button" class="spk" data-a="trhear">🔊 Hear how</button>
     ${U.trLv===3
      ?`<button type="button" class="spk" data-a="trword">🔊 Word &amp; sentence</button><button type="button" data-a="trspell">🔤 Spell it</button>`
      :U.trLv===4
@@ -1876,8 +2025,53 @@ function trMountCanvas(){
   TR.pulseRaf=requestAnimationFrame(tick);
  }
 }
-function trCanvasPoint(cv,e){const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*(TR.vw/r.width),(e.clientY-r.top)*(TR.vh/r.height)];}
+function trCanvasPoint(cv,e){const r=TR.rect||cv.getBoundingClientRect();return [(e.clientX-r.left)*(TR.vw/r.width),(e.clientY-r.top)*(TR.vh/r.height)];}
 function trDist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1]);}
+function trPathDist(pt,pts){
+ let best=Infinity;
+ for(let i=1;i<pts.length;i++){
+  const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;
+  const t=l?Math.max(0,Math.min(1,((pt[0]-a[0])*dx+(pt[1]-a[1])*dy)/l)):0;
+  best=Math.min(best,Math.hypot(pt[0]-a[0]-t*dx,pt[1]-a[1]-t*dy));
+ }
+ return pts.length>1?best:trDist(pt,pts[0]);
+}
+/* One attempt = finger down to finger up. It is kept only if it mostly stayed on the path
+   (TR_ON_PATH) and did not travel much farther than the progress it made (TR_WANDER).
+   The whole attempt is judged at lift-off. It finishes sooner only when the finger is right on the
+   end, so a scribble that happens to cross the end does not count. */
+const TR_STEP=8,TR_WOBBLE=20,TR_ON_PATH=0.75,TR_WANDER=1.6,TR_AT_END=0.5;
+function trTrackTol(){return trIsMulti()?40:54;}
+function trBeginAttempt(pt){TR.att={start:TR.curIdx,last:pt,mark:pt,n:0,on:0,travel:0};}
+function trAttemptClean(act){
+ const a=TR.att;if(!a||!a.n)return true;
+ let made=0;
+ for(let i=a.start+1;i<=TR.curIdx;i++)made+=trDist(act.pts[i-1],act.pts[i]);
+ return a.on/a.n>=TR_ON_PATH&&a.travel<=made*TR_WANDER+2*trTrackTol();
+}
+/* Takes the next finger position and fills in the gap from the last one, so fast strokes
+   with few events still count. Returns true when the stroke is finished. */
+function trFeed(pt,force){
+ const act=TR.strokes[TR.step],a=TR.att;if(!act||act.dot||!a)return false;
+ const gap=trDist(a.last,pt);
+ if(!gap&&!force)return false;
+ // Travel is measured in hops of TR_WOBBLE, so a shaky finger is not counted as wandering
+ const hop=trDist(a.mark,pt);
+ if(hop>=TR_WOBBLE||force){a.travel+=hop;a.mark=pt;}
+ const from=a.last,n=Math.max(1,Math.ceil(gap/TR_STEP)),len=act.pts.length,tol=trTrackTol(),end=act.pts[len-1];
+ a.last=pt;
+ for(let s=1;s<=n;s++){
+  const p=[from[0]+(pt[0]-from[0])*s/n,from[1]+(pt[1]-from[1])*s/n];
+  TR.trail.push(p);a.n++;
+  if(trPathDist(p,act.pts)<=tol)a.on++;
+  const maxLook=Math.min(len-1,TR.curIdx+Math.max(8,Math.floor(len*0.3)));
+  let best=TR.curIdx,bestD=tol+1;
+  for(let i=TR.curIdx;i<=maxLook;i++){const d=trDist(p,act.pts[i]);if(d<bestD){bestD=d;best=i;}}
+  if(bestD<=tol)TR.curIdx=best;
+  if(TR.curIdx>=len-2&&trDist(p,end)<=tol*TR_AT_END&&trAttemptClean(act))return true;
+ }
+ return false;
+}
 function trCompleteStroke(){
  const finished=TR.strokes[TR.step];
  TR.trail=[];TR.curIdx=0;TR.hintMsg='';
@@ -1886,44 +2080,55 @@ function trCompleteStroke(){
  if(TR.step>=TR.strokes.length){
   TR.done=true;trChime('done');
   const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;
-  recordPractice('trace:'+TR.key,'write');earnCoins('tracing',TR.key);
+  recordPractice('trace:'+TR.key,'write');payTracing();
   const earned=awardStar('trace:'+TR.key);
   save();trUpdateBannerDOM();trRenderCanvas();
   if(U.trLv===3)cheer(`You traced the word ${U.trSel}! ${trSightObj(U.trSel).s}`,earned);
   else if(U.trLv===4){const nw=trNumObj(U.trSel);cheer(`You traced the number ${NUMBER_WORDS[nw.n]}! ${nw.s}`,earned);}
   else cheer(`You traced ${U.trLv===1?'uppercase ':'lowercase '}${U.trSel}!`,earned);
+  if(strictOn()&&TR.waited&&!TR.nagged&&awardStar('listen:'+TR.key))toast('👂 Good listening! ⭐');
   return;
  }
  const next=TR.strokes[TR.step],newChar=finished&&finished.ci!==next.ci;
- trChime(newChar?'letter':'stroke',TR.step);trUpdateBannerDOM();trRenderCanvas();autoSpeak(trStepSpeech(TR.step));
+ trChime(newChar?'letter':'stroke',TR.step);trUpdateBannerDOM();trRenderCanvas();gate(trStepSpeech(TR.step),true);
 }
+const TR_DEMO_MS=2000;
+function trReducedMotion(){return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}
 async function trRunDemo(){
  trStopDemo();if(U.trMode==='lines'||!TR.strokes.length)return;
  const my=++TR.demoTok,act=TR.done?TR.strokes[0]:TR.strokes[TR.step],seq=TR.done?TR.strokes:[act];
- if(!TR.done&&U.trLv<3)autoSpeak([`Watch carefully. ${act.dir}`]);
- else if(!TR.done&&U.trLv===3)autoSpeak([`Watch letter ${act.ch.toUpperCase()}. ${act.dir}`]);
- else if(!TR.done&&U.trLv===4)autoSpeak([`Watch digit ${NUMBER_WORDS[+act.ch]||act.ch}. ${act.dir}`]);
+ let words=null;
+ if(!TR.done&&trTips()==='short')words=`Watch. ${trShortWords(act)}.`;
+ else if(!TR.done&&trTips()==='full')words=U.trLv<3?`Watch carefully. ${act.dir}`:U.trLv===3?`Watch letter ${act.ch.toUpperCase()}. ${act.dir}`:`Watch digit ${NUMBER_WORDS[+act.ch]||act.ch}. ${act.dir}`;
+ let shown;
+ const anim=new Promise(res=>{shown=res;});
+ if(words)gate([words],true,anim);else if(strictOn())gate([],true,anim);
+ const each=Math.min(1500,TR_DEMO_MS/seq.length),still=trReducedMotion();
+ const live=()=>my===TR.demoTok&&activePageKey()==='trace';
  for(const s of seq){
-  if(my!==TR.demoTok||activePageKey()!=='trace')return;
-  TR.demoPts=[];const total=s.pts.length,dur=s.dot?700:Math.max(950,Math.min(1800,total*32)),t0=performance.now();
+  if(!live()){shown();return;}
+  const total=s.pts.length;
+  if(still){TR.demoPts=s.pts;TR.demoPos=s.pts[0];trRenderCanvas();await sleep(each);continue;}
+  TR.demoPts=[];const dur=each*0.9,t0=performance.now();
   await new Promise(res=>{
    const stepFrame=now=>{
-    if(my!==TR.demoTok||activePageKey()!=='trace'){res();return;}
-    const p=Math.min(1,(now-t0)/dur),idx=Math.min(total-1,Math.floor(p*(total-1)));
+    if(!live()){res();return;}
+    const p=Math.max(0,Math.min(1,(now-t0)/dur)),idx=Math.min(total-1,Math.floor(p*(total-1)));
     TR.demoPts=s.pts.slice(0,idx+1);TR.demoPos=s.pts[idx];trRenderCanvas();
-    if(p<1)requestAnimationFrame(stepFrame);else setTimeout(res,260);
+    if(p<1)requestAnimationFrame(stepFrame);else setTimeout(res,each*0.1);
    };
    requestAnimationFrame(stepFrame);
   });
  }
  if(my===TR.demoTok){TR.demoPos=null;TR.demoPts=null;trRenderCanvas();}
+ shown();
 }
 function trAdvanceNext(){
  const all=trAllItems(U.trLv),idx=all.indexOf(U.trSel),nxt=all[(idx+1)%all.length];
  U.trSel=nxt;
  const foundG=trGroupList(U.trLv).find(g=>(U.trLv===3||U.trLv===4)?g.w.some(x=>x.w===nxt):g.letters.includes(nxt));
  if(foundG)U.trGrp=foundG.n;
- trBuildScene();go();autoSpeak(trIntroSpeech());
+ trBuildScene();go();gate(trIntroSpeech(),true);
 }
 
 /* ---- Numbers & Maths ---- */
@@ -2152,24 +2357,132 @@ function chipList(items){
  return `<ul class="pchips">${items.map(([label,done,extra])=>`<li class="pchip${done?' done':''}">${esc(label)}${extra?' '+esc(extra):''}${done?'<span class="sr-only"> done</span>':''}</li>`).join('')}</ul>`;
 }
 
+/* ---- My own stickers: stored in IndexedDB on this device only, never part of the app files ---- */
+let OWN=[];
+function normOwn(list){
+ const seen=new Set(),out=[];
+ for(const raw of Array.isArray(list)?list:[]){
+  const x=normObj(raw),name=shortStr(x.name,24).trim();
+  if(!OWN_ID.test(x.id)||seen.has(x.id)||!name||typeof x.data!=='string'||x.data.length>OWN_DATA_MAX||!OWN_DATA.test(x.data))continue;
+  seen.add(x.id);out.push({id:x.id,name,price:toInt(x.price,1,100,OWN_PRICE_DEFAULT),data:x.data});
+  if(out.length>=OWN_MAX)break;
+ }
+ return out;
+}
+function ownRequest(mode,run){
+ return new Promise((res,rej)=>{
+  if(typeof indexedDB==='undefined'){rej(new Error('no storage'));return;}
+  const open=indexedDB.open('readtogether.pictures',1);
+  open.onupgradeneeded=()=>open.result.createObjectStore('stickers',{keyPath:'id'});
+  open.onerror=()=>rej(open.error);
+  open.onsuccess=()=>{
+   const db=open.result,tx=db.transaction('stickers',mode),req=run(tx.objectStore('stickers'));
+   tx.oncomplete=()=>{db.close();res(req&&req.result);};
+   tx.onerror=tx.onabort=()=>{db.close();rej(tx.error);};
+  };
+ });
+}
+const ownLoad=()=>ownRequest('readonly',st=>st.getAll()).then(normOwn);
+const ownPut=it=>ownRequest('readwrite',st=>st.put(it));
+const ownRemove=id=>ownRequest('readwrite',st=>st.delete(id));
+function fitSize(w,h){const k=Math.min(1,OWN_PX/Math.max(w,h));return [Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))];}
+/* Shrinks a chosen picture to at most OWN_PX. PNG keeps see-through parts; big photos become JPEG. */
+function ownResize(file){
+ return new Promise((res,rej)=>{
+  if(!file||!/^image\//.test(file.type)){rej(new Error('not a picture'));return;}
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('unreadable'));};
+  img.onload=()=>{
+   URL.revokeObjectURL(url);
+   try{
+    const [w,h]=fitSize(img.naturalWidth||OWN_PX,img.naturalHeight||OWN_PX);
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const ctx=cv.getContext('2d');ctx.drawImage(img,0,0,w,h);
+    let data=cv.toDataURL('image/png');
+    if(data.length>150000){
+     ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+     data=cv.toDataURL('image/jpeg',0.85);
+    }
+    res(data);
+   }catch(e){rej(e);}
+  };
+  img.src=url;
+ });
+}
+async function addOwnSticker(){
+ const file=$('#ownFile')&&$('#ownFile').files&&$('#ownFile').files[0];
+ const name=($('#ownName').value||'').trim().slice(0,24),price=+$('#ownPrice').value;
+ if(!file||!name||!(price>=1&&price<=100)){toast('Choose a picture, a name and a price from 1 to 100.',true);return;}
+ if(OWN.length>=OWN_MAX){toast(`That is the most pictures you can have (${OWN_MAX}).`,true);return;}
+ let data;
+ try{data=await ownResize(file);}catch(e){toast('That picture could not be read. Try a PNG or JPEG.',true);return;}
+ const [item]=normOwn([{id:'own-'+Date.now().toString(36)+Math.floor(Math.random()*1000),name,price,data}]);
+ if(!item){toast('That picture is too big. Try another one.',true);return;}
+ try{await ownPut(item);}catch(e){toast('This browser could not store the picture.',true);return;}
+ OWN.push(item);go();toast(`${item.name} is in the coin shop.`);
+}
+function deleteOwnSticker(id){
+ const it=OWN.find(x=>x.id===id);if(!it)return;
+ openConfirm({title:`Delete ${it.name}?`,message:'It leaves the shop and every sticker book. Coins already spent stay in the history.',confirmLabel:'Delete',danger:true,onConfirm:async()=>{
+  try{await ownRemove(id);}catch(e){toast('This browser could not delete the picture.',true);return;}
+  OWN=OWN.filter(x=>x.id!==id);P.kids.forEach(k=>{k.owned=k.owned.filter(x=>x!==id);});save();go();
+ }});
+}
+async function restoreOwnStickers(list){
+ let failed=0;
+ for(const it of list){
+  const at=OWN.findIndex(x=>x.id===it.id);
+  if(at<0&&OWN.length>=OWN_MAX){failed++;continue;}
+  try{await ownPut(it);}catch(e){failed++;continue;}
+  if(at<0)OWN.push(it);else OWN[at]=it;
+ }
+ go();
+ if(failed)toast(`${failed} of your pictures could not be restored.`,true);
+}
+const ownKb=()=>Math.ceil(OWN.reduce((n,x)=>n+x.data.length,0)/1024);
+function backupText(indent){
+ const out=Object.assign({exportedAt:todayStr()},P);
+ if(U.bkPics&&OWN.length)out.ownStickers=OWN;
+ return JSON.stringify(out,null,indent);
+}
+function ownPanelHtml(){
+ return `<div class="panel"><h3>My own stickers</h3>
+  <p class="note">Pictures you add are shrunk and stored on this device only. They appear in the coin shop for every child.</p>
+  ${typeof indexedDB==='undefined'?'<p class="note"><b>Not available in this browser.</b></p>':`
+  ${OWN.map(x=>`<div class="next-item"><span><img class="stk-img" src="${x.data}" alt=""> <b>${esc(x.name)}</b> · ${coinIco} ${x.price}</span><button type="button" class="danger" data-a="owndel" data-id="${x.id}" aria-label="Delete sticker ${esc(x.name)}">Delete</button></div>`).join('')||'<p class="note">None yet.</p>'}
+  <p><label for="ownFile">Picture</label><br><input id="ownFile" type="file" accept="image/*"></p>
+  <p><label for="ownName">Name</label><br><input class="nm" id="ownName" maxlength="24" placeholder="Our dog"></p>
+  <p><label for="ownPrice">Price in coins</label><br><input class="nm" id="ownPrice" type="number" inputmode="numeric" min="1" max="100" value="${OWN_PRICE_DEFAULT}"></p>
+  <button type="button" class="go" data-a="ownadd">+ Add sticker</button>`}</div>`;
+}
+
 /* ---- Coin shop (the child can open this) ---- */
+function ownItems(){return OWN.map(x=>({id:x.id,kind:'sticker',theme:'own',e:'',svg:'',img:x.data,name:x.name,price:x.price}));}
+function stickerItems(){return SHOP_ITEMS.filter(i=>i.kind==='sticker').concat(ownItems());}
+function findItem(id){return SHOP_ITEMS.find(x=>x.id===id)||ownItems().find(x=>x.id===id);}
+/* img is checked by OWN_DATA and svg comes from data/coins.js; names are escaped by the caller */
+function stickerArt(it){return it.img?`<img class="stk-img" src="${it.img}" alt="">`:it.svg?`<span class="stk-svg">${it.svg}</span>`:it.e;}
 function rShop(){
  const k=kid(),has=id=>k.owned.includes(id);
  const need=p=>k.coins<p?`<span class="note">${p-k.coins} more to go</span>`:'';
  const card=it=>{
-  const own=has(it.id),using=k.av===it.e;
-  const action=!own?`data-a="buy" data-id="${it.id}" ${k.coins<it.price?'disabled':''} aria-label="Buy ${it.e} for ${it.price} coins"`
-   :it.kind==='avatar'?`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${it.e} as my picture"`:`disabled aria-label="${it.e} is in your sticker book"`;
-  return `<button type="button" class="vcard ${own?'done':''}" ${action}><span class="ve" aria-hidden="true">${it.e}</span>${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`<span class="vw">🪙 ${it.price}</span>${need(it.price)}`}</button>`;
+  const own=has(it.id),using=k.av===it.e,label=esc(it.e||it.name),special=it.kind==='sticker'&&it.theme!=='own'&&it.price>=60;
+  const action=!own?`data-a="buy" data-id="${it.id}" ${k.coins<it.price?'disabled':''} aria-label="Buy ${esc(it.name||it.e)} for ${it.price} coins"`
+   :it.kind==='avatar'?`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${label} as my picture"`:`disabled aria-label="${esc(it.name||it.e)} is in your sticker book"`;
+  return `<button type="button" class="vcard ${own?'done':''}${special?' special':''}" ${action}><span class="ve" aria-hidden="true">${stickerArt(it)}</span>${it.theme==='own'?`<span class="vw">${esc(it.name)}</span>`:''}${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`${special?'<span class="note">Special</span>':''}<span class="vw">${coinIco} ${it.price}</span>${need(it.price)}`}</button>`;
  };
- const mine=SHOP_ITEMS.filter(i=>i.kind==='sticker'&&has(i.id));
+ const all=stickerItems(),mine=all.filter(i=>has(i.id));
+ const themes=STICKER_THEMES.map(t=>[t.id,t.name]).concat(OWN.length?[['own','My own']]:[]);
+ const theme=themes.find(t=>t[0]===U.stheme)||themes[0];
  return `<h2>Coin shop</h2>
- <p class="today-stats"><span class="streak-pill solid">🪙 ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button></p>
- <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>i.e).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
- <h3>Stickers</h3><div class="grid">${SHOP_ITEMS.filter(i=>i.kind==='sticker').map(card).join('')}</div>
+ <p class="today-stats"><span class="streak-pill solid">${coinDeco} ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button></p>
+ <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>`<span role="img" aria-label="${esc(i.name)}">${stickerArt(i)}</span>`).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
+ <h3>Stickers</h3>
+ <div class="chips" role="group" aria-label="Sticker themes">${themes.map(([id,name])=>`<button type="button" class="chip ${id===theme[0]?'on':''}" data-a="stheme" data-k="${id}" aria-pressed="${id===theme[0]}">${esc(name)}</button>`).join('')}</div>
+ <h4>${esc(theme[1])}</h4><div class="grid">${all.filter(i=>i.theme===theme[0]).map(card).join('')}</div>
  <h3>Pictures for my name</h3><div class="grid">${SHOP_ITEMS.filter(i=>i.kind==='avatar').map(card).join('')}</div>
  <h3>Real rewards</h3>
- ${P.rewards.length?`<p class="note">A grown-up needs to say yes.</p><div class="grid">${P.rewards.map(r=>`<button type="button" class="vcard" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}><span class="ve" aria-hidden="true">${esc(r.e)}</span><span class="vw">${esc(r.name)}</span><span class="vw">🪙 ${r.price}</span>${need(r.price)}</button>`).join('')}</div>`:'<p class="note">A grown-up can add real rewards in the Parent area.</p>'}`;
+ ${P.rewards.length?`<p class="note">A grown-up needs to say yes.</p><div class="grid">${P.rewards.map(r=>`<button type="button" class="vcard" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}><span class="ve" aria-hidden="true">${esc(r.e)}</span><span class="vw">${esc(r.name)}</span><span class="vw">${coinIco} ${r.price}</span>${need(r.price)}</button>`).join('')}</div>`:'<p class="note">A grown-up can add real rewards in the Parent area.</p>'}`;
 }
 function redeemReward(id){
  const r=P.rewards.find(x=>x.id===id),k=kid();
@@ -2182,26 +2495,27 @@ function redeemReward(id){
 /* ---- Parent: coins and rewards ---- */
 function coinHistoryHtml(k){
  const rows=k.coinLog.slice(-20).reverse();
- return rows.length?`<ul class="coin-log">${rows.map(x=>`<li><span>${esc(x.d)}</span> <b>${x.n>0?'+':''}${x.n}</b> ${esc(x.why)}</li>`).join('')}</ul>`:'<p class="note">No coins yet.</p>';
+ return rows.length?`<ul class="coin-log">${rows.map(x=>`<li><span>${esc(x.d)}</span> <b>${x.n>0?'+':''}${x.n}</b> ${coinIco} ${esc(x.why)}</li>`).join('')}</ul>`:'<p class="note">No coins yet.</p>';
 }
 function coinSummaryHtml(k){
- return `<div class="panel"><h3>Coins: ${k.coins}</h3><p class="note">Earned in the last 7 days: <b>${earnedThisWeek(k)}</b></p><h4>History (last 20)</h4>${coinHistoryHtml(k)}</div>`;
+ return `<div class="panel"><h3>${coinDeco} Coins: ${k.coins}</h3><p class="note">Earned in the last 7 days: <b>${earnedThisWeek(k)}</b></p><h4>History (last 20)</h4>${coinHistoryHtml(k)}</div>`;
 }
 function rCoinsTab(){
  const k=kid();
  return `<h2>Coins &amp; rewards for ${esc(k.name)}</h2>
- <div class="panel"><h3>Balance: 🪙 ${k.coins}</h3>
+ <div class="panel"><h3>Balance: ${coinIco} ${k.coins}</h3>
   <p><label for="coinCap">Most coins that can be earned in a day</label><br><input class="nm" id="coinCap" type="number" inputmode="numeric" min="0" max="${COIN_CAP_MAX}" value="${k.coinCap}"> <button type="button" data-a="capsave">Save limit</button></p>
   <p><label for="coinAmt">Coins to add or remove</label><br><input class="nm" id="coinAmt" type="number" inputmode="numeric" min="1" max="1000"></p>
   <p><label for="coinWhy">Reason</label><br><input class="nm" id="coinWhy" maxlength="60" placeholder="e.g. Helped tidy up"></p>
   <div class="row" style="justify-content:flex-start"><button type="button" class="go" data-a="coinadd">+ Add</button><button type="button" class="alt" data-a="coinsub">− Remove</button></div></div>
  <div class="panel"><h3>Real rewards</h3>
-  ${P.rewards.map(r=>`<div class="next-item"><span>${esc(r.e)} <b>${esc(r.name)}</b> · 🪙 ${r.price}</span><span><button type="button" class="go" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}>Redeem for ${esc(k.name)}</button> <button type="button" class="danger" data-a="rwdel" data-id="${esc(r.id)}" aria-label="Delete reward ${esc(r.name)}">Delete</button></span></div>`).join('')||'<p class="note">None yet. Add one, for example "Park trip, 30 coins".</p>'}
+  ${P.rewards.map(r=>`<div class="next-item"><span>${esc(r.e)} <b>${esc(r.name)}</b> · ${coinIco} ${r.price}</span><span><button type="button" class="go" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}>Redeem for ${esc(k.name)}</button> <button type="button" class="danger" data-a="rwdel" data-id="${esc(r.id)}" aria-label="Delete reward ${esc(r.name)}">Delete</button></span></div>`).join('')||'<p class="note">None yet. Add one, for example "Park trip, 30 coins".</p>'}
   <p><label for="rwName">Reward name</label><br><input class="nm" id="rwName" maxlength="30" placeholder="Park trip"></p>
   <p><label for="rwEmoji">Emoji</label><br><input class="nm" id="rwEmoji" maxlength="8" placeholder="🛝"></p>
   <p><label for="rwPrice">Price in coins</label><br><input class="nm" id="rwPrice" type="number" inputmode="numeric" min="1" max="100000" placeholder="30"></p>
   <button type="button" class="go" data-a="rwadd">+ Add reward</button></div>
- <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Each item pays once a day.</p></div>
+ ${ownPanelHtml()}
+ <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing pays every time one is finished. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
  ${coinSummaryHtml(k)}`;
 }
 
@@ -2273,7 +2587,13 @@ function rParent(){
    <p><label><input type="checkbox" id="vcoin" ${VS.coinSay?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Say coin messages aloud</label></p>
    <div class="row" style="justify-content:flex-start"><button type="button" class="big go" data-a="vtest">Test voice</button><button type="button" class="spk" data-a="stopsp">⏹ Stop</button></div>
    <p id="vmsg" class="note"></p>
-  </div>${listenSettingsHtml()}`;
+  </div>
+  <h2>Tracing tips for ${esc(k.name)}</h2>
+  <div class="panel"><p><label for="traceTips"><b>Tracing tips</b></label><br><select id="traceTips" style="font-size:1.1rem;min-height:56px;width:100%;border-radius:14px">
+   ${[['short','Short: a few words for each stroke'],['full','Full: the whole sentence'],['off','Off: no spoken or written tips']].map(([v,t])=>`<option value="${v}" ${k.traceTips===v?'selected':''}>${t}</option>`).join('')}</select></p>
+   <p class="note">The Hear how button gives the full tip at any setting.</p>
+   <p><label for="patience"><b>Patience mode</b></label><br><select id="patience" style="font-size:1.1rem;min-height:56px;width:100%;border-radius:14px">
+   ${[['relaxed','Relaxed: a touch is taken at once and stops the voice'],['strict','Strict: wait for the instruction to finish']].map(([v,t])=>`<option value="${v}" ${k.patience===v?'selected':''}>${t}</option>`).join('')}</select></p></div>${listenSettingsHtml()}`;
  }
  if(pt==='backup'){
   const snaps=getSnapshots(),copies=readCopies(CORRUPTKEY);
@@ -2281,6 +2601,7 @@ function rParent(){
   <div class="warn-note"><b>Important (Safari):</b> Progress is stored only in this browser on this device. Safari may delete stored site data after <b>7 days without a visit</b>. Download a dated backup file regularly.</div>
   <div class="panel">
    <h3>1. Save a backup</h3>
+   ${OWN.length?`<p><label><input type="checkbox" id="bkPics" ${U.bkPics?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Include my own pictures (${OWN.length}, about ${ownKb()} KB)</label></p>`:''}
    <div class="row" style="justify-content:flex-start">
     <button type="button" class="big go" data-a="bkdl">⬇️ Download dated backup file</button>
     <button type="button" data-a="bkshow">Show backup text</button>
@@ -2372,6 +2693,7 @@ function go(opts){
  const sn=SUB_TABS[U.section]?subnavHtml(U.section):'';
  const fn=PAGE_RENDERERS[pk]||rToday;
  main.innerHTML=sn+fn();
+ if(LOCK.on&&(LOCK.page!==pk||!strictOn()))releaseLock();
  if(pk==='trace')trMountCanvas();
  else{trStopDemo();trStopPulse();}
  if(U.section==='parent'&&U.parentTab==='voice')fillVoiceSelect();
@@ -2395,11 +2717,18 @@ document.addEventListener('pointerdown',e=>{
  const cv=e.target.closest&&e.target.closest('#trCanvas');
  if(!cv||activePageKey()!=='trace')return;
  unlockAudio();
+ // Strict mode: nothing is drawn or reset, and the voice carries on
+ if(LOCK.on){e.preventDefault();TR.nagged=true;lockNudge();return;}
  if(TR.activePtrId!==null){
   if(e.pointerType==='pen'&&TR.activePtrType!=='pen'){TR.activePtrId=e.pointerId;TR.activePtrType='pen';}
   else return;
  }
- trStopDemo();e.preventDefault();
+ // A touch is always taken at once: stop the talking and any demo, never wait for them
+ stopSpeech();
+ const demoing=!!TR.demoPos;trStopDemo();if(demoing)trRenderCanvas();
+ e.preventDefault();
+ // Keep the pad position for the whole stroke: the banner above can change height while drawing
+ TR.rect=null;TR.rect=cv.getBoundingClientRect();
  try{cv.setPointerCapture(e.pointerId);}catch(err){}
  const pt=trCanvasPoint(cv,e),isMulti=trIsMulti();
  if(U.trMode==='lines'){TR.activePtrId=e.pointerId;TR.activePtrType=e.pointerType||'touch';TR.activeFree=[pt];trRenderCanvas();return;}
@@ -2407,7 +2736,7 @@ document.addEventListener('pointerdown',e=>{
  const act=TR.strokes[TR.step];if(!act)return;
  if(act.dot){
   if(trDist(pt,act.pts[0])<=(isMulti?40:54))trCompleteStroke();
-  else{TR.hintMsg='Tap right on the glowing dot!';trChime('nudge');trUpdateBannerDOM();trRenderCanvas();speak('Tap the glowing dot.');}
+  else{TR.hintMsg='Tap right on the glowing dot!';trChime('nudge');trUpdateBannerDOM();trRenderCanvas();if(trTips()!=='off')speak('Tap the dot.');}
   return;
  }
  const startPt=TR.curIdx>1?act.pts[TR.curIdx]:act.pts[0],dStart=trDist(pt,startPt),dZero=trDist(pt,act.pts[0]),startTol=isMulti?38:52;
@@ -2419,26 +2748,21 @@ document.addEventListener('pointerdown',e=>{
  if(dStart<=startTol||dZero<=startTol||nearEarly>=0){
   TR.activePtrId=e.pointerId;TR.activePtrType=e.pointerType||'touch';
   if(nearEarly>TR.curIdx)TR.curIdx=nearEarly;
-  TR.trail=[pt];TR.hintMsg='';trUpdateBannerDOM();trRenderCanvas();
+  trBeginAttempt(pt);TR.trail=[pt];TR.hintMsg='';trUpdateBannerDOM();trRenderCanvas();
  }else{
-  TR.hintMsg=`Start on the ${act.cname} dot (${act.strokeNum})!`;trChime('nudge');trUpdateBannerDOM();trRenderCanvas();speak(`Start on the ${act.cname} dot.`);
+  TR.hintMsg=`Start on the ${act.cname} dot (${act.strokeNum})!`;trChime('nudge');trUpdateBannerDOM();trRenderCanvas();
+  if(trTips()!=='off')speak(trTips()==='full'?`Start on the ${act.cname} dot.`:`${act.cname} dot.`);
  }
 },{passive:false});
 document.addEventListener('pointermove',e=>{
  if(TR.activePtrId===null||e.pointerId!==TR.activePtrId)return;
  const cv=$('#trCanvas');if(!cv)return;e.preventDefault();
- const pt=trCanvasPoint(cv,e),isMulti=trIsMulti();
- if(U.trMode==='lines'){if(TR.activeFree){TR.activeFree.push(pt);trRenderCanvas();}return;}
+ // Pencil and fast fingers report several positions per event
+ const merged=e.getCoalescedEvents?e.getCoalescedEvents():[];
+ const points=(merged.length?merged:[e]).map(ev=>trCanvasPoint(cv,ev));
+ if(U.trMode==='lines'){if(TR.activeFree){TR.activeFree.push(...points);trRenderCanvas();}return;}
  if(TR.done)return;
- const act=TR.strokes[TR.step];if(!act||act.dot)return;
- TR.trail.push(pt);
- const len=act.pts.length,trackTol=isMulti?40:54,maxLook=Math.min(len-1,TR.curIdx+Math.max(10,Math.floor(len*0.42)));
- let bestIdx=TR.curIdx,bestD=trackTol+1;
- for(let i=TR.curIdx;i<=maxLook;i++){const d=trDist(pt,act.pts[i]);if(d<bestD){bestD=d;bestIdx=i;}}
- if(bestD<=trackTol&&bestIdx>=TR.curIdx)TR.curIdx=bestIdx;
- if(TR.curIdx>=len-2||(TR.curIdx>=Math.floor(len*0.80)&&trDist(pt,act.pts[len-1])<=trackTol*0.85)){
-  TR.activePtrId=null;TR.activePtrType='';trCompleteStroke();return;
- }
+ for(const pt of points)if(trFeed(pt)){TR.activePtrId=null;TR.activePtrType='';trCompleteStroke();return;}
  trRenderCanvas();
 },{passive:false});
 function trEndPointer(e){
@@ -2446,8 +2770,14 @@ function trEndPointer(e){
  TR.activePtrId=null;TR.activePtrType='';
  if(U.trMode==='lines'){if(TR.activeFree&&TR.activeFree.length){TR.freePaths.push(TR.activeFree);TR.activeFree=null;}trRenderCanvas();return;}
  if(!TR.done&&TR.strokes[TR.step]){
-  const act=TR.strokes[TR.step];
-  if(TR.curIdx>=Math.floor(act.pts.length*0.78)){trCompleteStroke();return;}
+  const act=TR.strokes[TR.step],cv=$('#trCanvas');
+  // The lift-off point is part of a quick flick
+  if(!act.dot&&cv&&e&&e.type==='pointerup'&&e.clientX!==undefined&&trFeed(trCanvasPoint(cv,e),true)){trCompleteStroke();return;}
+  if(!act.dot&&!trAttemptClean(act)){
+   TR.curIdx=TR.att.start;TR.att=null;TR.trail=[];TR.hintMsg='Follow the dots from the colored one.';
+   trChime('nudge');trUpdateBannerDOM();trRenderCanvas();return;
+  }
+  if(!act.dot&&TR.curIdx>=Math.floor(act.pts.length*0.78)){trCompleteStroke();return;}
   if(TR.curIdx>1){TR.hintMsg='Nice start! Keep tracing to the red stop dot.';trUpdateBannerDOM();}
   TR.trail=[];trRenderCanvas();
  }
@@ -2456,10 +2786,16 @@ document.addEventListener('pointerup',trEndPointer);
 document.addEventListener('pointercancel',trEndPointer);
 
 /* ---- Click handler ---- */
+const KEEP_TALKING=['lull','bttimer','btfull']; // bedtime comfort controls must not end the story
 document.addEventListener('click',async e=>{
  const el=e.target.closest&&e.target.closest('[data-a]');if(!el)return;
  const a=el.dataset.a,d=el.dataset;
  if(!MODAL)U._lastClicked=focusSelectorOf(el);
+ // Strict mode: this button is waiting for the question to finish
+ if(LOCK.on&&GATED.includes(a)){lockNudge();return;}
+ // A tap stops the talking. Buttons that speak start their own speech below.
+ // While the microphone is on nothing is being said, and stopping would drop what was heard.
+ if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
  switch(a){
  /* modal */
  case 'mclose':closeModal();break;
@@ -2500,13 +2836,17 @@ document.addEventListener('click',async e=>{
  case 'gear':openParentGate();break;
  case 'shop':navigate('shop');break;
  case 'buy':{
-  const it=SHOP_ITEMS.find(x=>x.id===d.id),k=kid();
+  const it=findItem(d.id),k=kid();
   if(!it||k.owned.includes(it.id)||k.coins<it.price)break;
-  openConfirm({title:`Buy ${it.e}?`,message:`It costs ${it.price} coins. You have ${k.coins}.`,confirmLabel:'Buy',onConfirm:()=>{
-   if(!k.owned.includes(it.id)&&spendCoins(k,it.price,`Shop: ${it.e}`)){k.owned.push(it.id);save();go();toast(`${it.e} is yours!`);}
+  const what=it.e||it.name;
+  openConfirm({title:`Buy ${what}?`,message:`It costs ${it.price} coins. You have ${k.coins}.`,confirmLabel:'Buy',onConfirm:()=>{
+   if(!k.owned.includes(it.id)&&spendCoins(k,it.price,`Shop: ${what}`)){k.owned.push(it.id);save();go();toast(`${what} is yours!`);}
   }});
   break;
  }
+ case 'stheme':U.stheme=d.k;go();break;
+ case 'ownadd':await addOwnSticker();break;
+ case 'owndel':deleteOwnSticker(d.id);break;
  case 'useav':{const it=SHOP_ITEMS.find(x=>x.id===d.id),k=kid();if(it&&it.kind==='avatar'&&k.owned.includes(it.id)){k.av=it.e;save();go();}break;}
  case 'redeem':{
   if(U.section==='parent')redeemReward(d.id);
@@ -2537,7 +2877,7 @@ document.addEventListener('click',async e=>{
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
   kidChanged();
   if(activePageKey()==='trace')trBuildScene();
-  save();go();if(activePageKey()==='trace')autoSpeak(trIntroSpeech());break;
+  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);break;
  case 'defhand':{
   const target=d.i!==undefined?P.kids[+d.i]:kid();
   target.hand=d.v==='left'?'left':'right';target.handSet=true;
@@ -2559,7 +2899,7 @@ document.addEventListener('click',async e=>{
  }
  /* speech */
  case 'vtest':speakSentences('Hello. This is how I sound. Snake. Sun. Sock.');break;
- case 'say':speak(d.t);break;
+ case 'say':gate(String(d.t).length>140?splitSentences(d.t).flatMap((x,i)=>i?[220,x]:[x]):[d.t]);break;
  case 'listen':speakSentences(d.k==='start'?START_TEXT:TIPS[d.k]);break;
  case 'slow':speakSeq(slowParts(d.w));break;
  case 'sayword':speak(d.w);break;
@@ -2629,9 +2969,9 @@ document.addEventListener('click',async e=>{
  case 'bttimer':setSleepTimer(+d.m);go();break;
  case 'btfull':U.btFull=!U.btFull;go();break;
  /* tracing */
- case 'trlv':U.trLv=+d.n;U.trGrp=1;U.trSel=trItemsInGroup(U.trLv,1)[0];trBuildScene();go();autoSpeak(trIntroSpeech());break;
- case 'trgrp':U.trGrp=+d.n;U.trSel=trItemsInGroup(U.trLv,U.trGrp)[0];trBuildScene();go();autoSpeak(trIntroSpeech());break;
- case 'trsel':U.trSel=d.v;trBuildScene();go();autoSpeak(trIntroSpeech());break;
+ case 'trlv':U.trLv=+d.n;U.trGrp=1;U.trSel=trItemsInGroup(U.trLv,1)[0];trBuildScene();go();gate(trIntroSpeech(),true);break;
+ case 'trgrp':U.trGrp=+d.n;U.trSel=trItemsInGroup(U.trLv,U.trGrp)[0];trBuildScene();go();gate(trIntroSpeech(),true);break;
+ case 'trsel':U.trSel=d.v;trBuildScene();go();gate(trIntroSpeech(),true);break;
  case 'trmode':U.trMode=d.v;TR.activePtrId=null;TR.trail=[];TR.curIdx=0;TR.hintMsg='';go();break;
  case 'trhand':U.trHand=d.v==='left'?'left':'right';U.trLhBar=(U.trHand==='left');trBuildScene();go();speak(U.trHand==='left'?'Left hand mode. Buttons moved to the right side.':'Right hand mode. Buttons moved to the left side.');break;
  case 'trsavedef':kid().hand=U.trHand;kid().handSet=true;save();go();toast(`${kid().name}'s default: ${U.trHand} hand`,false);break;
@@ -2639,17 +2979,16 @@ document.addEventListener('click',async e=>{
  case 'trink':U.trInk=d.v;trRenderCanvas();go();break;
  case 'trtonum':{const n=+d.n;U.nmMode=n<=10?'0-10':'11-20';U.nmSel=n;U.nmLit={};navigate('maths','numbers');autoSpeak(numCountParts(n));break;}
  case 'trhear':
-  if(U.trMode==='lines'){speak(U.trLv<3?TRACE_GLYPHS[U.trSel].cue:U.trLv===3?`Write the word ${U.trSel}.`:`Write the number ${NUMBER_WORDS[trNumObj(U.trSel).n]}.`);}
-  else if(TR.done)speakSeq(trIntroSpeech());
-  else speakSeq(trStepSpeech(TR.step));
+  if(U.trMode==='lines'){gate([U.trLv<3?TRACE_GLYPHS[U.trSel].cue:U.trLv===3?`Write the word ${U.trSel}.`:`Write the number ${NUMBER_WORDS[trNumObj(U.trSel).n]}.`]);}
+  else gate(trHearHow());
   break;
  case 'trword':
-  if(U.trLv===3){const sw=trSightObj(U.trSel);speakSeq([{t:U.trSel,r:.7},450,U.trSel,450,sw.s]);}
-  else if(U.trLv===4)speakSeq(numCountParts(trNumObj(U.trSel).n));
-  else{const gl=TRACE_GLYPHS[U.trSel];speakSeq([{t:gl.kw,r:.65},450,gl.kw]);}
+  if(U.trLv===3){const sw=trSightObj(U.trSel);gate([{t:U.trSel,r:.7},450,U.trSel,450,sw.s]);}
+  else if(U.trLv===4)gate(numCountParts(trNumObj(U.trSel).n));
+  else{const gl=TRACE_GLYPHS[U.trSel];gate([{t:gl.kw,r:.65},450,gl.kw]);}
   break;
- case 'trspell':if(U.trLv===3)speakSeq([U.trSel.split('').map(c=>c.toUpperCase()).join(', '),500,U.trSel]);break;
- case 'trjump':{const ci=+d.ci,idx=TR.strokes.findIndex(s=>s.ci===ci);if(idx>=0){trStopDemo();TR.done=false;TR.step=idx;TR.curIdx=0;TR.trail=[];TR.hintMsg='';delete TR.letterDone[ci];trUpdateBannerDOM();trRenderCanvas();autoSpeak(trStepSpeech(idx));}break;}
+ case 'trspell':if(U.trLv===3)gate([U.trSel.split('').map(c=>c.toUpperCase()).join(', '),500,U.trSel]);break;
+ case 'trjump':{const ci=+d.ci,idx=TR.strokes.findIndex(s=>s.ci===ci);if(idx>=0){trStopDemo();TR.done=false;TR.step=idx;TR.curIdx=0;TR.trail=[];TR.hintMsg='';delete TR.letterDone[ci];trUpdateBannerDOM();trRenderCanvas();gate(trStepSpeech(idx),true);}break;}
  case 'trundo':
   trStopDemo();
   if(U.trMode==='lines'){TR.freePaths.pop();trRenderCanvas();}
@@ -2659,7 +2998,7 @@ document.addEventListener('click',async e=>{
   break;
  case 'trclear':trStopDemo();trBuildScene();go();break;
  case 'trnext':trAdvanceNext();break;
- case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');earnCoins('tracing',TR.key);const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);break;}
+ case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');payTracing();const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);break;}
  /* numbers */
  case 'nmmode':stopSpeech();U.nmMode=d.v;U.nmLit={};U.nmTensLit=-1;if(d.v==='cmp'&&!U.nmCmp)newCmpRound();if(d.v==='cnt'&&!U.nmCnt)newCntRound();go();break;
  case 'nmsel':stopSpeech();U.nmSel=+d.n;U.nmLit={};go();autoSpeak(numCountParts(U.nmSel));break;
@@ -2696,8 +3035,8 @@ document.addEventListener('click',async e=>{
  case 'cntans':{const g=U.nmCnt;if(!g||g.done)break;const v=+d.v;g.pick=v;if(v===g.n){g.done=true;recordPractice(`cnt:${g.n}`,'play');const earned=awardStar(`cnt:${g.n}`);earnCoins('mathRound',`cnt:${g.n}`);go();cheer(`Yes! There are ${NUMBER_WORDS[g.n]} ${g.nm}!`,earned);}else{go();gentle();}break;}
  case 'cntnew':newCntRound();go();break;
  /* math */
- case 'mathlv':stopSpeech();U.mathLv=+d.n;U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();autoSpeak([U.mathProb.spoken]);break;
- case 'mathsay':if(U.mathProb)speak(U.mathProb.spoken);break;
+ case 'mathlv':stopSpeech();U.mathLv=+d.n;U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();gate([U.mathProb.spoken],true);break;
+ case 'mathsay':if(U.mathProb)gate([U.mathProb.spoken]);break;
  case 'mathhint':U.mathHint=!U.mathHint;go();break;
  case 'mathview':U.mathView=d.v;U.mathHint=true;go();break;
  case 'mathans':{
@@ -2712,7 +3051,7 @@ document.addEventListener('click',async e=>{
   }else{go();gentle();}
   break;
  }
- case 'mathnext':stopSpeech();U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();autoSpeak([U.mathProb.spoken]);break;
+ case 'mathnext':stopSpeech();U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();gate([U.mathProb.spoken],true);break;
  /* read */
  case 'story':U.story=d.id;U.turn=false;U.sp=null;RD.id=null;Object.keys(U.storyOrder).forEach(k=>{if(k.startsWith(d.id+':'))delete U.storyOrder[k];});go({focusHeading:true});window.scrollTo(0,0);break;
  case 'sback':stopSpeech();U.story=null;U.turn=false;go({focusHeading:true});break;
@@ -2739,7 +3078,7 @@ document.addEventListener('click',async e=>{
  case 'rdreset':{const l=kid().listen;l.right=0;l.wrong=0;save();go();break;}
  /* games */
  case 'game':U.G=null;startGame(d.k);break;
- case 'gsay':if(U.G)speakSeq(U.G.say);break;
+ case 'gsay':if(U.G)gate(U.G.say);break;
  case 'gnext':startGame(U.gm);break;
  case 'gans':{
   const G=U.G;if(G.done)break;const c=G.choices[+d.i];
@@ -2749,15 +3088,15 @@ document.addEventListener('click',async e=>{
  }
  /* backup & reset */
  case 'bkdl':{
-  const payload=JSON.stringify(Object.assign({exportedAt:todayStr()},P),null,2);
+  const payload=backupText(2);
   downloadText(`read-together-backup-${todayStr()}.json`,payload);
   const m=$('#bkmsg');if(m)m.textContent=`Downloaded read-together-backup-${todayStr()}.json.`;
   toast('Backup downloaded!',false);
   break;
  }
- case 'bkshow':U.bk=JSON.stringify(Object.assign({exportedAt:todayStr()},P),null,2);$('#bk').value=U.bk;break;
+ case 'bkshow':U.bk=backupText(2);$('#bk').value=U.bk;break;
  case 'bkcopy':{
-  const t=$('#bk');if(!t.value){U.bk=JSON.stringify(Object.assign({exportedAt:todayStr()},P));t.value=U.bk;}
+  const t=$('#bk');if(!t.value){U.bk=backupText();t.value=U.bk;}
   t.select();let ok=false;try{if(navigator.clipboard){await navigator.clipboard.writeText(t.value);ok=true;}}catch(err){}
   if(!ok){try{ok=document.execCommand('copy');}catch(err){}}
   const m=$('#bkmsg');if(m)m.textContent=ok?'Copied.':'Select the text and copy it by hand.';break;
@@ -2797,7 +3136,10 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;if(!t)return;
  if(t.id==='vsel'){VS.voice=t.value;saveVS();loadVoices();speakSeq(['Hello. This is how I sound.']);}
- if(t.id==='trLhBar'){U.trLhBar=t.checked;trBuildScene();go();autoSpeak(trStepSpeech(TR.step));}
+ if(t.id==='trLhBar'){U.trLhBar=t.checked;trBuildScene();go();gate(trStepSpeech(TR.step),true);}
+ if(t.id==='bkPics'){U.bkPics=t.checked;U.bk='';const b=$('#bk');if(b)b.value='';}
+ if(t.id==='traceTips'&&hasKid()){kid().traceTips=TRACE_TIPS.includes(t.value)?t.value:'short';save();}
+ if(t.id==='patience'&&hasKid()){kid().patience=PATIENCE.includes(t.value)?t.value:'relaxed';releaseLock();save();}
  if(t.id==='trGhost'){U.trGhost=t.checked;trRenderCanvas();}
  if(t.id==='trSize'){U.trSize=+t.value||1;const sp=t.nextElementSibling;if(sp)sp.textContent=U.trSize<=0.8?'Fine':U.trSize>=1.3?'Thick':'Med';trRenderCanvas();}
  if(t.id==='bkFile'&&t.files&&t.files[0]){
@@ -2842,6 +3184,7 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location
 
 /* ---- Initial route from hash ---- */
 redirectOldHash();
+ownLoad().then(list=>{OWN=list;if(list.length&&(activePageKey()==='shop'||activePageKey()==='parent'))go();}).catch(()=>{});
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}

@@ -1,5 +1,6 @@
 :root{--bg:#fff8ec;--ink:#26243a;--card:#ffffff;--line:#e8dcc8;--good:#1b7a42;--soft:#fff0d6;--bad:#c92a2a;
 --c1:#c2410c;--c2:#945a00;--c3:#217534;--c4:#1565b8;--c5:#9c36b5;--c6:#b82458;--c7:#0a6f82;--c8:#5f3dc4;--c9:#7a4e32;--c10:#087f5b;
+--gold-shine:#fffbe6;--gold-hi:#ffe066;--gold:#f5b301;--gold-rim:#9a6700;--gold-mark:#6b4700;--gold-soft:#fff3bf;
 --font:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -253,10 +254,32 @@ ul{padding-left:1.3em}
 @keyframes rdpulse{50%{transform:scale(1.04)}}
 
 /* ---- Coins ---- */
-.kids button.coins{font-weight:700;background:#fff3bf;border-color:var(--c2)}
-.coin-pop{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff3bf;border:5px solid var(--c2);border-radius:30px;padding:12px 24px;font-size:1.3rem;font-weight:800;z-index:121;pointer-events:none;max-width:92vw;text-align:center;animation:coinpop .5s ease both}
+.gcoin{display:inline-flex;flex:none;align-items:center;justify-content:center;width:1.15em;height:1.15em;vertical-align:-.2em;border-radius:50%;border:.12em solid var(--gold-rim);background:radial-gradient(circle at 32% 28%,var(--gold-shine) 0 10%,var(--gold-hi) 28%,var(--gold) 72%,var(--gold-rim) 100%);box-shadow:inset 0 0 0 .08em var(--gold-hi)}
+.gcoin::before{content:"¢";font-size:.68em;font-weight:900;line-height:1;color:var(--gold-mark)}
+.kids button.coins{font-weight:700;background:var(--gold-soft);border-color:var(--gold-rim)}
+.coin-pop{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--gold-soft);border:5px solid var(--gold-rim);border-radius:30px;padding:12px 24px;font-size:1.3rem;font-weight:800;z-index:121;pointer-events:none;max-width:92vw;text-align:center;animation:coinpop .5s ease both}
+.coin-pop .gcoin{width:1.6em;height:1.6em;font-size:1.25em;animation:coinspin .8s ease both}
+@keyframes coinspin{from{transform:rotateY(0)}to{transform:rotateY(720deg)}}
 @keyframes coinpop{0%{transform:translate(-50%,40px) scale(.6);opacity:0}70%{transform:translate(-50%,-6px) scale(1.06);opacity:1}100%{transform:translate(-50%,0) scale(1)}}
 .stickers{font-size:2.4rem;margin:0}
+.tr-lock{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;font-size:1.5rem}
+.tr-lock[hidden]{display:none}
+.tr-pad-wrap.locked canvas{opacity:.35}
+.tr-ear{font-size:3.5rem;line-height:1}
+.tr-bar{display:block;width:60%;max-width:280px;height:12px;border-radius:999px;background:#e9ecef;overflow:hidden}
+.tr-bar i{display:block;height:100%;background:#74c0fc;animation:lockfill linear both}
+@keyframes lockfill{from{width:0}to{width:100%}}
+.lock-pill,.lock-go{position:fixed;left:50%;transform:translateX(-50%);z-index:120;pointer-events:none;font-weight:800;border-radius:30px;border:5px solid var(--c4);background:#d0ebff;padding:10px 24px}
+.lock-pill{bottom:24px;font-size:1.3rem}
+.lock-go{top:40%;font-size:3rem;border-color:var(--good);background:#d3f9d8;animation:golock .4s ease both}
+@keyframes golock{from{transform:translateX(-50%) scale(.6);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+body.waiting [data-a="qans"],body.waiting [data-a="gans"],body.waiting [data-a="mathans"],body.waiting [data-a="cntans"],body.waiting [data-a="cmpans"],body.waiting [data-a="trnext"],body.waiting [data-a="trundo"],body.waiting [data-a="trclear"],body.waiting [data-a="trdemo"],body.waiting [data-a="mathnext"],body.waiting [data-a="gnext"]{border-style:dashed;cursor:wait}
+@media (prefers-reduced-motion:reduce){.tr-bar{display:none}}
+.stk-svg svg{width:1.15em;height:1.15em;vertical-align:-.2em}
+.stk-img{width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.2em}
+.next-item .stk-img{width:48px;height:48px;vertical-align:middle}
+.vcard.special{border-color:var(--c2);border-width:5px}
+.stickers span[role="img"]{display:inline-block}
 .coin-log{list-style:none;padding:0;margin:6px 0;font-size:.95rem}
 .coin-log li{padding:4px 0;border-bottom:2px solid var(--line)}
 button:disabled{opacity:.55;cursor:default}
