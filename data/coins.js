@@ -5,6 +5,7 @@ const COIN_RULES={
  todayAll:{coins:3,why:'You finished all of Today!',label:'Finish all four Today steps (bonus)'},
  storyQuiz:{coins:2,why:'You finished the story.',label:'Finish a Read sentences story and its questions'},
  storyListen:{coins:2,why:'You finished the story.',label:'Finish a daytime or bedtime story'},
+ readAloud:{coins:2,why:'You read the story aloud.',label:'Read a whole story aloud (Interactive reading)'},
  gameRound:{coins:1,why:'You finished a game round.',label:'Finish a game round'},
  tracing:{coins:1,why:'You finished your tracing.',label:'Finish a tracing item'},
  mathRound:{coins:1,why:'You solved it.',label:'Finish a maths round'}

@@ -2,6 +2,10 @@
 
 A calm, parent-led early-reading, writing, maths, and story-time web app. It has **no build step**, no accounts, and no tracking.
 
+## Privacy
+
+Nothing leaves the device unless **Interactive reading** is turned on. That switch is off by default and sits in the Parent area. When it is on, the child's voice is sent to the browser maker's speech service (Google for Chrome, Apple for Safari) to turn it into text. The app itself stores no audio. It saves only counts (sentences and words read, and check-mode answers).
+
 ## How to use it
 
 - **GitHub Pages (recommended for iPad):** Open the published HTTPS URL in Safari.
@@ -30,6 +34,12 @@ Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhos
 3. Choose **Add to Home Screen**, then tap **Add**.
 4. Open the app once while online so `sw.js` caches all files for offline use.
 
+## Interactive reading
+
+For Read sentences only. A parent allows it for each child in **Parent area → Voice & reading**, then switches **Listen to me** on or off on the story page. The child taps the microphone and reads one line. Words turn green as they are recognised. Missed words get a soft highlight and one more try; after the second try the app says the word and lets the child move on. **That was right** always overrides. **Check mode** records how often the app judged correctly.
+
+It needs a browser with speech recognition (not Firefox), an https address (not a local file), and usually an internet connection. Recognition of young children's voices is often inaccurate, so treat the result as a hint.
+
 ## Coins and the shop
 
 Stars reward single items. **Coins reward finishing something.** The rules live in [data/coins.js](data/coins.js).
@@ -40,6 +50,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | All four Today steps in a day (bonus) | 3 |
 | A Read sentences story and all its questions | 2 |
 | A daytime or bedtime story (read to the end, or marked read) | 2 |
+| A whole story read aloud with Interactive reading | 2 |
 | A game round | 1 |
 | A tracing item | 1 |
 | A maths round | 1 |
@@ -57,7 +68,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts).
 - **Maths:** Numbers & counting (0–20, count by 10s, compare, count game) and Add & subtract within 10.
 - **Stories:** Two choices. **Daytime stories** are eight bright read-aloud stories with talk-about-it questions for the parent. **Bedtime stories** are slow and gentle, with night mode, optional lullabies, sleep timer, and dimmer. Old `#bedtime` links open Bedtime stories.
-- **Parent area (⚙️):** Parent guide (read aloud sentence by sentence), Progress & "What to teach next", Child profiles, Voice settings, Backup/restore, and Reset.
+- **Parent area (⚙️):** Parent guide (read aloud sentence by sentence), Progress & "What to teach next", Coins & rewards, Child profiles, Voice settings and Interactive reading, Backup/restore, and Reset.
 
 ## File structure
 

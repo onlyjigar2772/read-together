@@ -244,6 +244,14 @@ ul{padding-left:1.3em}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.toast{opacity:1}}
 
+/* ---- Interactive reading ---- */
+.sent.rd-now{border-left:8px solid var(--c4);padding-left:10px}
+.wchip.rd-ok{background:#d3f9d8;border-color:var(--good)}
+.wchip.rd-soft{background:#fff3bf;border-color:var(--c2);border-style:dashed}
+.rd-panel{text-align:center}
+.rd-mic[aria-pressed="true"]{outline:5px solid var(--c4);outline-offset:3px;animation:rdpulse 1.2s ease-in-out infinite}
+@keyframes rdpulse{50%{transform:scale(1.04)}}
+
 /* ---- Coins ---- */
 .kids button.coins{font-weight:700;background:#fff3bf;border-color:var(--c2)}
 .coin-pop{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff3bf;border:5px solid var(--c2);border-radius:30px;padding:12px 24px;font-size:1.3rem;font-weight:800;z-index:121;pointer-events:none;max-width:92vw;text-align:center;animation:coinpop .5s ease both}

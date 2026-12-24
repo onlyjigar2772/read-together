@@ -38,6 +38,8 @@ function addDaysStr(str,delta){
 }
 
 /* ---- Progress state & data safety (versioned v2 + snapshot before migrate/restore) ---- */
+/* Interactive reading: allowed = parent switch, on = switch on the reading page */
+function defListen(){return {allowed:false,on:false,check:false,sentences:0,words:0,right:0,wrong:0};}
 function mk(n,a,h){
  const hand=(h==='left'||h==='right')?h:'';
  return {
@@ -62,7 +64,8 @@ function mk(n,a,h){
   coinCap:COIN_DAILY_CAP,
   coinDay:{},
   coinLog:[],
-  owned:[]
+  owned:[],
+  listen:defListen()
  };
 }
 function normObj(v){return (v&&typeof v==='object'&&!Array.isArray(v))?v:{};}
@@ -88,6 +91,8 @@ function normKid(k){
  k.hand=(k.handSet!==false&&(k.hand==='left'||k.hand==='right'))?k.hand:'';
  k.handSet=!!k.hand;
  normCoins(k);
+ const l=normObj(k.listen),n=v=>toInt(v,0,1000000,0);
+ k.listen={allowed:l.allowed===true,on:l.on===true,check:l.check===true,sentences:n(l.sentences),words:n(l.words),right:n(l.right),wrong:n(l.wrong)};
  return k;
 }
 const toInt=(v,min,max,dflt)=>{const n=Math.floor(Number(v));return Number.isFinite(n)?Math.min(max,Math.max(min,n)):dflt;};
@@ -158,6 +163,7 @@ function validateBackupObj(j){
     av:k.av,
     stars:k.stars,
     coins:k.coins,
+    mic:k.listen.allowed,
     sounds:Object.keys(k.sounds).length,
     tricky:Object.values(k.tricky).filter(x=>x==='k').length,
     stories:Object.keys(k.stories).length,
@@ -426,9 +432,10 @@ function splitSentences(text){
 }
 
 let TOK=0;
+let RD={id:null,rec:null,timer:null}; // interactive reading, see below
 function say1(text,rate,pitch){
  return new Promise(res=>{
-  if(!SS||!text){res();return;}
+  if(!SS||!text||RD.rec){res();return;}
   const u=new SpeechSynthesisUtterance(text);
   u.lang='en-US';if(VOICE){u.voice=VOICE;u.lang=VOICE.lang;}
   u.rate=Math.min(2,Math.max(.1,rate||VS.rate));u.pitch=pitch||1.05;
@@ -440,6 +447,7 @@ function say1(text,rate,pitch){
  });
 }
 async function speakSeq(parts){
+ stopListening();
  const my=++TOK;
  if(!SS)return false;
  speechSynthesis.cancel();
@@ -459,6 +467,7 @@ function speakSentences(text){
 }
 const speak=t=>t&&t.length>140?speakSentences(t):speakSeq([t]);
 function stopSpeech(){
+ stopListening();
  TOK++;
  if(SS)speechSynthesis.cancel();
  document.querySelectorAll('.wchip.hl,.hl-bed').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
@@ -672,7 +681,7 @@ function openBackupPreview(rawText){
   return;
  }
  const listHtml=m.kids.length
-  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · 🪙 ${k.coins} coins · ${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
+  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · 🪙 ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
  showModal({
   title:'Preview backup before restoring',
@@ -863,6 +872,7 @@ function decodable(w,set){return w.split('').every(c=>set.has(c));}
 
 /* ---- Call after the current child (or their name) changes ---- */
 function kidChanged(){
+ stopListening();
  syncHand();
  U.mathProb=null;U.mathSel=null;U.mathOk=false;
 }
@@ -1096,7 +1106,8 @@ function rRead(){
  if(!U.story)return `<h2>Read sentences</h2>${tip('read')}`+[1,2,3,4,5].map(lv=>`<h3>Level ${lv} <span class="note">${LEVEL_NOTE[lv]}</span></h3><div class="grid">${STORIES.filter(s=>s.lv===lv).map(s=>`<button type="button" class="vcard" data-a="story" data-id="${s.id}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span>${'⭐'.repeat(Math.min(3,kid().stories[s.id]||0))}</span></button>`).join('')}</div>`).join('');
  const s=STORIES.find(x=>x.id===U.story);
  let n=0;
- const sents=s.s.map(line=>`<p class="sent">${line.split(' ').map(tok=>{const m=tok.match(/^(["“]*)(.*?)([.,!?"”]*)$/);const w=cleanW(m[2]);const html=`${m[1]?`<span class="punct lead">${esc(m[1])}</span>`:''}<button type="button" class="wchip" data-a="wchip" data-w="${esc(w)}" data-n="${n}" id="wc${n}" aria-label="${esc(m[2])}">${esc(m[2])}</button><span class="punct">${esc(m[3])}</span>`;n++;return html;}).join(' ')}</p>`).join('');
+ const rd=listenActive()?readingState(s):null;
+ const sents=s.s.map((line,li)=>`<p class="sent${rd&&li===rd.i?' rd-now':''}">${line.split(' ').map(tok=>{const m=tok.match(/^(["“]*)(.*?)([.,!?"”]*)$/);const w=cleanW(m[2]);const html=`${m[1]?`<span class="punct lead">${esc(m[1])}</span>`:''}<button type="button" class="wchip${rd&&li===rd.i&&rd.status[n-rd.first[li]]?' rd-'+rd.status[n-rd.first[li]]:''}" data-a="wchip" data-w="${esc(w)}" data-n="${n}" id="wc${n}" aria-label="${esc(m[2])}">${esc(m[2])}</button><span class="punct">${esc(m[3])}</span>`;n++;return html;}).join(' ')}</p>`).join('');
  const qHtml=s.q.map((q,qi)=>{
   const order=getShuffledQuizOrder(s.id,qi,q.a.length);
   return `<div class="panel"><p style="font-size:1.4rem"><b>${esc(q.q)}</b> ${spk(q.q,'Hear the question')}</p><div class="row">${order.map(ai=>{const a=q.a[ai];return `<button type="button" class="ans" data-a="qans" data-q="${qi}" data-i="${ai}" aria-label="${esc(a[1])}">${a[0]}</button>`;}).join('')}</div></div>`;
@@ -1104,9 +1115,10 @@ function rRead(){
  return `<h2><button type="button" data-a="sback" aria-label="Back to the story list">◀</button> ${s.e} ${esc(s.t)}</h2>
  <p class="note">Level ${s.lv}. ${LEVEL_NOTE[s.lv]}.</p>
  <div class="panel">${sents}
- <div class="row">${U.turn?`<button type="button" class="big go" data-a="readit">Read it! ⭐</button><button type="button" data-a="turnoff">Back to help</button><p class="note">Your turn: no audio help. When the child has read it, the parent taps Read it.</p>`:`<button type="button" class="big go" data-a="readme">🔊 Read to me</button><button type="button" class="big alt" data-a="turnon">Your turn</button><button type="button" class="spk" data-a="slowtog" aria-pressed="${!!U.slow}">🐢 Slow words: ${U.slow?'on':'off'}</button><button type="button" class="spk" data-a="stopsp" aria-label="Stop the voice">⏹</button>`}</div></div>${qHtml}`;
+ <div class="row">${U.turn?`<button type="button" class="big go" data-a="readit">Read it! ⭐</button><button type="button" data-a="turnoff">Back to help</button><p class="note">Your turn: no audio help. When the child has read it, the parent taps Read it.</p>`:`<button type="button" class="big go" data-a="readme">🔊 Read to me</button><button type="button" class="big alt" data-a="turnon">Your turn</button><button type="button" class="spk" data-a="slowtog" aria-pressed="${!!U.slow}">🐢 Slow words: ${U.slow?'on':'off'}</button><button type="button" class="spk" data-a="stopsp" aria-label="Stop the voice">⏹</button>`}</div></div>${listenPanelHtml(s,rd)}${qHtml}`;
 }
 async function readToMe(){
+ stopListening();
  const my=++TOK;if(SS)speechSynthesis.cancel();await sleep(80);
  const chips=[...document.querySelectorAll('.wchip')];
  for(let i=0;i<chips.length;i++){
@@ -1118,6 +1130,173 @@ async function readToMe(){
  }
  chips.forEach(c=>c.classList.remove('hl'));
  if(SS&&my===TOK&&chips.length&&U.story){storyProgress(U.story).read=true;checkStoryDone(U.story);}
+}
+
+/* ---- Interactive reading (Read sentences only) ---- */
+const LISTEN_MS=8000,MAX_TRIES=2;
+function speechClass(){return window.SpeechRecognition||window.webkitSpeechRecognition||null;}
+/* '' when the microphone can be used, otherwise the reason it cannot */
+function listenBlocker(){
+ if(!speechClass())return 'This browser cannot turn speech into text. Try Safari or Chrome.';
+ if(location.protocol==='file:'||window.isSecureContext===false)return 'The microphone needs the https web address. It does not work when the page is opened as a file.';
+ return '';
+}
+function listenActive(){return hasKid()&&kid().listen.allowed&&kid().listen.on&&!listenBlocker();}
+
+/* Matching is pure: expected sentence + what the recogniser heard -> one result per word */
+const NUM_WORDS_HEARD=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+const SOUND_ALIKE=[['to','two','too','2'],['one','won','1'],['four','for','4'],['sun','son'],['red','read'],['be','bee'],['see','sea'],['no','know'],['ate','eight','8'],['i','eye'],['hi','high'],['there','their']];
+function sameSoundKey(w){
+ const g=SOUND_ALIKE.find(a=>a.includes(w));
+ if(g)return g[0];
+ const n=NUM_WORDS_HEARD.indexOf(w);
+ return n>=0?String(n):w;
+}
+function readingWords(text){
+ return String(text||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g,' ').split(' ').map(w=>w.replace(/^'+|'+$/g,'')).filter(Boolean);
+}
+/* Longest common subsequence: extra words and restarts are skipped over */
+function alignWords(exp,heard){
+ const m=exp.length,n=heard.length,L=Array.from({length:m+1},()=>new Array(n+1).fill(0));
+ for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)L[i][j]=exp[i]===heard[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+ const ok=new Array(m).fill(false);
+ for(let i=0,j=0;i<m&&j<n;){
+  if(exp[i]===heard[j]){ok[i]=true;i++;j++;}else if(L[i+1][j]>=L[i][j+1])i++;else j++;
+ }
+ return ok;
+}
+/* A word counts as read if it is matched in any of the alternatives */
+function matchReading(expected,alternatives){
+ const words=readingWords(expected),exp=words.map(sameSoundKey);
+ const read=words.map(()=>false);
+ for(const alt of [].concat(alternatives||[])){
+  alignWords(exp,readingWords(alt).map(sameSoundKey)).forEach((ok,i)=>{if(ok)read[i]=true;});
+ }
+ return words.map((word,i)=>({word,read:read[i]}));
+}
+
+function sentenceWords(line){return line.split(' ').map(tok=>cleanW(tok)).filter(Boolean);}
+function freshSentence(){Object.assign(RD,{status:[],tries:0,msg:'',ask:false,full:false,helped:false});}
+function readingState(s){
+ if(RD.id!==s.id||RD.kid!==P.cur){
+  stopListening();
+  let n=0;
+  Object.assign(RD,{id:s.id,kid:P.cur,i:0,first:s.s.map(line=>{const at=n;n+=line.split(' ').length;return at;}),finished:false});
+  freshSentence();
+ }
+ return RD;
+}
+function currentStory(){return STORIES.find(x=>x.id===U.story);}
+function missedWords(s){return sentenceWords(s.s[RD.i]).filter((w,i)=>RD.status[i]!=='ok');}
+function listenPanelHtml(s,rd){
+ const k=kid();
+ if(!k.listen.allowed||listenBlocker())return '';
+ const toggle=`<div class="row"><button type="button" class="chip ${k.listen.on?'on':''}" data-a="rdtoggle" aria-pressed="${k.listen.on}">👂 Listen to me: ${k.listen.on?'on':'off'}</button></div>`;
+ if(!rd)return toggle;
+ if(rd.finished)return `${toggle}<div class="panel rd-panel"><p><b>🎉 You read the whole story!</b></p><button type="button" data-a="rdagain">Read it again</button></div>`;
+ const soft=rd.tries&&!rd.full?missedWords(s):[];
+ return `${toggle}<div class="panel rd-panel">
+  <p class="note">Sentence ${rd.i+1} of ${s.s.length}: the one with the blue bar.</p>
+  <div class="row"><button type="button" class="big go rd-mic" data-a="rdmic" aria-pressed="${!!rd.rec}" ${rd.full||rd.helped?'disabled':''}>${rd.rec?'🎤 Listening...':'🎤 Tap and read'}</button>
+   <button type="button" data-a="rdright">👍 That was right</button>${rd.helped?'<button type="button" class="big alt" data-a="rdnext">Move on ▶</button>':''}</div>
+  <p class="rd-msg">${esc(rd.msg)}</p>
+  ${soft.length?`<div class="row">${soft.map(w=>`<button type="button" class="spk" data-a="say" data-t="${esc(w)}" aria-label="Hear the word ${esc(w)}">🔊 ${esc(w)}</button>`).join('')}</div>`:''}
+  ${rd.ask?`<div class="row"><span class="note">Check mode:</span><button type="button" data-a="rdcheck" data-v="right">App was right</button><button type="button" data-a="rdcheck" data-v="wrong">App was wrong</button></div>`:''}
+ </div>`;
+}
+function stopListening(){
+ clearTimeout(RD.timer);
+ const r=RD.rec;if(!r)return;
+ RD.rec=null;r.onresult=r.onend=r.onerror=null;
+ if(RD.msg==='Listening...')RD.msg='';
+ try{r.abort();}catch(e){}
+ const b=$('.rd-mic');if(b){b.textContent='🎤 Tap and read';b.setAttribute('aria-pressed','false');}
+}
+/* Turn words green as they are matched, without redrawing the page */
+function paintWords(res){
+ res.forEach((w,i)=>{
+  if(!w.read)return;
+  RD.status[i]='ok';
+  const el=$('#wc'+(RD.first[RD.i]+i));
+  if(el){el.classList.remove('rd-soft');el.classList.add('rd-ok');}
+ });
+}
+function heardAlternatives(results){
+ const list=Array.from(results||[]),out=[];
+ const max=Math.max(0,...list.map(r=>r.length));
+ for(let a=0;a<max;a++)out.push(list.map(r=>r[Math.min(a,r.length-1)].transcript).join(' '));
+ return out;
+}
+function applyHeard(s,alts){
+ const line=s.s[RD.i];
+ paintWords(matchReading(line,alts));
+ // On a second try the child may say only the word that was missed
+ if(RD.tries){
+  const said=new Set(alts.flatMap(a=>readingWords(a).map(sameSoundKey)));
+  paintWords(sentenceWords(line).map(word=>({word,read:said.has(sameSoundKey(word.toLowerCase()))})));
+ }
+}
+function startListening(){
+ const s=currentStory(),SR=speechClass();
+ if(!s||!SR||!listenActive())return;
+ readingState(s);
+ if(RD.finished||RD.full||RD.helped)return; // at most MAX_TRIES tries
+ stopSpeech();
+ const rec=new SR();
+ rec.lang=(VOICE&&/^en/i.test(VOICE.lang))?VOICE.lang.replace('_','-'):'en-US';
+ rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=false;
+ let alts=[],error='';
+ rec.onresult=e=>{alts=heardAlternatives(e.results);applyHeard(s,alts);};
+ rec.onerror=e=>{error=(e&&e.error)||'error';};
+ rec.onend=()=>{clearTimeout(RD.timer);RD.rec=null;finishAttempt(s,alts,error);};
+ RD.rec=rec;RD.msg='Listening...';RD.ask=false;
+ try{rec.start();}catch(e){RD.rec=null;RD.msg='The microphone could not start. Tap to try again.';go();return;}
+ RD.timer=setTimeout(()=>{try{rec.stop();}catch(e){}},LISTEN_MS);
+ go();announce('Listening');
+}
+function finishAttempt(s,alts,error){
+ if(U.story!==s.id||activePageKey()!=='read'||RD.kid!==P.cur)return;
+ if(!alts.length){
+  RD.msg=(error==='not-allowed'||error==='service-not-allowed')?'The microphone is not allowed. Allow it in the browser settings, or turn listening off.'
+   :error==='network'?'Listening needs the internet. Check the connection and try again.'
+   :'I did not hear anything. Tap and try again.';
+  go();announce(RD.msg);return;
+ }
+ applyHeard(s,alts);
+ RD.tries++;
+ const words=sentenceWords(s.s[RD.i]);
+ words.forEach((w,i)=>{if(RD.status[i]!=='ok')RD.status[i]='soft';});
+ const missed=missedWords(s),check=kid().listen.check;
+ RD.ask=check;
+ if(!missed.length){
+  RD.full=true;RD.msg='You read every word!';
+  go();announce(RD.msg);cheer('',false);
+  // In check mode the parent answers first; otherwise move on after a short pause
+  if(!check){const at=`${RD.id}:${RD.kid}:${RD.i}`;setTimeout(()=>{if(at===`${RD.id}:${RD.kid}:${RD.i}`&&RD.full&&U.story===s.id&&activePageKey()==='read')nextSentence(s);},1800);}
+  return;
+ }
+ if(RD.tries<MAX_TRIES){
+  RD.msg=missed.length===1?'Let us try that word again.':'Let us try those words again.';
+  go();announce(`${RD.msg} ${missed.join(', ')}`);return;
+ }
+ RD.helped=true;RD.msg='Good trying! Listen, then move on.';
+ go();announce(RD.msg);
+ speakSeq(missed.flatMap(w=>[...slowParts(w),600]));
+}
+function nextSentence(s){
+ const l=kid().listen,words=sentenceWords(s.s[RD.i]);
+ l.sentences++;l.words+=words.filter((w,i)=>RD.status[i]==='ok').length;
+ save();
+ if(RD.i+1<s.s.length){RD.i++;freshSentence();go();return;}
+ RD.finished=true;RD.full=false;
+ markStoryFinished(s.id);
+ earnCoins('readAloud',s.id);
+ go();
+}
+function markStoryFinished(id){
+ const k=kid();k.stories[id]=(k.stories[id]||0)+1;
+ recordPractice('story:'+id,'read');const earned=awardStar('story:'+id);save();cheer('',earned);
+ storyProgress(id).read=true;checkStoryDone(id);
 }
 
 function rGames(){
@@ -2026,10 +2205,24 @@ function rCoinsTab(){
  ${coinSummaryHtml(k)}`;
 }
 
+function listenSettingsHtml(){
+ const k=kid(),l=k.listen,why=listenBlocker(),total=l.right+l.wrong;
+ const box=(id,checked,label)=>`<p><label><input type="checkbox" id="${id}" ${checked?'checked':''} style="width:28px;height:28px;vertical-align:middle"> ${label}</label></p>`;
+ return `<h2>Interactive reading for ${esc(k.name)}</h2><div class="panel">
+  <div class="warn-note"><b>Privacy.</b> When this is on, your child's voice is sent to the browser maker's speech service (Google for Chrome, Apple for Safari) to turn it into text. This app stores no audio.</div>
+  ${!hasKid()?'<p class="note">Add a child first.</p>':why?`<p class="note"><b>Not available here.</b> ${esc(why)}</p>${l.allowed?box('rdallow',true,'Interactive reading (uses the microphone)'):''}`
+  :`${box('rdallow',l.allowed,'Interactive reading (uses the microphone)')}
+   ${l.allowed?`<p class="note">A “Listen to me” switch now shows on each Read sentences story.</p>${box('rdcheckmode',l.check,'Check mode: after each try, tell me if the app was right')}`:''}`}
+  <h3>How it is going</h3>
+  <p class="note">Sentences read aloud: <b>${l.sentences}</b> · Words the app heard correctly or you accepted: <b>${l.words}</b></p>
+  <p class="note">Check mode: app was right <b>${l.right}</b>, wrong <b>${l.wrong}</b>${total?` (${Math.round(100*l.right/total)}% right)`:''}.</p>
+  <button type="button" data-a="rdreset">Reset check counts</button></div>`;
+}
+
 /* ---- Parent area (Guide, Progress & What to teach next, Profiles, Voice, Backup & Reset) ---- */
 function rParent(){
  const k=kid(),pt=U.parentTab;
- const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['voice','Voice'],['backup','Backup & reset']];
+ const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['voice','Voice & reading'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
  ${loadNoticeHtml()}${handAskHtml()}
  <div class="subnav" role="tablist" aria-label="Parent area sections">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${pt===t[0]}" class="${pt===t[0]?'on':''}" data-a="ptab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
@@ -2080,7 +2273,7 @@ function rParent(){
    <p><label><input type="checkbox" id="vcoin" ${VS.coinSay?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Say coin messages aloud</label></p>
    <div class="row" style="justify-content:flex-start"><button type="button" class="big go" data-a="vtest">Test voice</button><button type="button" class="spk" data-a="stopsp">⏹ Stop</button></div>
    <p id="vmsg" class="note"></p>
-  </div>`;
+  </div>${listenSettingsHtml()}`;
  }
  if(pt==='backup'){
   const snaps=getSnapshots(),copies=readCopies(CORRUPTKEY);
@@ -2521,15 +2714,29 @@ document.addEventListener('click',async e=>{
  }
  case 'mathnext':stopSpeech();U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();autoSpeak([U.mathProb.spoken]);break;
  /* read */
- case 'story':U.story=d.id;U.turn=false;U.sp=null;Object.keys(U.storyOrder).forEach(k=>{if(k.startsWith(d.id+':'))delete U.storyOrder[k];});go({focusHeading:true});window.scrollTo(0,0);break;
+ case 'story':U.story=d.id;U.turn=false;U.sp=null;RD.id=null;Object.keys(U.storyOrder).forEach(k=>{if(k.startsWith(d.id+':'))delete U.storyOrder[k];});go({focusHeading:true});window.scrollTo(0,0);break;
  case 'sback':stopSpeech();U.story=null;U.turn=false;go({focusHeading:true});break;
  case 'wchip':if(!U.turn){if(U.slow)speakSeq(slowParts(d.w));else speak(d.w);}break;
  case 'slowtog':U.slow=!U.slow;go();break;
  case 'readme':readToMe();break;
  case 'turnon':stopSpeech();U.turn=true;go();break;
  case 'turnoff':U.turn=false;go();break;
- case 'readit':{const k=kid();k.stories[U.story]=(k.stories[U.story]||0)+1;recordPractice('story:'+U.story,'read');const earned=awardStar('story:'+U.story);save();cheer('',earned);U.turn=false;storyProgress(U.story).read=true;checkStoryDone(U.story);go();break;}
+ case 'readit':markStoryFinished(U.story);U.turn=false;go();break;
  case 'qans':{const s=STORIES.find(x=>x.id===U.story),a2=s.q[+d.q].a[+d.i];if(a2[2]){el.classList.add('ok');cheer(a2[1],false);storyProgress(s.id).right[+d.q]=true;checkStoryDone(s.id);}else{el.classList.add('soft');gentle();}break;}
+ /* interactive reading */
+ case 'rdtoggle':{const l=kid().listen;if(!l.allowed)break;stopSpeech();l.on=!l.on;RD.id=null;save();go();break;}
+ case 'rdmic':if(RD.rec){try{RD.rec.stop();}catch(e){}}else startListening();break;
+ case 'rdright':{const s=currentStory();if(!s||!listenActive())break;stopSpeech();readingState(s);if(RD.finished)break;sentenceWords(s.s[RD.i]).forEach((w,i)=>RD.status[i]='ok');nextSentence(s);break;}
+ case 'rdnext':{const s=currentStory();if(!s||!RD.helped)break;stopSpeech();nextSentence(s);break;}
+ case 'rdagain':RD.id=null;go();break;
+ case 'rdcheck':{
+  const s=currentStory(),l=kid().listen;if(!s||!RD.ask)break;
+  if(d.v==='right')l.right++;else l.wrong++;
+  RD.ask=false;save();
+  if(RD.full)nextSentence(s);else go();
+  break;
+ }
+ case 'rdreset':{const l=kid().listen;l.right=0;l.wrong=0;save();go();break;}
  /* games */
  case 'game':U.G=null;startGame(d.k);break;
  case 'gsay':if(U.G)speakSeq(U.G.say);break;
@@ -2578,6 +2785,11 @@ document.addEventListener('input',e=>{
  if(t.id==='ekName'&&U.editingKid>=0&&P.kids[U.editingKid]){P.kids[U.editingKid].name=t.value.slice(0,20)||'Child';save();hdr();}
  if(t.id==='vrate'){VS.rate=+t.value;const vr=$('#vr');if(vr)vr.textContent=VS.rate;saveVS();}
  if(t.id==='vauto'){VS.auto=t.checked;saveVS();}
+ if((t.id==='rdallow'||t.id==='rdcheckmode')&&hasKid()){
+  const l=kid().listen;
+  if(t.id==='rdallow'){l.allowed=t.checked;if(!t.checked){l.on=false;stopListening();}}else l.check=t.checked;
+  save();go();
+ }
  if(t.id==='vcoin'){VS.coinSay=t.checked;saveVS();}
  if(t.id==='btvol')setLullVol(+t.value);
  if(t.id==='btdimr')setDim(+t.value);
