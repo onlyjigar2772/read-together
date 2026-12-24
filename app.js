@@ -13,6 +13,10 @@ const KEEP_COPIES=3;
 const VKEY='readtogether.voice.v1';
 const SAVE_VERSION=2;
 const TRACE_TIPS=['short','full','off'];
+/* My own stickers: pictures the parent adds. Declared here because load() checks their ids. */
+const OWN_ID=/^own-[a-z0-9]{1,24}$/;
+const OWN_DATA=/^data:image\/(png;base64,iVBOR|jpeg;base64,\/9j\/)[A-Za-z0-9+\/]*={0,2}$/;
+const OWN_MAX=40,OWN_DATA_MAX=400000,OWN_PX=256;
 
 /* ---- Local date helpers (never UTC toISOString, so evening sessions stay on today) ---- */
 function fmtLocalDate(d){
@@ -110,7 +114,7 @@ function normCoins(k){
  }
  k.coinDay=out;
  k.coinLog=(Array.isArray(k.coinLog)?k.coinLog:[]).slice(-100).map(x=>{x=normObj(x);return {d:shortStr(x.d,10),n:toInt(x.n,-1000000,1000000,0),why:shortStr(x.why,80),t:['earn','spend','parent'].includes(x.t)?x.t:'earn'};});
- k.owned=[...new Set((Array.isArray(k.owned)?k.owned:[]).filter(id=>SHOP_ITEMS.some(i=>i.id===id)))];
+ k.owned=[...new Set((Array.isArray(k.owned)?k.owned:[]).filter(id=>typeof id==='string'&&(OWN_ID.test(id)||SHOP_ITEMS.some(i=>i.id===id))))].slice(0,600);
 }
 /* Real rewards are set up by a parent and shared by all children */
 function normRewards(list){
@@ -684,6 +688,8 @@ function openBackupPreview(rawText){
   const msg=$('#bkmsg');if(msg)msg.textContent=err;
   return;
  }
+ const pics=normOwn(parsed.ownStickers);
+ const skipped=(Array.isArray(parsed.ownStickers)?parsed.ownStickers.length:0)-pics.length;
  const listHtml=m.kids.length
   ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · 🪙 ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
@@ -693,6 +699,8 @@ function openBackupPreview(rawText){
    <p style="margin:0 0 6px"><b>Format version:</b> v${m.sourceVersion}${m.exportedAt?` · <b>Exported:</b> ${esc(m.exportedAt)}`:''}</p>
    <p style="margin:0 0 4px"><b>Profiles (${m.kids.length}):</b></p>${listHtml}
    ${m.rewards.length?`<p style="margin:6px 0 0"><b>Real rewards:</b> ${esc(m.rewards.join(', '))}</p>`:''}
+   ${pics.length?`<p style="margin:6px 0 0"><b>My own pictures:</b> ${esc(pics.map(x=>x.name).join(', '))}</p>`:''}
+   ${skipped>0?`<p style="margin:6px 0 0">${skipped} picture(s) skipped: not a small PNG or JPEG.</p>`:''}
   </div>
   <p class="warn-note">Restoring replaces the current data on this device. Your current save will be backed up locally first so you can undo if needed.</p>`,
   buttonsHtml:`<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="mconfirm">Restore this backup</button>`,
@@ -707,6 +715,7 @@ function openBackupPreview(rawText){
    toast('Backup restored!',false);
    go();
    const msg=$('#bkmsg');if(msg)msg.textContent='Backup restored. Previous save kept for Undo.';
+   if(pics.length)restoreOwnStickers(pics);
   }
  });
 }
@@ -759,6 +768,7 @@ const SUB_TABS={
 const U={
  section:'today',sub:'letters',parentTab:'guide',parentUnlocked:false,gateAns:0,
  grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,
+ stheme:'heroes',bkPics:false,
  glv:0,gsel:null,daysel:null,btlv:0,btsel:null,btFull:false,btDim:0,
  story:null,storyOrder:{},turn:false,slow:false,gm:null,G:null,bk:'',
  trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:'right',trLhBar:false,trInk:'guided',trSize:1,
@@ -2261,21 +2271,129 @@ function chipList(items){
  return `<ul class="pchips">${items.map(([label,done,extra])=>`<li class="pchip${done?' done':''}">${esc(label)}${extra?' '+esc(extra):''}${done?'<span class="sr-only"> done</span>':''}</li>`).join('')}</ul>`;
 }
 
+/* ---- My own stickers: stored in IndexedDB on this device only, never part of the app files ---- */
+let OWN=[];
+function normOwn(list){
+ const seen=new Set(),out=[];
+ for(const raw of Array.isArray(list)?list:[]){
+  const x=normObj(raw),name=shortStr(x.name,24).trim();
+  if(!OWN_ID.test(x.id)||seen.has(x.id)||!name||typeof x.data!=='string'||x.data.length>OWN_DATA_MAX||!OWN_DATA.test(x.data))continue;
+  seen.add(x.id);out.push({id:x.id,name,price:toInt(x.price,1,100,10),data:x.data});
+  if(out.length>=OWN_MAX)break;
+ }
+ return out;
+}
+function ownRequest(mode,run){
+ return new Promise((res,rej)=>{
+  if(typeof indexedDB==='undefined'){rej(new Error('no storage'));return;}
+  const open=indexedDB.open('readtogether.pictures',1);
+  open.onupgradeneeded=()=>open.result.createObjectStore('stickers',{keyPath:'id'});
+  open.onerror=()=>rej(open.error);
+  open.onsuccess=()=>{
+   const db=open.result,tx=db.transaction('stickers',mode),req=run(tx.objectStore('stickers'));
+   tx.oncomplete=()=>{db.close();res(req&&req.result);};
+   tx.onerror=tx.onabort=()=>{db.close();rej(tx.error);};
+  };
+ });
+}
+const ownLoad=()=>ownRequest('readonly',st=>st.getAll()).then(normOwn);
+const ownPut=it=>ownRequest('readwrite',st=>st.put(it));
+const ownRemove=id=>ownRequest('readwrite',st=>st.delete(id));
+function fitSize(w,h){const k=Math.min(1,OWN_PX/Math.max(w,h));return [Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))];}
+/* Shrinks a chosen picture to at most OWN_PX. PNG keeps see-through parts; big photos become JPEG. */
+function ownResize(file){
+ return new Promise((res,rej)=>{
+  if(!file||!/^image\//.test(file.type)){rej(new Error('not a picture'));return;}
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('unreadable'));};
+  img.onload=()=>{
+   URL.revokeObjectURL(url);
+   try{
+    const [w,h]=fitSize(img.naturalWidth||OWN_PX,img.naturalHeight||OWN_PX);
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const ctx=cv.getContext('2d');ctx.drawImage(img,0,0,w,h);
+    let data=cv.toDataURL('image/png');
+    if(data.length>150000){
+     ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+     data=cv.toDataURL('image/jpeg',0.85);
+    }
+    res(data);
+   }catch(e){rej(e);}
+  };
+  img.src=url;
+ });
+}
+async function addOwnSticker(){
+ const file=$('#ownFile')&&$('#ownFile').files&&$('#ownFile').files[0];
+ const name=($('#ownName').value||'').trim().slice(0,24),price=+$('#ownPrice').value;
+ if(!file||!name||!(price>=1&&price<=100)){toast('Choose a picture, a name and a price from 1 to 100.',true);return;}
+ if(OWN.length>=OWN_MAX){toast(`That is the most pictures you can have (${OWN_MAX}).`,true);return;}
+ let data;
+ try{data=await ownResize(file);}catch(e){toast('That picture could not be read. Try a PNG or JPEG.',true);return;}
+ const [item]=normOwn([{id:'own-'+Date.now().toString(36)+Math.floor(Math.random()*1000),name,price,data}]);
+ if(!item){toast('That picture is too big. Try another one.',true);return;}
+ try{await ownPut(item);}catch(e){toast('This browser could not store the picture.',true);return;}
+ OWN.push(item);go();toast(`${item.name} is in the coin shop.`);
+}
+function deleteOwnSticker(id){
+ const it=OWN.find(x=>x.id===id);if(!it)return;
+ openConfirm({title:`Delete ${it.name}?`,message:'It leaves the shop and every sticker book. Coins already spent stay in the history.',confirmLabel:'Delete',danger:true,onConfirm:async()=>{
+  try{await ownRemove(id);}catch(e){toast('This browser could not delete the picture.',true);return;}
+  OWN=OWN.filter(x=>x.id!==id);P.kids.forEach(k=>{k.owned=k.owned.filter(x=>x!==id);});save();go();
+ }});
+}
+async function restoreOwnStickers(list){
+ let failed=0;
+ for(const it of list){
+  const at=OWN.findIndex(x=>x.id===it.id);
+  if(at<0&&OWN.length>=OWN_MAX){failed++;continue;}
+  try{await ownPut(it);}catch(e){failed++;continue;}
+  if(at<0)OWN.push(it);else OWN[at]=it;
+ }
+ go();
+ if(failed)toast(`${failed} of your pictures could not be restored.`,true);
+}
+const ownKb=()=>Math.ceil(OWN.reduce((n,x)=>n+x.data.length,0)/1024);
+function backupText(indent){
+ const out=Object.assign({exportedAt:todayStr()},P);
+ if(U.bkPics&&OWN.length)out.ownStickers=OWN;
+ return JSON.stringify(out,null,indent);
+}
+function ownPanelHtml(){
+ return `<div class="panel"><h3>My own stickers</h3>
+  <p class="note">Pictures you add are shrunk and stored on this device only. They appear in the coin shop for every child.</p>
+  ${typeof indexedDB==='undefined'?'<p class="note"><b>Not available in this browser.</b></p>':`
+  ${OWN.map(x=>`<div class="next-item"><span><img class="stk-img" src="${x.data}" alt=""> <b>${esc(x.name)}</b> · 🪙 ${x.price}</span><button type="button" class="danger" data-a="owndel" data-id="${x.id}" aria-label="Delete sticker ${esc(x.name)}">Delete</button></div>`).join('')||'<p class="note">None yet.</p>'}
+  <p><label for="ownFile">Picture</label><br><input id="ownFile" type="file" accept="image/*"></p>
+  <p><label for="ownName">Name</label><br><input class="nm" id="ownName" maxlength="24" placeholder="Our dog"></p>
+  <p><label for="ownPrice">Price in coins</label><br><input class="nm" id="ownPrice" type="number" inputmode="numeric" min="1" max="100" value="10"></p>
+  <button type="button" class="go" data-a="ownadd">+ Add sticker</button>`}</div>`;
+}
+
 /* ---- Coin shop (the child can open this) ---- */
+function ownItems(){return OWN.map(x=>({id:x.id,kind:'sticker',theme:'own',e:'',svg:'',img:x.data,name:x.name,price:x.price}));}
+function stickerItems(){return SHOP_ITEMS.filter(i=>i.kind==='sticker').concat(ownItems());}
+function findItem(id){return SHOP_ITEMS.find(x=>x.id===id)||ownItems().find(x=>x.id===id);}
+/* img is checked by OWN_DATA and svg comes from data/coins.js; names are escaped by the caller */
+function stickerArt(it){return it.img?`<img class="stk-img" src="${it.img}" alt="">`:it.svg?`<span class="stk-svg">${it.svg}</span>`:it.e;}
 function rShop(){
  const k=kid(),has=id=>k.owned.includes(id);
  const need=p=>k.coins<p?`<span class="note">${p-k.coins} more to go</span>`:'';
  const card=it=>{
-  const own=has(it.id),using=k.av===it.e;
-  const action=!own?`data-a="buy" data-id="${it.id}" ${k.coins<it.price?'disabled':''} aria-label="Buy ${it.e} for ${it.price} coins"`
-   :it.kind==='avatar'?`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${it.e} as my picture"`:`disabled aria-label="${it.e} is in your sticker book"`;
-  return `<button type="button" class="vcard ${own?'done':''}" ${action}><span class="ve" aria-hidden="true">${it.e}</span>${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`<span class="vw">🪙 ${it.price}</span>${need(it.price)}`}</button>`;
+  const own=has(it.id),using=k.av===it.e,label=esc(it.e||it.name),special=it.kind==='sticker'&&it.theme!=='own'&&it.price>=20;
+  const action=!own?`data-a="buy" data-id="${it.id}" ${k.coins<it.price?'disabled':''} aria-label="Buy ${esc(it.name||it.e)} for ${it.price} coins"`
+   :it.kind==='avatar'?`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${label} as my picture"`:`disabled aria-label="${esc(it.name||it.e)} is in your sticker book"`;
+  return `<button type="button" class="vcard ${own?'done':''}${special?' special':''}" ${action}><span class="ve" aria-hidden="true">${stickerArt(it)}</span>${it.theme==='own'?`<span class="vw">${esc(it.name)}</span>`:''}${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`${special?'<span class="note">Special</span>':''}<span class="vw">🪙 ${it.price}</span>${need(it.price)}`}</button>`;
  };
- const mine=SHOP_ITEMS.filter(i=>i.kind==='sticker'&&has(i.id));
+ const all=stickerItems(),mine=all.filter(i=>has(i.id));
+ const themes=STICKER_THEMES.map(t=>[t.id,t.name]).concat(OWN.length?[['own','My own']]:[]);
+ const theme=themes.find(t=>t[0]===U.stheme)||themes[0];
  return `<h2>Coin shop</h2>
  <p class="today-stats"><span class="streak-pill solid">🪙 ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button></p>
- <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>i.e).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
- <h3>Stickers</h3><div class="grid">${SHOP_ITEMS.filter(i=>i.kind==='sticker').map(card).join('')}</div>
+ <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>`<span role="img" aria-label="${esc(i.name)}">${stickerArt(i)}</span>`).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
+ <h3>Stickers</h3>
+ <div class="chips" role="group" aria-label="Sticker themes">${themes.map(([id,name])=>`<button type="button" class="chip ${id===theme[0]?'on':''}" data-a="stheme" data-k="${id}" aria-pressed="${id===theme[0]}">${esc(name)}</button>`).join('')}</div>
+ <h4>${esc(theme[1])}</h4><div class="grid">${all.filter(i=>i.theme===theme[0]).map(card).join('')}</div>
  <h3>Pictures for my name</h3><div class="grid">${SHOP_ITEMS.filter(i=>i.kind==='avatar').map(card).join('')}</div>
  <h3>Real rewards</h3>
  ${P.rewards.length?`<p class="note">A grown-up needs to say yes.</p><div class="grid">${P.rewards.map(r=>`<button type="button" class="vcard" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}><span class="ve" aria-hidden="true">${esc(r.e)}</span><span class="vw">${esc(r.name)}</span><span class="vw">🪙 ${r.price}</span>${need(r.price)}</button>`).join('')}</div>`:'<p class="note">A grown-up can add real rewards in the Parent area.</p>'}`;
@@ -2310,6 +2428,7 @@ function rCoinsTab(){
   <p><label for="rwEmoji">Emoji</label><br><input class="nm" id="rwEmoji" maxlength="8" placeholder="🛝"></p>
   <p><label for="rwPrice">Price in coins</label><br><input class="nm" id="rwPrice" type="number" inputmode="numeric" min="1" max="100000" placeholder="30"></p>
   <button type="button" class="go" data-a="rwadd">+ Add reward</button></div>
+ ${ownPanelHtml()}
  <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Each item pays once a day.</p></div>
  ${coinSummaryHtml(k)}`;
 }
@@ -2394,6 +2513,7 @@ function rParent(){
   <div class="warn-note"><b>Important (Safari):</b> Progress is stored only in this browser on this device. Safari may delete stored site data after <b>7 days without a visit</b>. Download a dated backup file regularly.</div>
   <div class="panel">
    <h3>1. Save a backup</h3>
+   ${OWN.length?`<p><label><input type="checkbox" id="bkPics" ${U.bkPics?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Include my own pictures (${OWN.length}, about ${ownKb()} KB)</label></p>`:''}
    <div class="row" style="justify-content:flex-start">
     <button type="button" class="big go" data-a="bkdl">⬇️ Download dated backup file</button>
     <button type="button" data-a="bkshow">Show backup text</button>
@@ -2623,13 +2743,17 @@ document.addEventListener('click',async e=>{
  case 'gear':openParentGate();break;
  case 'shop':navigate('shop');break;
  case 'buy':{
-  const it=SHOP_ITEMS.find(x=>x.id===d.id),k=kid();
+  const it=findItem(d.id),k=kid();
   if(!it||k.owned.includes(it.id)||k.coins<it.price)break;
-  openConfirm({title:`Buy ${it.e}?`,message:`It costs ${it.price} coins. You have ${k.coins}.`,confirmLabel:'Buy',onConfirm:()=>{
-   if(!k.owned.includes(it.id)&&spendCoins(k,it.price,`Shop: ${it.e}`)){k.owned.push(it.id);save();go();toast(`${it.e} is yours!`);}
+  const what=it.e||it.name;
+  openConfirm({title:`Buy ${what}?`,message:`It costs ${it.price} coins. You have ${k.coins}.`,confirmLabel:'Buy',onConfirm:()=>{
+   if(!k.owned.includes(it.id)&&spendCoins(k,it.price,`Shop: ${what}`)){k.owned.push(it.id);save();go();toast(`${what} is yours!`);}
   }});
   break;
  }
+ case 'stheme':U.stheme=d.k;go();break;
+ case 'ownadd':await addOwnSticker();break;
+ case 'owndel':deleteOwnSticker(d.id);break;
  case 'useav':{const it=SHOP_ITEMS.find(x=>x.id===d.id),k=kid();if(it&&it.kind==='avatar'&&k.owned.includes(it.id)){k.av=it.e;save();go();}break;}
  case 'redeem':{
   if(U.section==='parent')redeemReward(d.id);
@@ -2871,15 +2995,15 @@ document.addEventListener('click',async e=>{
  }
  /* backup & reset */
  case 'bkdl':{
-  const payload=JSON.stringify(Object.assign({exportedAt:todayStr()},P),null,2);
+  const payload=backupText(2);
   downloadText(`read-together-backup-${todayStr()}.json`,payload);
   const m=$('#bkmsg');if(m)m.textContent=`Downloaded read-together-backup-${todayStr()}.json.`;
   toast('Backup downloaded!',false);
   break;
  }
- case 'bkshow':U.bk=JSON.stringify(Object.assign({exportedAt:todayStr()},P),null,2);$('#bk').value=U.bk;break;
+ case 'bkshow':U.bk=backupText(2);$('#bk').value=U.bk;break;
  case 'bkcopy':{
-  const t=$('#bk');if(!t.value){U.bk=JSON.stringify(Object.assign({exportedAt:todayStr()},P));t.value=U.bk;}
+  const t=$('#bk');if(!t.value){U.bk=backupText();t.value=U.bk;}
   t.select();let ok=false;try{if(navigator.clipboard){await navigator.clipboard.writeText(t.value);ok=true;}}catch(err){}
   if(!ok){try{ok=document.execCommand('copy');}catch(err){}}
   const m=$('#bkmsg');if(m)m.textContent=ok?'Copied.':'Select the text and copy it by hand.';break;
@@ -2920,6 +3044,7 @@ document.addEventListener('change',e=>{
  const t=e.target;if(!t)return;
  if(t.id==='vsel'){VS.voice=t.value;saveVS();loadVoices();speakSeq(['Hello. This is how I sound.']);}
  if(t.id==='trLhBar'){U.trLhBar=t.checked;trBuildScene();go();autoSpeak(trStepSpeech(TR.step));}
+ if(t.id==='bkPics'){U.bkPics=t.checked;U.bk='';const b=$('#bk');if(b)b.value='';}
  if(t.id==='traceTips'&&hasKid()){kid().traceTips=TRACE_TIPS.includes(t.value)?t.value:'short';save();}
  if(t.id==='trGhost'){U.trGhost=t.checked;trRenderCanvas();}
  if(t.id==='trSize'){U.trSize=+t.value||1;const sp=t.nextElementSibling;if(sp)sp.textContent=U.trSize<=0.8?'Fine':U.trSize>=1.3?'Thick':'Med';trRenderCanvas();}
@@ -2965,6 +3090,7 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location
 
 /* ---- Initial route from hash ---- */
 redirectOldHash();
+ownLoad().then(list=>{OWN=list;if(list.length&&(activePageKey()==='shop'||activePageKey()==='parent'))go();}).catch(()=>{});
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}

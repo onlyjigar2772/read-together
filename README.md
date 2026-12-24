@@ -56,7 +56,9 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A maths round | 1 |
 
 - The same item pays once per day. Each child can earn up to 20 coins a day; change this in the Parent area.
-- Tap the coin counter in the header to open the **Coin shop**: stickers and new pictures cost 5 to 15 coins.
+- Tap the coin counter in the header to open the **Coin shop**: stickers and new pictures cost 5 to 15 coins, and a few special stickers cost 20 to 30.
+- Sticker themes: Heroes, Animals, Dinosaurs, Sea, Space, Vehicles, Fairy tale, Sports, Food and treats, Bugs, Music, and Weather and nature. They are emoji and a few original drawings. No branded characters are included.
+- **My own stickers** (Parent area → Coins & rewards): pick a picture from the device, give it a name and a price, and it appears in the shop. It is shrunk to at most 256 px and **stored only on this device** (IndexedDB). It is never uploaded or added to the app. It is included in a backup file only if you tick *Include my own pictures*. A parent can delete it. Up to 40 pictures.
 - Parents can add **real rewards** (name, emoji, price). Redeeming one asks the parent check every time. Parents can also add or remove coins with a reason. The balance never goes below zero.
 - Coins, purchases, rewards and history are part of the backup file.
 
@@ -81,7 +83,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | `data/vocab.js` | Vocabulary themes and greetings |
 | `data/stories.js` | Decodable stories, quiz questions, bedtime stories, lullabies, parent guide |
 | `data/daytime.js` | Daytime stories and their talk-about-it questions |
-| `data/coins.js` | Coin earning rules and shop items |
+| `data/coins.js` | Coin earning rules, sticker themes and shop items |
 | `data/math.js` | Number words, tens, comparison emojis, maths stories, level descriptions |
 | `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
 | `manifest.json` | Web App Manifest for home-screen install |

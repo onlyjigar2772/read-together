@@ -257,6 +257,11 @@ ul{padding-left:1.3em}
 .coin-pop{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff3bf;border:5px solid var(--c2);border-radius:30px;padding:12px 24px;font-size:1.3rem;font-weight:800;z-index:121;pointer-events:none;max-width:92vw;text-align:center;animation:coinpop .5s ease both}
 @keyframes coinpop{0%{transform:translate(-50%,40px) scale(.6);opacity:0}70%{transform:translate(-50%,-6px) scale(1.06);opacity:1}100%{transform:translate(-50%,0) scale(1)}}
 .stickers{font-size:2.4rem;margin:0}
+.stk-svg svg{width:1.15em;height:1.15em;vertical-align:-.2em}
+.stk-img{width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.2em}
+.next-item .stk-img{width:48px;height:48px;vertical-align:middle}
+.vcard.special{border-color:var(--c2);border-width:5px}
+.stickers span[role="img"]{display:inline-block}
 .coin-log{list-style:none;padding:0;margin:6px 0;font-size:.95rem}
 .coin-log li{padding:4px 0;border-bottom:2px solid var(--line)}
 button:disabled{opacity:.55;cursor:default}
