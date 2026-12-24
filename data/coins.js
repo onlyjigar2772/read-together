@@ -1,6 +1,7 @@
 /* ===== COINS: earning rules and the coin shop. Change the numbers here. ===== */
 /* Coins reward finishing something. Each item pays once a day, except rules marked
-   repeat, which pay every time. All earning stops at the child's daily cap. */
+   repeat, which pay every time. All earning stops at the child's daily cap,
+   and the child is told kindly when that happens. */
 const COIN_RULES={
  todayStep:{coins:1,why:'You finished a Today step.',label:'Finish a Today step'},
  todayAll:{coins:3,why:'You finished all of Today!',label:'Finish all four Today steps (bonus)'},
@@ -11,10 +12,11 @@ const COIN_RULES={
  tracing:{coins:1,why:'You finished your tracing.',label:'Finish a tracing item (every time)',repeat:true},
  mathRound:{coins:1,why:'You solved it.',label:'Finish a maths round'}
 };
-const COIN_DAILY_CAP=100;    // default per child; a parent can change it
-const COIN_OLD_DAILY_CAP=20; // saves still on this earlier default move to the new one
-const OWN_PRICE_DEFAULT=30;  // suggested price for a parent's own sticker
-const COIN_CAP_MAX=200;
+const COIN_DAILY_CAP=300;            // default per child; a parent can change it. High so repeated tracing keeps paying
+const COIN_OLD_DAILY_CAPS=[20,100];  // saves still on an earlier default (20, then 100) move to the new one
+const COIN_CAP_V=3;                  // save marker: the cap move has been done for this child
+const OWN_PRICE_DEFAULT=30;          // suggested price for a parent's own sticker
+const COIN_CAP_MAX=1000;
 const TODAY_STEPS=['review','sound','read','play'];
 
 /* Stickers: [id, emoji or {svg}, price, name]. Ids are stored in saves, so never reuse or rename one.
