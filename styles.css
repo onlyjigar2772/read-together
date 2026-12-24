@@ -378,3 +378,8 @@ button:disabled{opacity:.55;cursor:default}
 .flash.sw-sent{font-size:2.6rem;line-height:1.7}
 .flash mark{background:#ffd43b;color:inherit;border-radius:14px;padding:0 10px}
 .sw-progress{display:block;width:100%;max-width:420px;height:18px;margin:0 auto 8px;accent-color:var(--good)}
+.sw-all-head{display:flex;align-items:center;gap:12px}
+.sw-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.sw-all button{position:relative;min-width:0;min-height:72px;padding:8px 4px;font-size:1.8rem;font-weight:800}
+.sw-all button.hl{background:#ffd43b}
+.sw-tick{position:absolute;top:4px;right:8px;font-size:.9rem;color:var(--good)}

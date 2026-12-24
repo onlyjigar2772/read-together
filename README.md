@@ -116,6 +116,7 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 
 **Reading → Sight words** (after Tricky words) has flash cards for the 40 Dolch Pre-K words that are also traced, in 5 sets of 8. The words and sentences come from `data/tracing.js`; the page is in [sight.js](sight.js).
 
+- **All words** (next to Set 5, or `#reading/sight/all`) shows all 40 words in set order; tap one to hear it. It is for listening only: no marking, coins or progress changes.
 - The speaker says the word, then the word in a short sentence. **Read it in a sentence** shows the sentence with the word highlighted.
 - **I can read it** marks the word as known; **Again** marks it for practice. Both count towards the Today review step, and words come back in review on the same spacing as tricky words.
 - Reading every word of a set on the same day pays like a game round (1 coin), once a day for each set.
