@@ -1,5 +1,5 @@
 /* Read Together offline service worker (works on HTTPS / localhost, skipped on file://) */
-const CACHE = 'read-together-v2';
+const CACHE = 'read-together-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,9 @@ const ASSETS = [
   './data/phonics.js',
   './data/vocab.js',
   './data/stories.js',
+  './data/daytime.js',
   './data/math.js',
+  './data/coins.js',
   './data/tracing.js'
 ];
 
@@ -41,7 +43,7 @@ self.addEventListener('fetch', event => {
           caches.open(CACHE).then(cache => cache.put(event.request, copy));
         }
         return resp;
-      }).catch(() => caches.match('./index.html'));
+      }).catch(() => event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error());
     })
   );
 });

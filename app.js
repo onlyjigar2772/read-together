@@ -8,6 +8,8 @@ const AVATARS=['🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐳','🐰','�
 
 const PKEY='readtogether.v1';
 const PREVKEY='readtogether.prev.v1';
+const CORRUPTKEY='readtogether.corrupt.v1';
+const KEEP_COPIES=3;
 const VKEY='readtogether.voice.v1';
 const SAVE_VERSION=2;
 
@@ -36,25 +38,34 @@ function addDaysStr(str,delta){
 }
 
 /* ---- Progress state & data safety (versioned v2 + snapshot before migrate/restore) ---- */
+/* Interactive reading: allowed = parent switch, on = switch on the reading page */
+function defListen(){return {allowed:false,on:false,check:false,sentences:0,words:0,right:0,wrong:0};}
 function mk(n,a,h){
- const hand=(h==='left'||h==='right')?h:'right';
+ const hand=(h==='left'||h==='right')?h:'';
  return {
   name:String(n||'Child').trim().slice(0,20)||'Child',
   av:a||'🦊',
   hand,
-  handSet:!!h,
+  handSet:!!hand,
   sounds:{},
   tricky:{},
   stories:{},
   found:{},
   greetings:{},
   bedtime:{},
+  daytime:{},
   tracing:{},
   numbers:{},
   math:{},
   history:{},
   starLog:{},
-  stars:0
+  stars:0,
+  coins:0,
+  coinCap:COIN_DAILY_CAP,
+  coinDay:{},
+  coinLog:[],
+  owned:[],
+  listen:defListen()
  };
 }
 function normObj(v){return (v&&typeof v==='object'&&!Array.isArray(v))?v:{};}
@@ -66,27 +77,74 @@ function normKid(k){
  k.found=normObj(k.found);
  k.greetings=normObj(k.greetings);
  k.bedtime=normObj(k.bedtime);
+ k.daytime=normObj(k.daytime);
  k.tracing=normObj(k.tracing);
  k.numbers=normObj(k.numbers);
  k.math=normObj(k.math);
  k.history=normObj(k.history);
  k.starLog=normObj(k.starLog);
- k.stars=Math.max(0,+k.stars||0);
+ k.stars=Math.min(100000,Math.max(0,Math.floor(+k.stars||0)));
+ for(let lv=1;lv<=5;lv++){const n=k.math['L'+lv];if(n!==undefined)k.math['L'+lv]=Math.max(0,Math.floor(+n||0));}
+ for(const e of Object.keys(k.found)){if(!Array.isArray(k.found[e]))delete k.found[e];}
  k.name=String(k.name||'Child').slice(0,20)||'Child';
- k.av=k.av||'🦊';
- k.hand=k.hand==='left'?'left':'right';
- k.handSet=k.handSet!==false;
+ k.av=(typeof k.av==='string'&&k.av.length<=8&&k.av)||'🦊';
+ k.hand=(k.handSet!==false&&(k.hand==='left'||k.hand==='right'))?k.hand:'';
+ k.handSet=!!k.hand;
+ normCoins(k);
+ const l=normObj(k.listen),n=v=>toInt(v,0,1000000,0);
+ k.listen={allowed:l.allowed===true,on:l.on===true,check:l.check===true,sentences:n(l.sentences),words:n(l.words),right:n(l.right),wrong:n(l.wrong)};
  return k;
 }
-function defState(){return {version:SAVE_VERSION,cur:0,kids:[]};}
+const toInt=(v,min,max,dflt)=>{const n=Math.floor(Number(v));return Number.isFinite(n)?Math.min(max,Math.max(min,n)):dflt;};
+const shortStr=(v,max)=>typeof v==='string'?v.slice(0,max):'';
+function normCoins(k){
+ k.coins=toInt(k.coins,0,1000000,0);
+ k.coinCap=toInt(k.coinCap,0,COIN_CAP_MAX,COIN_DAILY_CAP);
+ const days=normObj(k.coinDay),out={};
+ for(const d of Object.keys(days).filter(d=>parseLocalDate(d)).sort().slice(-30)){
+  const v=normObj(days[d]);
+  out[d]={keys:(Array.isArray(v.keys)?v.keys:[]).filter(x=>typeof x==='string').map(x=>x.slice(0,80)).slice(-250),earned:toInt(v.earned,0,COIN_CAP_MAX,0)};
+ }
+ k.coinDay=out;
+ k.coinLog=(Array.isArray(k.coinLog)?k.coinLog:[]).slice(-100).map(x=>{x=normObj(x);return {d:shortStr(x.d,10),n:toInt(x.n,-1000000,1000000,0),why:shortStr(x.why,80),t:['earn','spend','parent'].includes(x.t)?x.t:'earn'};});
+ k.owned=[...new Set((Array.isArray(k.owned)?k.owned:[]).filter(id=>SHOP_ITEMS.some(i=>i.id===id)))];
+}
+/* Real rewards are set up by a parent and shared by all children */
+function normRewards(list){
+ return (Array.isArray(list)?list:[]).slice(0,30).map(x=>{x=normObj(x);return {id:shortStr(x.id,24).replace(/[^\w-]/g,''),name:shortStr(x.name,30).trim(),e:shortStr(x.e,8)||'🎁',price:toInt(x.price,1,100000,1)};}).filter(x=>x.id&&x.name);
+}
+function defState(){return {version:SAVE_VERSION,cur:0,kids:[],rewards:[]};}
+/* Lists of raw saves, newest last. A pre-list value (one raw save) reads as a single entry. */
+function readCopies(key){
+ let s='';
+ try{s=localStorage.getItem(key)||'';}catch(e){return [];}
+ if(!s)return [];
+ try{const a=JSON.parse(s);if(Array.isArray(a))return a.filter(x=>x&&typeof x.raw==='string');}catch(e){}
+ return [{at:'',raw:s}];
+}
+function writeCopies(key,list){
+ try{localStorage.setItem(key,JSON.stringify(list.slice(-KEEP_COPIES)));return true;}catch(e){return false;}
+}
 function saveSnapshot(raw){
- try{
-  if(raw&&typeof raw==='string'&&raw.length>2)localStorage.setItem(PREVKEY,raw);
- }catch(e){}
+ if(!raw||typeof raw!=='string'||raw.length<=2)return;
+ const list=readCopies(PREVKEY);
+ if(list.length&&list[list.length-1].raw===raw)return;
+ list.push({at:new Date().toISOString(),raw});
+ // If storage is tight, drop the oldest copies until the newest one fits
+ while(list.length&&!writeCopies(PREVKEY,list))list.shift();
 }
-function getSnapshot(){
- try{return localStorage.getItem(PREVKEY)||'';}catch(e){return '';}
+function getSnapshots(){return readCopies(PREVKEY).reverse();}
+
+/* ---- Unreadable or newer saves: keep the raw text before anything can overwrite it ---- */
+let SAVE_LOCK=false; // true = never write PKEY (newer save, or the raw copy could not be stored)
+let LOAD_NOTICE='';  // '' | 'corrupt' | 'newer'
+function keepRawCopy(raw,reason){
+ const list=readCopies(CORRUPTKEY);
+ if(list.some(x=>x.raw===raw))return true; // same text on every reload must not push older copies out
+ list.push({at:new Date().toISOString(),reason,raw});
+ return writeCopies(CORRUPTKEY,list);
 }
+function hideCopyNotices(){writeCopies(CORRUPTKEY,readCopies(CORRUPTKEY).map(x=>Object.assign(x,{seen:true})));}
 function validateBackupObj(j){
  if(!j||typeof j!=='object')return {ok:false,err:'Backup text is not a valid JSON object.'};
  if(!Array.isArray(j.kids))return {ok:false,err:'Backup is missing a kids list.'};
@@ -95,17 +153,22 @@ function validateBackupObj(j){
  const cur=kids.length?Math.max(0,Math.min(kids.length-1,+j.cur||0)):0;
  return {
   ok:true,
-  data:{version:SAVE_VERSION,cur,kids},
+  data:{version:SAVE_VERSION,cur,kids,rewards:normRewards(j.rewards)},
   meta:{
-   sourceVersion:j.version||1,
+   rewards:normRewards(j.rewards).map(r=>`${r.e} ${r.name} (${r.price})`),
+   sourceVersion:Number(j.version)||1,
    exportedAt:j.exportedAt||null,
    kids:kids.map(k=>({
     name:k.name,
     av:k.av,
     stars:k.stars,
+    coins:k.coins,
+    mic:k.listen.allowed,
     sounds:Object.keys(k.sounds).length,
     tricky:Object.values(k.tricky).filter(x=>x==='k').length,
     stories:Object.keys(k.stories).length,
+    daytime:Object.keys(k.daytime).length,
+    bedtime:Object.keys(k.bedtime).length,
     tracing:Object.keys(k.tracing).length,
     numbers:Object.keys(k.numbers).length,
     math:[1,2,3,4,5].reduce((s,lv)=>s+(k.math['L'+lv]||0),0)
@@ -114,26 +177,39 @@ function validateBackupObj(j){
  };
 }
 function load(){
- try{
-  const raw=localStorage.getItem(PKEY);
-  if(!raw)return defState();
-  const j=JSON.parse(raw);
-  const v=validateBackupObj(j);
-  if(!v.ok)return defState();
-  // Snapshot older unversioned/v1 saves before migrating to v2
-  if((j.version||1)<SAVE_VERSION){
-   saveSnapshot(raw);
-   localStorage.setItem(PKEY,JSON.stringify(v.data));
-  }
-  return v.data;
- }catch(e){
-  return defState();
+ SAVE_LOCK=false;LOAD_NOTICE='';
+ let raw=null;
+ try{raw=localStorage.getItem(PKEY);}catch(e){return defState();}
+ if(!raw)return defState();
+ let j=null,v={ok:false};
+ try{j=JSON.parse(raw);v=validateBackupObj(j);}catch(e){v={ok:false};}
+ const newer=!!j&&Number(j.version)>SAVE_VERSION;
+ if(newer||!v.ok){
+  LOAD_NOTICE=newer?'newer':'corrupt';
+  const kept=keepRawCopy(raw,LOAD_NOTICE);
+  SAVE_LOCK=newer||!kept;
+  return v.ok?v.data:defState();
  }
+ // Snapshot older unversioned/v1 saves before migrating to v2
+ if((Number(j.version)||1)<SAVE_VERSION){
+  saveSnapshot(raw);
+  try{localStorage.setItem(PKEY,JSON.stringify(v.data));}catch(e){}
+ }
+ return v.data;
 }
 let P=load();
 function save(){
+ if(SAVE_LOCK)return;
  P.version=SAVE_VERSION;
  try{localStorage.setItem(PKEY,JSON.stringify(P));}catch(e){}
+}
+function downloadText(name,text){
+ const blob=new Blob([text],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;link.download=name;
+ document.body.appendChild(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 const hasKid=()=>P.kids.length>0;
 const kid=()=>P.kids[P.cur]||mk('Child','🦊','right');
@@ -168,7 +244,62 @@ function recordPractice(itemKey,bucket){
   if(!dh.dates.includes(td)){dh.dates.push(td);if(dh.dates.length>30)dh.dates=dh.dates.slice(-30);}
   dh.last=td;dh.count=(dh.count||0)+1;
   k.history[bk]=dh;
+  if(TODAY_STEPS.includes(bucket)){
+   earnCoins('todayStep',bucket);
+   if(TODAY_STEPS.every(b=>bucketDoneToday(k,b)))earnCoins('todayAll','all');
+  }
  }
+}
+
+/* ---- Coins: earn for finishing, spend in the shop. The balance never goes below zero. ---- */
+function logCoins(k,n,why,t){
+ k.coinLog.push({d:todayStr(),n,why:String(why).slice(0,80),t});
+ if(k.coinLog.length>100)k.coinLog=k.coinLog.slice(-100);
+}
+/* Pays a rule once per item per day, up to the daily cap. Returns the coins paid. */
+function earnCoins(rule,item){
+ if(!hasKid())return 0;
+ const r=COIN_RULES[rule],k=kid(),td=todayStr(),key=(rule+':'+item).slice(0,80);
+ const day=k.coinDay[td]||{keys:[],earned:0};
+ if(day.keys.includes(key))return 0;
+ const n=Math.min(r.coins,Math.max(0,k.coinCap-day.earned));
+ if(!n)return 0;
+ day.keys.push(key);day.earned+=n;k.coinDay[td]=day;
+ Object.keys(k.coinDay).sort().slice(0,-30).forEach(d=>delete k.coinDay[d]);
+ k.coins+=n;logCoins(k,n,r.why,'earn');save();hdr();coinFeedback(n,r.why,k.coins);
+ return n;
+}
+/* Parent changes and purchases. Returns the change actually made. */
+function changeCoins(k,delta,why,t){
+ const n=Math.max(-k.coins,Math.floor(Number(delta))||0);
+ if(!n)return 0;
+ k.coins+=n;logCoins(k,n,why,t);save();hdr();
+ return n;
+}
+function spendCoins(k,price,why){
+ if(k.coins<price)return false;
+ changeCoins(k,-price,why,'spend');
+ return true;
+}
+function earnedThisWeek(k){
+ const from=addDaysStr(todayStr(),-6);
+ return Object.keys(k.coinDay).filter(d=>d>=from).reduce((s,d)=>s+k.coinDay[d].earned,0);
+}
+/* Coins earned close together (a step and its item) are shown as one message */
+let COIN_POP={n:0,timer:null};
+function coinFeedback(n,why,balance){
+ COIN_POP.n+=n;
+ const msg=`+${COIN_POP.n} coin${COIN_POP.n===1?'':'s'}! ${why}`;
+ document.querySelectorAll('.coin-pop').forEach(x=>x.remove());
+ const d=document.createElement('div');
+ d.className='coin-pop';d.textContent='🪙 '+msg;
+ document.body.appendChild(d);
+ const live=$('#coin-live');if(live)live.textContent=`${msg} You now have ${balance}.`;
+ clearTimeout(COIN_POP.timer);
+ COIN_POP.timer=setTimeout(()=>{COIN_POP.n=0;d.remove();},2800);
+ try{if(ACTX){tone(ACTX.destination,987.77,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,1318.5,ACTX.currentTime+0.09,0.28,0.09);}}catch(e){}
+ // Optional spoken message, queued after the praise that is already being said
+ if(VS.coinSay&&SS)setTimeout(()=>say1(msg),1600);
 }
 function streakDays(k,itemKey){
  const h=k&&k.history&&k.history[itemKey];
@@ -208,10 +339,11 @@ function awardStar(itemKey){
 }
 function itemLabel(itemKey){
  if(itemKey.startsWith('sound:')){const id=itemKey.slice(6);const l=LBY[id];return l?`Sound "${l.g}" (${l.word})`:itemKey;}
- if(itemKey.startsWith('tricky:'))return `Tricky "${itemKey.slice(7)}"`;
+ if(itemKey.startsWith('tricky:')){const w=itemKey.slice(7);return `${COMMON.some(x=>x.w===w)?'Common word':'Tricky'} "${w}"`;}
  if(itemKey.startsWith('story:')){const s=STORIES.find(x=>x.id===itemKey.slice(6));return s?`Story "${s.t}"`:itemKey;}
  if(itemKey.startsWith('greet:')){const g=GBY[itemKey.slice(6)];return g?`Greeting "${g.phrase}"`:itemKey;}
  if(itemKey.startsWith('bed:')){const b=BTBY[itemKey.slice(4)];return b?`Bedtime "${b.t}"`:itemKey;}
+ if(itemKey.startsWith('day:')){const b=DTBY[itemKey.slice(4)];return b?`Daytime "${b.t}"`:itemKey;}
  if(itemKey.startsWith('trace:'))return `Trace ${itemKey.slice(6).replace(/^[ULWN]:/,'')}`;
  if(itemKey.startsWith('num:'))return `Number ${itemKey.slice(4)}`;
  return itemKey;
@@ -232,7 +364,7 @@ function dueItems(k){
   }
  });
  // 2. Tricky words marked known or practice again
- TRICKY.forEach(t=>{
+ SIGHT_DECK.forEach(t=>{
   const status=k.tricky[t.w];
   if(!status)return;
   const key='tricky:'+t.w;
@@ -241,7 +373,7 @@ function dueItems(k){
   const gap=h&&h.last?daysBetween(h.last,td):1;
   const needGap=status==='a'?0:(st>=4?7:1);
   if(gap>=needGap&&(!h||h.last!==td||status==='a')){
-   out.push({key,label:`Tricky "${t.w}"`,sub:status==='a'?'Practice again':(st?`${st}/4 day streak`:'Due for review'),section:'reading',subTab:'tricky',action:{type:'tricky',lv:t.lv,w:t.w},gap,st});
+   out.push({key,label:`${t.common?'Common word':'Tricky'} "${t.w}"`,sub:status==='a'?'Practice again':(st?`${st}/4 day streak`:'Due for review'),section:'reading',subTab:'tricky',action:{type:'tricky',lv:t.lv,w:t.w},gap,st});
   }
  });
  return out.sort((a,b)=>(b.gap-a.gap)||(a.st-b.st)).slice(0,8);
@@ -300,9 +432,10 @@ function splitSentences(text){
 }
 
 let TOK=0;
+let RD={id:null,rec:null,timer:null}; // interactive reading, see below
 function say1(text,rate,pitch){
  return new Promise(res=>{
-  if(!SS||!text){res();return;}
+  if(!SS||!text||RD.rec){res();return;}
   const u=new SpeechSynthesisUtterance(text);
   u.lang='en-US';if(VOICE){u.voice=VOICE;u.lang=VOICE.lang;}
   u.rate=Math.min(2,Math.max(.1,rate||VS.rate));u.pitch=pitch||1.05;
@@ -314,6 +447,7 @@ function say1(text,rate,pitch){
  });
 }
 async function speakSeq(parts){
+ stopListening();
  const my=++TOK;
  if(!SS)return false;
  speechSynthesis.cancel();
@@ -333,6 +467,7 @@ function speakSentences(text){
 }
 const speak=t=>t&&t.length>140?speakSentences(t):speakSeq([t]);
 function stopSpeech(){
+ stopListening();
  TOK++;
  if(SS)speechSynthesis.cancel();
  document.querySelectorAll('.wchip.hl,.hl-bed').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
@@ -341,6 +476,12 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LBY=Object.fromEntries(LETTERS.map(l=>[l.id,l]));
 const GBY=Object.fromEntries(GREETINGS.map(x=>[x.id,x]));
 const BTBY=Object.fromEntries(BEDTIME.map(x=>[x.id,x]));
+const DTBY=Object.fromEntries(DAYTIME.map(x=>[x.id,x]));
+/* The two kinds of read-aloud story share one reader. rate is relative to the voice speed. */
+const STORY_KINDS={
+ day:{byId:DTBY,field:'daytime',hist:'day:',rate:1,pitch:1.05,gap:500,praise:'Great listening!'},
+ bedtime:{byId:BTBY,field:'bedtime',hist:'bed:',rate:.7,pitch:.95,gap:850,praise:'Sweet dreams.'}
+};
 const fillName=s=>s.replace(/\{name\}/g,kid().name);
 function slowParts(w){return [{t:w,r:.55},500,{t:w,r:1}];}
 function hearParts(x){return [{t:x.word,r:.55},600,{t:x.word,r:1}];}
@@ -360,59 +501,52 @@ function letterPhrasePlain(g,word,pos){
  return `${g} is for ${word}`;
 }
 
-/* ---- Gentle offline Web Audio chimes for tracing ---- */
+/* ---- One shared Web Audio context for chimes and lullabies ---- */
 let ACTX=null;
-function unlockAudio(){
+function ensureAudio(){
  try{
   const AC=window.AudioContext||window.webkitAudioContext;
-  if(AC){
-   if(!ACTX)ACTX=new AC();
-   if(ACTX.state==='suspended')ACTX.resume().catch(()=>{});
-  }
- }catch(e){}
- try{ensureAudio();}catch(e){}
+  if(!AC)return null;
+  if(!ACTX)ACTX=new AC();
+  if(ACTX.state==='suspended')ACTX.resume().catch(()=>{});
+ }catch(e){return null;}
+ return ACTX;
+}
+const unlockAudio=ensureAudio; // iOS allows audio only after a tap
+/* Every sound in the app is one of these: a single soft note */
+function tone(dest,freq,start,dur,vol,opt){
+ const o=opt||{},attack=o.attack||0.02,end=start+Math.max(dur,attack+(o.release||0));
+ const osc=ACTX.createOscillator(),g=ACTX.createGain();
+ osc.type=o.type||'sine';osc.frequency.setValueAtTime(freq,start);
+ g.gain.setValueAtTime(0.0001,start);
+ g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),start+attack);
+ g.gain.exponentialRampToValueAtTime(0.0001,end);
+ if(o.cutoff){const f=ACTX.createBiquadFilter();f.type='lowpass';f.frequency.value=o.cutoff;osc.connect(f);f.connect(g);}
+ else osc.connect(g);
+ g.connect(dest);osc.start(start);osc.stop(end+0.1);
 }
 function trChime(kind,stepIdx){
  try{
   if(!ACTX)return;
   if(ACTX.state==='suspended')ACTX.resume();
-  const now=ACTX.currentTime;
-  const playT=(freq,start,dur,vol)=>{
-   const o=ACTX.createOscillator(),g=ACTX.createGain();
-   o.type='sine';o.frequency.setValueAtTime(freq,start);
-   g.gain.setValueAtTime(0.001,start);
-   g.gain.exponentialRampToValueAtTime(vol,start+0.02);
-   g.gain.exponentialRampToValueAtTime(0.001,start+dur);
-   o.connect(g);g.connect(ACTX.destination);
-   o.start(start);o.stop(start+dur+0.02);
-  };
-  if(kind==='stroke'){playT(523.25+((stepIdx||0)%5)*58,now,0.18,0.11);}
-  else if(kind==='letter'){playT(523.25,now,0.16,0.11);playT(659.25,now+0.11,0.22,0.11);}
-  else if(kind==='done'){playT(523.25,now,0.16,0.12);playT(659.25,now+0.11,0.16,0.12);playT(783.99,now+0.22,0.32,0.13);}
-  else if(kind==='nudge'){playT(260,now,0.12,0.06);}
+  const now=ACTX.currentTime,note=(f,at,dur,vol)=>tone(ACTX.destination,f,now+at,dur,vol);
+  if(kind==='stroke'){note(523.25+((stepIdx||0)%5)*58,0,0.18,0.11);}
+  else if(kind==='letter'){note(523.25,0,0.16,0.11);note(659.25,0.11,0.22,0.11);}
+  else if(kind==='done'){note(523.25,0,0.16,0.12);note(659.25,0.11,0.16,0.12);note(783.99,0.22,0.32,0.13);}
+  else if(kind==='nudge'){note(260,0,0.12,0.06);}
  }catch(e){}
 }
 
 /* ---- Offline Web Audio lullaby synthesizer ---- */
-const ACtx=window.AudioContext||window.webkitAudioContext;
-let LULL={ctx:null,master:null,timer:null,track:'off',vol:0.35,step:0,sleepEnd:0,sleepTick:null,sleepMins:0,fadeTimer:null};
-function ensureAudio(){
- if(!ACtx)return null;
- if(!LULL.ctx){LULL.ctx=new ACtx();LULL.master=LULL.ctx.createGain();LULL.master.gain.value=LULL.vol;LULL.master.connect(LULL.ctx.destination);}
- if(LULL.ctx.state==='suspended')LULL.ctx.resume().catch(()=>{});
- return LULL.ctx;
+let LULL={master:null,timer:null,track:'off',vol:0.35,step:0,sleepEnd:0,sleepTick:null,sleepMins:0,fadeTimer:null};
+function lullOutput(){
+ const ctx=ensureAudio();if(!ctx)return null;
+ if(!LULL.master){LULL.master=ctx.createGain();LULL.master.gain.value=LULL.vol;LULL.master.connect(ctx.destination);}
+ return ctx;
 }
-function playTone(freq,dur,type,gainVal,attack,release,cutoff){
- const ctx=LULL.ctx;if(!ctx||!LULL.master)return;
- const now=ctx.currentTime;
- const osc=ctx.createOscillator(),g=ctx.createGain();
- osc.type=type||'sine';osc.frequency.setValueAtTime(freq,now);
- g.gain.setValueAtTime(0.0001,now);
- g.gain.exponentialRampToValueAtTime(Math.max(0.0002,gainVal||0.18),now+(attack||0.04));
- g.gain.exponentialRampToValueAtTime(0.0001,now+Math.max(dur,(attack||0.04)+(release||0.4)));
- if(cutoff){const flt=ctx.createBiquadFilter();flt.type='lowpass';flt.frequency.value=cutoff;osc.connect(flt);flt.connect(g);}
- else{osc.connect(g);}
- g.connect(LULL.master);osc.start(now);osc.stop(now+dur+0.12);
+function lullNote(freq,dur,type,vol,attack,release,cutoff){
+ if(!ACTX||!LULL.master)return;
+ tone(LULL.master,freq,ACTX.currentTime,dur,vol,{type,attack,release,cutoff});
 }
 function stopLullaby(){
  if(LULL.timer){clearInterval(LULL.timer);LULL.timer=null;}
@@ -421,25 +555,25 @@ function stopLullaby(){
 }
 function startLullaby(track){
  stopLullaby();LULL.track=track;if(track==='off')return;
- const ctx=ensureAudio();if(!ctx)return;
+ const ctx=lullOutput();if(!ctx)return;
  LULL.master.gain.cancelScheduledValues(ctx.currentTime);
  LULL.master.gain.setValueAtTime(LULL.vol,ctx.currentTime);
  LULL.step=0;
  if(track==='twinkle'){
   const notes=[261.63,261.63,392,392,440,440,392,0,349.23,349.23,329.63,329.63,293.66,293.66,261.63,0];
-  const tick=()=>{const f=notes[LULL.step%notes.length];if(f){playTone(f,1.5,'sine',0.2,0.03,1.2,1800);playTone(f*2,0.9,'triangle',0.06,0.02,0.7,2400);}LULL.step++;};
+  const tick=()=>{const f=notes[LULL.step%notes.length];if(f){lullNote(f,1.5,'sine',0.2,0.03,1.2,1800);lullNote(f*2,0.9,'triangle',0.06,0.02,0.7,2400);}LULL.step++;};
   tick();LULL.timer=setInterval(tick,950);
  }else if(track==='cradle'){
   const notes=[196,246.94,293.66,246.94,220,261.63,329.63,261.63];
-  const tick=()=>{const f=notes[LULL.step%notes.length];playTone(f,2.6,'sine',0.22,0.45,1.7,700);if(LULL.step%4===0)playTone(f/2,3.4,'sine',0.16,0.6,2.1,420);LULL.step++;};
+  const tick=()=>{const f=notes[LULL.step%notes.length];lullNote(f,2.6,'sine',0.22,0.45,1.7,700);if(LULL.step%4===0)lullNote(f/2,3.4,'sine',0.16,0.6,2.1,420);LULL.step++;};
   tick();LULL.timer=setInterval(tick,1650);
  }else if(track==='starlight'){
   const chords=[[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,349.23]];
-  const tick=()=>{const ch=chords[LULL.step%chords.length];ch.forEach((f,i)=>playTone(f,5.2,i===0?'sine':'triangle',0.09,1.2,3.2,850));LULL.step++;};
+  const tick=()=>{const ch=chords[LULL.step%chords.length];ch.forEach((f,i)=>lullNote(f,5.2,i===0?'sine':'triangle',0.09,1.2,3.2,850));LULL.step++;};
   tick();LULL.timer=setInterval(tick,4800);
  }
 }
-function setLullVol(v){LULL.vol=Math.max(0,Math.min(1,v));if(LULL.ctx&&LULL.master)LULL.master.gain.setTargetAtTime(LULL.vol,LULL.ctx.currentTime,0.08);}
+function setLullVol(v){LULL.vol=Math.max(0,Math.min(1,v));if(ACTX&&LULL.master)LULL.master.gain.setTargetAtTime(LULL.vol,ACTX.currentTime,0.08);}
 function clearSleepTimer(){if(LULL.sleepTick){clearInterval(LULL.sleepTick);LULL.sleepTick=null;}LULL.sleepEnd=0;LULL.sleepMins=0;}
 function setSleepTimer(mins){
  clearSleepTimer();LULL.sleepMins=mins;if(!mins)return;
@@ -448,10 +582,10 @@ function setSleepTimer(mins){
   const rem=LULL.sleepEnd-Date.now(),el=$('#bt-tdisp');
   if(rem<=0){
    clearSleepTimer();stopSpeech();
-   if(LULL.ctx&&LULL.master){
-    LULL.master.gain.cancelScheduledValues(LULL.ctx.currentTime);
-    LULL.master.gain.setTargetAtTime(0.0001,LULL.ctx.currentTime,1.2);
-    LULL.fadeTimer=setTimeout(()=>{stopLullaby();if(U.section==='bedtime')go();},4200);
+   if(ACTX&&LULL.master){
+    LULL.master.gain.cancelScheduledValues(ACTX.currentTime);
+    LULL.master.gain.setTargetAtTime(0.0001,ACTX.currentTime,1.2);
+    LULL.fadeTimer=setTimeout(()=>{stopLullaby();if(activePageKey()==='bedtime')go();},4200);
    }else{stopLullaby();}
    if(el)el.textContent='Sweet dreams';return;
   }
@@ -497,16 +631,25 @@ function closeModal(){
   if(el&&el.focus)el.focus();
  }
 }
+function trapTab(e){
+ const bg=$('#modal-bg');if(!bg)return;
+ const items=[...bg.querySelectorAll('button,input,select,textarea,a[href]')].filter(x=>!x.disabled);
+ if(!items.length){e.preventDefault();return;}
+ const i=items.indexOf(document.activeElement),last=items.length-1;
+ if(e.shiftKey?i<=0:(i<0||i===last)){e.preventDefault();items[e.shiftKey?last:0].focus();}
+}
 function showModal(opts){
  closeModal();
- U._lastFocusSelector=focusSelectorOf(document.activeElement);
+ // Safari does not focus a button on click, so fall back to the last one clicked
+ U._lastFocusSelector=focusSelectorOf(document.activeElement)||U._lastClicked;
  MODAL=opts;
  const bg=document.createElement('div');
  bg.id='modal-bg';bg.className='modal-bg';bg.setAttribute('role','dialog');bg.setAttribute('aria-modal','true');
  bg.setAttribute('aria-label',opts.title||'Dialog');
  bg.innerHTML=`<div class="modal" tabindex="-1"><h3>${esc(opts.title||'')}</h3>${opts.bodyHtml||''}<div class="row">${opts.buttonsHtml||''}</div></div>`;
  document.body.appendChild(bg);
- const firstFocus=bg.querySelector('input,button:not([data-a="mclose"])')||bg.querySelector('.modal');
+ // Never start on a destructive or confirming button
+ const firstFocus=bg.querySelector('input')||bg.querySelector('[data-a="mclose"]')||bg.querySelector('.modal');
  if(firstFocus&&firstFocus.focus)firstFocus.focus();
 }
 function openConfirm({title,message,confirmLabel,danger,onConfirm}){
@@ -531,22 +674,31 @@ function openBackupPreview(rawText){
   return;
  }
  const m=v.meta;
+ if(m.sourceVersion>SAVE_VERSION){
+  const err='This backup was made by a newer version of Read Together. Update the app, then restore it.';
+  toast(err,true);
+  const msg=$('#bkmsg');if(msg)msg.textContent=err;
+  return;
+ }
  const listHtml=m.kids.length
-  ?`<ul>${m.kids.map(k=>`<li>${k.av} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.math} maths</li>`).join('')}</ul>`
+  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · 🪙 ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
  showModal({
   title:'Preview backup before restoring',
   bodyHtml:`<div class="preview-box">
    <p style="margin:0 0 6px"><b>Format version:</b> v${m.sourceVersion}${m.exportedAt?` · <b>Exported:</b> ${esc(m.exportedAt)}`:''}</p>
    <p style="margin:0 0 4px"><b>Profiles (${m.kids.length}):</b></p>${listHtml}
+   ${m.rewards.length?`<p style="margin:6px 0 0"><b>Real rewards:</b> ${esc(m.rewards.join(', '))}</p>`:''}
   </div>
   <p class="warn-note">Restoring replaces the current data on this device. Your current save will be backed up locally first so you can undo if needed.</p>`,
   buttonsHtml:`<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="mconfirm">Restore this backup</button>`,
   onConfirm:()=>{
    saveSnapshot(JSON.stringify(P));
    P=v.data;
+   // An explicit restore replaces a newer save; its raw text is kept first
+   if(LOAD_NOTICE==='newer'&&keepRawCopy(localStorage.getItem(PKEY)||'','newer')){SAVE_LOCK=false;LOAD_NOTICE='';}
    save();
-   U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');
+   kidChanged();
    U.bk='';
    toast('Backup restored!',false);
    go();
@@ -554,24 +706,29 @@ function openBackupPreview(rawText){
   }
  });
 }
-function openParentGate(){
- if(U.parentUnlocked){navigate('parent');return;}
- const a=Math.floor(Math.random()*6)+4;
- const b=Math.floor(Math.random()*5)+3;
+const GATE_HOLD_MS=3000;
+/* With "then", the gate is asked every time and unlocks only that action, not the Parent area */
+function openParentGate(then){
+ if(!then&&U.parentUnlocked){navigate('parent');return;}
+ const pass=()=>{closeModal();if(then){then();return;}U.parentUnlocked=true;navigate('parent');};
+ U.gatePass=pass;
+ const a=Math.floor(Math.random()*4)+6;
+ const b=Math.floor(Math.random()*4)+6;
  U.gateAns=a+b;
  showModal({
   title:'Parent area check',
-  bodyHtml:`<p>To protect progress and settings, solve this sum (or press and hold the button below for 1 second):</p>
+  bodyHtml:`<p>To protect progress and settings, solve this sum (or press and hold the button below for 3 seconds):</p>
    <div class="gate-sum" aria-label="${a} plus ${b} equals?">${a} + ${b} = ?</div>
    <p><label for="gateIn">Answer</label><br><input class="nm" id="gateIn" type="number" inputmode="numeric" autocomplete="off" style="width:140px"></p>
    <p id="gatemsg" class="note" role="status"></p>
-   <p><button type="button" class="hold-btn" id="gateHold">Press &amp; hold to unlock (1s)</button></p>`,
+   <p><button type="button" class="hold-btn" id="gateHold">Press &amp; hold to unlock (3s)</button></p>`,
   buttonsHtml:`<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="gatecheck">Unlock</button>`
  });
  const holdBtn=$('#gateHold');
  if(holdBtn){
   let ht=null;
-  const startHold=()=>{ht=setTimeout(()=>{U.parentUnlocked=true;closeModal();navigate('parent');},1000);};
+  const gate=MODAL;
+  const startHold=()=>{clearTimeout(ht);ht=setTimeout(()=>{if(MODAL!==gate)return;pass();},GATE_HOLD_MS);};
   const cancelHold=()=>{if(ht){clearTimeout(ht);ht=null;}};
   holdBtn.addEventListener('pointerdown',startHold);
   holdBtn.addEventListener('pointerup',cancelHold);
@@ -587,32 +744,36 @@ const SECTIONS=[
  ['words','Words & talk','💬'],
  ['writing','Writing','✏️'],
  ['maths','Maths','🔢'],
- ['bedtime','Bedtime','🌙']
+ ['stories','Stories','📚']
 ];
 const SUB_TABS={
  reading:[['letters','Letter sounds','🔤'],['blend','Blend it','🧩'],['fam','Word families','👪'],['tricky','Tricky words','⭐'],['read','Read sentences','📖'],['games','Games','🎮']],
  words:[['vocab','Words & meanings','🖼️'],['greet','Greetings','👋']],
- maths:[['numbers','Numbers & counting','🔢'],['math','Add & subtract','➕']]
+ maths:[['numbers','Numbers & counting','🔢'],['math','Add & subtract','➕']],
+ stories:[['day','Daytime stories','☀️'],['bedtime','Bedtime stories','🌙']]
 };
 const U={
  section:'today',sub:'letters',parentTab:'guide',parentUnlocked:false,gateAns:0,
  grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,
- glv:0,gsel:null,btlv:0,btsel:null,btFull:false,btDim:0,
+ glv:0,gsel:null,daysel:null,btlv:0,btsel:null,btFull:false,btDim:0,
  story:null,storyOrder:{},turn:false,slow:false,gm:null,G:null,bk:'',
  trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:'right',trLhBar:false,trInk:'guided',trSize:1,
  nmMode:'0-10',nmSel:1,nmLit:{},nmTensLit:-1,nmHchart:false,nmCmp:null,nmCnt:null,
  mathLv:1,mathProb:null,mathSel:null,mathOk:false,mathHint:true,mathView:'frame',
- onboardAv:'🦊',onboardHand:'right',editingKid:-1,_lastFocusSelector:''
+ onboardAv:'🦊',onboardHand:'right',editingKid:-1,_lastFocusSelector:'',_lastClicked:''
 };
-if(hasKid()){U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');}
+/* The tracing layout needs a side even while the saved hand is unset */
+function syncHand(){U.trHand=kid().hand||'right';U.trLhBar=(U.trHand==='left');}
+function handLabel(h){return h==='left'?'Left hand':h==='right'?'Right hand':'Hand not set';}
+if(hasKid())syncHand();
 
 function activePageKey(){
- if(U.section==='reading'||U.section==='words'||U.section==='maths')return U.sub;
+ if(SUB_TABS[U.section])return U.sub;
  if(U.section==='writing')return 'trace';
  return U.section;
 }
 function routeHash(){
- if(U.section==='reading'||U.section==='words'||U.section==='maths')return `#${U.section}/${U.sub}`;
+ if(SUB_TABS[U.section])return `#${U.section}/${U.sub}`;
  if(U.section==='writing')return '#writing/trace';
  return `#${U.section}`;
 }
@@ -624,8 +785,10 @@ function parseHash(h){
  if(sec==='words')return {section:'words',sub:SUB_TABS.words.some(x=>x[0]===sub)?sub:'vocab'};
  if(sec==='maths')return {section:'maths',sub:SUB_TABS.maths.some(x=>x[0]===sub)?sub:'numbers'};
  if(sec==='writing')return {section:'writing',sub:'trace'};
- if(sec==='bedtime')return {section:'bedtime',sub:''};
+ if(sec==='stories')return {section:'stories',sub:SUB_TABS.stories.some(x=>x[0]===sub)?sub:'day'};
+ if(sec==='bedtime')return {section:'stories',sub:'bedtime'}; // old bookmark
  if(sec==='parent')return {section:'parent',sub:''};
+ if(sec==='shop')return {section:'shop',sub:''};
  if(sec==='today')return {section:'today',sub:''};
  // Backward compatibility for old single-word hashes
  if(SUB_TABS.reading.some(x=>x[0]===sec))return {section:'reading',sub:sec};
@@ -638,13 +801,14 @@ function applyRoute(sec,sub,opts){
  opts=opts||{};
  if(sec==='parent'&&!U.parentUnlocked){openParentGate();return;}
  stopSpeech();trStopDemo();trStopPulse();
- if(U.section==='bedtime'&&sec!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
+ const leavingNight=activePageKey()==='bedtime';
  U.section=sec;
  if(sub)U.sub=sub;
  else if(SUB_TABS[sec]&&!SUB_TABS[sec].some(x=>x[0]===U.sub))U.sub=SUB_TABS[sec][0][0];
+ if(leavingNight&&activePageKey()!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
  U.story=null;U.turn=false;
  if(activePageKey()==='trace'&&hasKid()){
-  U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');trBuildScene();
+  syncHand();trBuildScene();
  }
  if(activePageKey()==='math'&&!U.mathProb)U.mathProb=newMathProb(U.mathLv);
  if(!opts.fromHash&&typeof location!=='undefined'){
@@ -659,7 +823,14 @@ function applyRoute(sec,sub,opts){
  if(activePageKey()==='math'&&U.mathProb&&hasKid())autoSpeak([U.mathProb.spoken]);
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
+function redirectOldHash(){
+ if(location.hash==='#bedtime'){try{history.replaceState(null,'','#stories/bedtime');}catch(e){}}
+}
+const skipLink=$('.skip-link');
+if(skipLink)skipLink.addEventListener('click',e=>{e.preventDefault();const m=$('#main');if(m)m.focus();});
 window.addEventListener&&window.addEventListener('hashchange',()=>{
+ if(location.hash==='#main')return;
+ redirectOldHash();
  const r=parseHash(location.hash);
  if(r.section==='parent'&&!U.parentUnlocked){navigate('today');openParentGate();return;}
  applyRoute(r.section,r.sub,{fromHash:true});
@@ -675,8 +846,8 @@ function hdr(){
   return;
  }
  const k=kid();
- kidsEl.innerHTML=P.kids.map((c,i)=>`<button type="button" data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-pressed="${i===P.cur}" aria-label="Switch to ${esc(c.name)}"><span aria-hidden="true">${c.av}</span>${esc(c.name)}</button>`).join('')+
-  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
+ kidsEl.innerHTML=P.kids.map((c,i)=>`<button type="button" data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-pressed="${i===P.cur}" aria-label="Switch to ${esc(c.name)}"><span aria-hidden="true">${esc(c.av)}</span>${esc(c.name)}</button>`).join('')+
+  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" class="coins" data-a="shop" aria-label="${k.coins} coins. Open the coin shop">🪙 ${k.coins}</button><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
  tabsEl.innerHTML=SECTIONS.map(t=>`<button type="button" data-a="sec" data-s="${t[0]}" ${U.section===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`).join('');
 }
 function subnavHtml(sec){
@@ -689,16 +860,29 @@ const spk=(t,label)=>`<button type="button" class="spk" data-a="say" data-t="${e
 const tip=(k,extra)=>`<div class="tip"><b>Parent tip.</b> ${esc(TIPS[k])} ${extra||''}<div class="row" style="justify-content:flex-start"><button type="button" class="spk" data-a="listen" data-k="${k}" aria-label="Listen to this parent tip">🔊 Listen</button></div></div>`;
 
 function known(id){return !!kid().sounds[id];}
+function practisedToday(k,itemKey){const h=k.history[itemKey];return !!(h&&h.last===todayStr());}
+function practisedBtn(k,id,cls,label){
+ const done=practisedToday(k,'sound:'+id);
+ return `<button type="button" class="${cls}" data-a="practised" data-id="${id}" ${done?'disabled':''}>${done?'✓ Practised today':'👏 '+label}</button>`;
+}
 function knownSinglesFor(k){const s=new Set();LETTERS.forEach(l=>{if(l.g.length===1&&k.sounds[l.id])s.add(l.g);});return s;}
 function taughtFor(k){const s=knownSinglesFor(k);if(s.size<6){U.defaultTaught=true;return new Set('satpinmdgock'.split(''));}U.defaultTaught=false;return s;}
 const taught=()=>taughtFor(kid());
 function decodable(w,set){return w.split('').every(c=>set.has(c));}
+
+/* ---- Call after the current child (or their name) changes ---- */
+function kidChanged(){
+ stopListening();
+ syncHand();
+ U.mathProb=null;U.mathSel=null;U.mathOk=false;
+}
 
 /* ---- First-time onboarding (replaces hardcoded names) ---- */
 function rOnboard(){
  return `<div class="onboard">
   <div style="font-size:4rem;line-height:1" aria-hidden="true">📖</div>
   <h2>Welcome to Read Together</h2>
+  ${LOAD_NOTICE?'<div class="warn-note" role="alert"><b>Saved progress was found but could not be used.</b> It has been kept. Before adding a child, open the ⚙️ Parent area to download it.</div>':''}
   <p>Add your first child to start learning. Everything stays saved in this browser only—no accounts, no tracking.</p>
   <div class="form-row"><label for="obName"><b>Child's name</b></label><br><input class="nm" id="obName" maxlength="20" placeholder="Enter a name" style="width:100%"></div>
   <div class="form-row"><b>Pick a picture</b><div class="avs row" style="justify-content:flex-start">${AVATARS.map(a=>`<button type="button" data-a="obav" data-v="${a}" class="${U.onboardAv===a?'on':''}" aria-label="Choose ${a}" aria-pressed="${U.onboardAv===a}">${a}</button>`).join('')}</div></div>
@@ -714,12 +898,18 @@ function rOnboard(){
 }
 
 /* ---- Today (Guided daily 15 minutes) ---- */
+/* Due sounds get their own row, so tricky words cannot push them out of the first three */
+function soundReviewRow(k,due){
+ const ids=due.filter(i=>i.key.startsWith('sound:')).slice(0,3).map(i=>i.key.slice(6));
+ return ids.length?`<p class="note">Say each sound, then tap:</p><div class="due-list">${ids.map(id=>practisedBtn(k,id,'due-chip',`I said “${esc(LBY[id].g)}”`)).join('')}</div>`:'';
+}
 function rToday(){
  const k=kid();
  const due=dueItems(k);
  const nextL=nextUnlearnedSound(k);
  const nextB=nextBlendWord(k);
  const nextS=nextStory(k);
+ const nextDay=DAYTIME.find(s=>!k.daytime[s.id])||DAYTIME[0];
  const revDone=bucketDoneToday(k,'review');
  const sndDone=bucketDoneToday(k,'sound');
  const readDone=bucketDoneToday(k,'read');
@@ -727,7 +917,7 @@ function rToday(){
  const doneCount=[revDone,sndDone,readDone,playDone].filter(Boolean).length;
  const sToday=starsToday(k);
  return `<div class="today-head">
-   <div><h2 style="margin:0">Today with ${k.av} ${esc(k.name)}</h2><p class="note" style="margin:2px 0 0">A calm, guided 15-minute routine. Stop while it is still fun.</p></div>
+   <div><h2 style="margin:0">Today with ${esc(k.av)} ${esc(k.name)}</h2><p class="note" style="margin:2px 0 0">A calm, guided 15-minute routine. Stop while it is still fun.</p></div>
    <div class="today-stats">
     <span class="streak-pill ${doneCount===4?'solid':'due'}">${doneCount}/4 steps today</span>
     <span class="streak-pill">⭐ ${sToday} star${sToday===1?'':'s'} today</span>
@@ -740,7 +930,7 @@ function rToday(){
      <h3>Quick warm-up</h3>
      ${due.length
       ?`<p class="note">${due.length} item${due.length===1?'':'s'} due for review:</p>
-        <div class="due-list">${due.slice(0,3).map(it=>`<button type="button" class="due-chip ${it.st?'streak':''}" data-a="duego" data-key="${esc(it.key)}">${esc(it.label)} · ${esc(it.sub)}</button>`).join('')}</div>`
+        <div class="due-list">${due.slice(0,3).map(it=>`<button type="button" class="due-chip ${it.st?'streak':''}" data-a="duego" data-key="${esc(it.key)}">${esc(it.label)} · ${esc(it.sub)}</button>`).join('')}</div>${soundReviewRow(k,due)}`
       :`<p class="note">Nothing overdue yet! Practice a quick Tricky word or review Group 1.</p>`}
     </div>
     <div class="plan-actions">
@@ -787,6 +977,7 @@ function rToday(){
      <button type="button" class="alt" data-a="gogame" data-k="sound">🎮 Reading game</button>
      <button type="button" data-a="sec" data-s="maths" data-sub="numbers">🔢 Numbers</button>
      <button type="button" data-a="sec" data-s="maths" data-sub="math">➕ Maths</button>
+     ${revDone&&sndDone&&readDone&&!playDone?`<button type="button" class="go" data-a="godaystory" data-id="${nextDay.id}">☀️ Or finish with “${esc(nextDay.t)}”</button>`:''}
     </div>
    </div>
   </div>
@@ -796,7 +987,8 @@ function rToday(){
     <div class="row" style="margin:0">
      <button type="button" data-a="sec" data-s="writing">✏️ Tracing</button>
      <button type="button" data-a="sec" data-s="words" data-sub="greet">👋 Greetings</button>
-     <button type="button" data-a="sec" data-s="bedtime">🌙 Bedtime</button>
+     <button type="button" data-a="sec" data-s="stories" data-sub="day">☀️ Daytime stories</button>
+     <button type="button" data-a="sec" data-s="stories" data-sub="bedtime">🌙 Bedtime</button>
     </div>
    </div>
   </div>`;
@@ -817,7 +1009,7 @@ function rLetters(){
   <p style="text-align:center;font-size:1.6rem">${letterPhraseHtml(x.g,x.word,x.pos)}</p>
   <p class="note" style="text-align:center">${known(x.id)?`Streak: <b>${st} day${st===1?'':'s'} in a row</b> (goal: 4 days).`:'Tap Got it when your child can say the sound without help.'}</p>
   <div class="row"><button type="button" class="big alt" data-a="hear3" data-id="${x.id}" aria-label="Hear the keyword slowly, then normally">🔊 Hear it</button><button type="button" class="big alt" data-a="same" data-id="${x.id}" aria-label="Hear three words that share this sound">🔊 Same sound words</button><button type="button" class="spk" data-a="say" data-t="${esc(x.word)}" aria-label="Hear the word ${esc(x.word)}">🔊 ${x.word}</button>
-  <button type="button" class="big ${known(x.id)?'go':''}" data-a="got" data-id="${x.id}" aria-pressed="${known(x.id)}">${known(x.id)?'✅ Got it':'Got it'}</button></div>
+  ${known(x.id)?`${practisedBtn(k,x.id,'big go','I said it today')}<button type="button" data-a="unmark" data-id="${x.id}">Un-mark “Got it”</button>`:`<button type="button" class="big" data-a="got" data-id="${x.id}">Got it</button>`}</div>
   <div class="row">${x.ex.map(w=>`<button type="button" class="spk" data-a="say" data-t="${esc(w)}" aria-label="Hear the word ${esc(w)}">🔊 ${esc(w)}</button>`).join('')}</div>
   <p class="note" style="text-align:center">Hear it: the keyword slowly, then normally. Same sound words: three words that share the sound. Parent cue (not spoken): ${esc(x.st)}.</p>
   <div class="tip"><b>How to say it.</b> ${esc(x.hint)} ${esc(x.coach)}
@@ -878,14 +1070,15 @@ function famResHtml(r){
  <div class="row"><button type="button" class="spk" data-a="say" data-t="${w}" aria-label="Hear ${w}">🔊</button><button type="button" class="spk" data-a="slow" data-w="${w}" aria-label="Say ${w} slowly">🐢 slowly</button></div>`;
 }
 
-function deck(){return TRICKY.filter(t=>U.tl===0||t.lv===U.tl);}
+function deck(){return U.tl===0?TRICKY:SIGHT_DECK.filter(t=>t.lv===U.tl);}
 function rTricky(){
  const k=kid(),d=deck();if(U.ti>=d.length)U.ti=0;if(U.ti<0)U.ti=d.length-1;
  const t=d[U.ti],st=k.tricky[t.w],strk=streakDays(k,'tricky:'+t.w);
- const kn=TRICKY.filter(x=>k.tricky[x.w]==='k').length;
+ const all=U.tl===6?COMMON:TRICKY,kn=all.filter(x=>k.tricky[x.w]==='k').length;
  return `<h2>Tricky words</h2>${tip('tricky')}
- <div class="chips" role="group" aria-label="Levels"><button type="button" class="chip ${U.tl===0?'on':''}" data-a="tl" data-n="0">All</button>${[1,2,3,4,5].map(n=>`<button type="button" class="chip ${U.tl===n?'on':''}" data-a="tl" data-n="${n}">Level ${n}</button>`).join('')}</div>
- <p class="note">Known: ${kn} of ${TRICKY.length}. Card ${U.ti+1} of ${d.length}. ${strk?`Streak: <b>${strk} day${strk===1?'':'s'}</b>. `:''}Swipe left or right, or use the arrows.</p>
+ <div class="chips" role="group" aria-label="Levels"><button type="button" class="chip ${U.tl===0?'on':''}" data-a="tl" data-n="0">All</button>${[1,2,3,4,5].map(n=>`<button type="button" class="chip ${U.tl===n?'on':''}" data-a="tl" data-n="${n}">Level ${n}</button>`).join('')}<button type="button" class="chip ${U.tl===6?'on':''}" data-a="tl" data-n="6">Common words</button></div>
+ ${U.tl===6?'<p class="note"><b>Common words (you can sound these out).</b> They come up often, so practise them until they are quick.</p>':''}
+ <p class="note">Known: ${kn} of ${all.length}. Card ${U.ti+1} of ${d.length}. ${strk?`Streak: <b>${strk} day${strk===1?'':'s'}</b>. `:''}Swipe left or right, or use the arrows.</p>
  <div class="flash ${st==='k'?'k':''}" id="flash" data-a="sayword" data-w="${t.w}" role="button" tabindex="0" aria-label="${t.w}. Tap to hear.">${t.w}</div>
  <div class="row"><button type="button" data-a="tprev" aria-label="Previous word">◀</button>${spk(t.w,'Hear the word')}<button type="button" class="spk" data-a="slow" data-w="${t.w}" aria-label="Say slowly">🐢 slowly</button><button type="button" data-a="tnext" aria-label="Next word">▶</button></div>
  <div class="row"><button type="button" class="big go" data-a="tknow">I know it</button><button type="button" class="big alt" data-a="tagain">Practice again</button></div>
@@ -900,11 +1093,21 @@ function getShuffledQuizOrder(storyId,qi,len){
  }
  return U.storyOrder[key];
 }
+/* The story and its questions can be finished in either order */
+function storyProgress(id){
+ if(!U.sp||U.sp.id!==id)U.sp={id,read:false,right:{}};
+ return U.sp;
+}
+function checkStoryDone(id){
+ const s=STORIES.find(x=>x.id===id),p=storyProgress(id);
+ if(s&&p.read&&s.q.every((q,i)=>p.right[i]))earnCoins('storyQuiz',id);
+}
 function rRead(){
  if(!U.story)return `<h2>Read sentences</h2>${tip('read')}`+[1,2,3,4,5].map(lv=>`<h3>Level ${lv} <span class="note">${LEVEL_NOTE[lv]}</span></h3><div class="grid">${STORIES.filter(s=>s.lv===lv).map(s=>`<button type="button" class="vcard" data-a="story" data-id="${s.id}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span>${'⭐'.repeat(Math.min(3,kid().stories[s.id]||0))}</span></button>`).join('')}</div>`).join('');
  const s=STORIES.find(x=>x.id===U.story);
  let n=0;
- const sents=s.s.map(line=>`<p class="sent">${line.split(' ').map(tok=>{const m=tok.match(/^(.*?)([.,!?]*)$/);const w=cleanW(m[1]);const html=`<button type="button" class="wchip" data-a="wchip" data-w="${esc(w)}" data-n="${n}" id="wc${n}" aria-label="${esc(m[1])}">${esc(m[1])}</button><span class="punct">${esc(m[2])}</span>`;n++;return html;}).join(' ')}</p>`).join('');
+ const rd=listenActive()?readingState(s):null;
+ const sents=s.s.map((line,li)=>`<p class="sent${rd&&li===rd.i?' rd-now':''}">${line.split(' ').map(tok=>{const m=tok.match(/^(["“]*)(.*?)([.,!?"”]*)$/);const w=cleanW(m[2]);const html=`${m[1]?`<span class="punct lead">${esc(m[1])}</span>`:''}<button type="button" class="wchip${rd&&li===rd.i&&rd.status[n-rd.first[li]]?' rd-'+rd.status[n-rd.first[li]]:''}" data-a="wchip" data-w="${esc(w)}" data-n="${n}" id="wc${n}" aria-label="${esc(m[2])}">${esc(m[2])}</button><span class="punct">${esc(m[3])}</span>`;n++;return html;}).join(' ')}</p>`).join('');
  const qHtml=s.q.map((q,qi)=>{
   const order=getShuffledQuizOrder(s.id,qi,q.a.length);
   return `<div class="panel"><p style="font-size:1.4rem"><b>${esc(q.q)}</b> ${spk(q.q,'Hear the question')}</p><div class="row">${order.map(ai=>{const a=q.a[ai];return `<button type="button" class="ans" data-a="qans" data-q="${qi}" data-i="${ai}" aria-label="${esc(a[1])}">${a[0]}</button>`;}).join('')}</div></div>`;
@@ -912,9 +1115,10 @@ function rRead(){
  return `<h2><button type="button" data-a="sback" aria-label="Back to the story list">◀</button> ${s.e} ${esc(s.t)}</h2>
  <p class="note">Level ${s.lv}. ${LEVEL_NOTE[s.lv]}.</p>
  <div class="panel">${sents}
- <div class="row">${U.turn?`<button type="button" class="big go" data-a="readit">Read it! ⭐</button><button type="button" data-a="turnoff">Back to help</button><p class="note">Your turn: no audio help. When the child has read it, the parent taps Read it.</p>`:`<button type="button" class="big go" data-a="readme">🔊 Read to me</button><button type="button" class="big alt" data-a="turnon">Your turn</button><button type="button" class="spk" data-a="slowtog" aria-pressed="${!!U.slow}">🐢 Slow words: ${U.slow?'on':'off'}</button><button type="button" class="spk" data-a="stopsp" aria-label="Stop the voice">⏹</button>`}</div></div>${qHtml}`;
+ <div class="row">${U.turn?`<button type="button" class="big go" data-a="readit">Read it! ⭐</button><button type="button" data-a="turnoff">Back to help</button><p class="note">Your turn: no audio help. When the child has read it, the parent taps Read it.</p>`:`<button type="button" class="big go" data-a="readme">🔊 Read to me</button><button type="button" class="big alt" data-a="turnon">Your turn</button><button type="button" class="spk" data-a="slowtog" aria-pressed="${!!U.slow}">🐢 Slow words: ${U.slow?'on':'off'}</button><button type="button" class="spk" data-a="stopsp" aria-label="Stop the voice">⏹</button>`}</div></div>${listenPanelHtml(s,rd)}${qHtml}`;
 }
 async function readToMe(){
+ stopListening();
  const my=++TOK;if(SS)speechSynthesis.cancel();await sleep(80);
  const chips=[...document.querySelectorAll('.wchip')];
  for(let i=0;i<chips.length;i++){
@@ -925,6 +1129,174 @@ async function readToMe(){
   await sleep(last?600:250);
  }
  chips.forEach(c=>c.classList.remove('hl'));
+ if(SS&&my===TOK&&chips.length&&U.story){storyProgress(U.story).read=true;checkStoryDone(U.story);}
+}
+
+/* ---- Interactive reading (Read sentences only) ---- */
+const LISTEN_MS=8000,MAX_TRIES=2;
+function speechClass(){return window.SpeechRecognition||window.webkitSpeechRecognition||null;}
+/* '' when the microphone can be used, otherwise the reason it cannot */
+function listenBlocker(){
+ if(!speechClass())return 'This browser cannot turn speech into text. Try Safari or Chrome.';
+ if(location.protocol==='file:'||window.isSecureContext===false)return 'The microphone needs the https web address. It does not work when the page is opened as a file.';
+ return '';
+}
+function listenActive(){return hasKid()&&kid().listen.allowed&&kid().listen.on&&!listenBlocker();}
+
+/* Matching is pure: expected sentence + what the recogniser heard -> one result per word */
+const NUM_WORDS_HEARD=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+const SOUND_ALIKE=[['to','two','too','2'],['one','won','1'],['four','for','4'],['sun','son'],['red','read'],['be','bee'],['see','sea'],['no','know'],['ate','eight','8'],['i','eye'],['hi','high'],['there','their']];
+function sameSoundKey(w){
+ const g=SOUND_ALIKE.find(a=>a.includes(w));
+ if(g)return g[0];
+ const n=NUM_WORDS_HEARD.indexOf(w);
+ return n>=0?String(n):w;
+}
+function readingWords(text){
+ return String(text||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g,' ').split(' ').map(w=>w.replace(/^'+|'+$/g,'')).filter(Boolean);
+}
+/* Longest common subsequence: extra words and restarts are skipped over */
+function alignWords(exp,heard){
+ const m=exp.length,n=heard.length,L=Array.from({length:m+1},()=>new Array(n+1).fill(0));
+ for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)L[i][j]=exp[i]===heard[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+ const ok=new Array(m).fill(false);
+ for(let i=0,j=0;i<m&&j<n;){
+  if(exp[i]===heard[j]){ok[i]=true;i++;j++;}else if(L[i+1][j]>=L[i][j+1])i++;else j++;
+ }
+ return ok;
+}
+/* A word counts as read if it is matched in any of the alternatives */
+function matchReading(expected,alternatives){
+ const words=readingWords(expected),exp=words.map(sameSoundKey);
+ const read=words.map(()=>false);
+ for(const alt of [].concat(alternatives||[])){
+  alignWords(exp,readingWords(alt).map(sameSoundKey)).forEach((ok,i)=>{if(ok)read[i]=true;});
+ }
+ return words.map((word,i)=>({word,read:read[i]}));
+}
+
+function sentenceWords(line){return line.split(' ').map(tok=>cleanW(tok)).filter(Boolean);}
+function freshSentence(){Object.assign(RD,{status:[],tries:0,msg:'',ask:false,full:false,helped:false});}
+function readingState(s){
+ if(RD.id!==s.id||RD.kid!==P.cur){
+  stopListening();
+  let n=0;
+  Object.assign(RD,{id:s.id,kid:P.cur,i:0,first:s.s.map(line=>{const at=n;n+=line.split(' ').length;return at;}),finished:false});
+  freshSentence();
+ }
+ return RD;
+}
+function currentStory(){return STORIES.find(x=>x.id===U.story);}
+function missedWords(s){return sentenceWords(s.s[RD.i]).filter((w,i)=>RD.status[i]!=='ok');}
+function listenPanelHtml(s,rd){
+ const k=kid();
+ if(!k.listen.allowed||listenBlocker())return '';
+ const toggle=`<div class="row"><button type="button" class="chip ${k.listen.on?'on':''}" data-a="rdtoggle" aria-pressed="${k.listen.on}">👂 Listen to me: ${k.listen.on?'on':'off'}</button></div>`;
+ if(!rd)return toggle;
+ if(rd.finished)return `${toggle}<div class="panel rd-panel"><p><b>🎉 You read the whole story!</b></p><button type="button" data-a="rdagain">Read it again</button></div>`;
+ const soft=rd.tries&&!rd.full?missedWords(s):[];
+ return `${toggle}<div class="panel rd-panel">
+  <p class="note">Sentence ${rd.i+1} of ${s.s.length}: the one with the blue bar.</p>
+  <div class="row"><button type="button" class="big go rd-mic" data-a="rdmic" aria-pressed="${!!rd.rec}" ${rd.full||rd.helped?'disabled':''}>${rd.rec?'🎤 Listening...':'🎤 Tap and read'}</button>
+   <button type="button" data-a="rdright">👍 That was right</button>${rd.helped?'<button type="button" class="big alt" data-a="rdnext">Move on ▶</button>':''}</div>
+  <p class="rd-msg">${esc(rd.msg)}</p>
+  ${soft.length?`<div class="row">${soft.map(w=>`<button type="button" class="spk" data-a="say" data-t="${esc(w)}" aria-label="Hear the word ${esc(w)}">🔊 ${esc(w)}</button>`).join('')}</div>`:''}
+  ${rd.ask?`<div class="row"><span class="note">Check mode:</span><button type="button" data-a="rdcheck" data-v="right">App was right</button><button type="button" data-a="rdcheck" data-v="wrong">App was wrong</button></div>`:''}
+ </div>`;
+}
+function stopListening(){
+ clearTimeout(RD.timer);
+ const r=RD.rec;if(!r)return;
+ RD.rec=null;r.onresult=r.onend=r.onerror=null;
+ if(RD.msg==='Listening...')RD.msg='';
+ try{r.abort();}catch(e){}
+ const b=$('.rd-mic');if(b){b.textContent='🎤 Tap and read';b.setAttribute('aria-pressed','false');}
+}
+/* Turn words green as they are matched, without redrawing the page */
+function paintWords(res){
+ res.forEach((w,i)=>{
+  if(!w.read)return;
+  RD.status[i]='ok';
+  const el=$('#wc'+(RD.first[RD.i]+i));
+  if(el){el.classList.remove('rd-soft');el.classList.add('rd-ok');}
+ });
+}
+function heardAlternatives(results){
+ const list=Array.from(results||[]),out=[];
+ const max=Math.max(0,...list.map(r=>r.length));
+ for(let a=0;a<max;a++)out.push(list.map(r=>r[Math.min(a,r.length-1)].transcript).join(' '));
+ return out;
+}
+function applyHeard(s,alts){
+ const line=s.s[RD.i];
+ paintWords(matchReading(line,alts));
+ // On a second try the child may say only the word that was missed
+ if(RD.tries){
+  const said=new Set(alts.flatMap(a=>readingWords(a).map(sameSoundKey)));
+  paintWords(sentenceWords(line).map(word=>({word,read:said.has(sameSoundKey(word.toLowerCase()))})));
+ }
+}
+function startListening(){
+ const s=currentStory(),SR=speechClass();
+ if(!s||!SR||!listenActive())return;
+ readingState(s);
+ if(RD.finished||RD.full||RD.helped)return; // at most MAX_TRIES tries
+ stopSpeech();
+ const rec=new SR();
+ rec.lang=(VOICE&&/^en/i.test(VOICE.lang))?VOICE.lang.replace('_','-'):'en-US';
+ rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=false;
+ let alts=[],error='';
+ rec.onresult=e=>{alts=heardAlternatives(e.results);applyHeard(s,alts);};
+ rec.onerror=e=>{error=(e&&e.error)||'error';};
+ rec.onend=()=>{clearTimeout(RD.timer);RD.rec=null;finishAttempt(s,alts,error);};
+ RD.rec=rec;RD.msg='Listening...';RD.ask=false;
+ try{rec.start();}catch(e){RD.rec=null;RD.msg='The microphone could not start. Tap to try again.';go();return;}
+ RD.timer=setTimeout(()=>{try{rec.stop();}catch(e){}},LISTEN_MS);
+ go();announce('Listening');
+}
+function finishAttempt(s,alts,error){
+ if(U.story!==s.id||activePageKey()!=='read'||RD.kid!==P.cur)return;
+ if(!alts.length){
+  RD.msg=(error==='not-allowed'||error==='service-not-allowed')?'The microphone is not allowed. Allow it in the browser settings, or turn listening off.'
+   :error==='network'?'Listening needs the internet. Check the connection and try again.'
+   :'I did not hear anything. Tap and try again.';
+  go();announce(RD.msg);return;
+ }
+ applyHeard(s,alts);
+ RD.tries++;
+ const words=sentenceWords(s.s[RD.i]);
+ words.forEach((w,i)=>{if(RD.status[i]!=='ok')RD.status[i]='soft';});
+ const missed=missedWords(s),check=kid().listen.check;
+ RD.ask=check;
+ if(!missed.length){
+  RD.full=true;RD.msg='You read every word!';
+  go();announce(RD.msg);cheer('',false);
+  // In check mode the parent answers first; otherwise move on after a short pause
+  if(!check){const at=`${RD.id}:${RD.kid}:${RD.i}`;setTimeout(()=>{if(at===`${RD.id}:${RD.kid}:${RD.i}`&&RD.full&&U.story===s.id&&activePageKey()==='read')nextSentence(s);},1800);}
+  return;
+ }
+ if(RD.tries<MAX_TRIES){
+  RD.msg=missed.length===1?'Let us try that word again.':'Let us try those words again.';
+  go();announce(`${RD.msg} ${missed.join(', ')}`);return;
+ }
+ RD.helped=true;RD.msg='Good trying! Listen, then move on.';
+ go();announce(RD.msg);
+ speakSeq(missed.flatMap(w=>[...slowParts(w),600]));
+}
+function nextSentence(s){
+ const l=kid().listen,words=sentenceWords(s.s[RD.i]);
+ l.sentences++;l.words+=words.filter((w,i)=>RD.status[i]==='ok').length;
+ save();
+ if(RD.i+1<s.s.length){RD.i++;freshSentence();go();return;}
+ RD.finished=true;RD.full=false;
+ markStoryFinished(s.id);
+ earnCoins('readAloud',s.id);
+ go();
+}
+function markStoryFinished(id){
+ const k=kid();k.stories[id]=(k.stories[id]||0)+1;
+ recordPractice('story:'+id,'read');const earned=awardStar('story:'+id);save();cheer('',earned);
+ storyProgress(id).read=true;checkStoryDone(id);
 }
 
 function rGames(){
@@ -940,21 +1312,36 @@ function rGames(){
  }
  return `<h2>Games</h2>${tip('games')}${menu}${body}`;
 }
+/* Spellings that start with the same sound, and digraphs that start with the same letter */
+function startSound(g){return (g==='c'||g==='k'||g==='ck'||g==='q'||g==='qu')?'k':g;}
+function soundClash(a,b){
+ return startSound(a)===startSound(b)||(a.length>1&&b===a[0])||(b.length>1&&a===b[0]);
+}
+function soundDistractors(t,pool){
+ const out=[];
+ const base=LETTERS.filter(l=>l.start&&l.g.length===1&&'satpinmdgock'.includes(l.g));
+ for(const l of shuffle(pool).concat(shuffle(base))){
+  if(out.length===2)break;
+  if(l!==t&&!soundClash(t.g,l.g)&&!out.some(o=>soundClash(o.g,l.g)))out.push(l);
+ }
+ return out;
+}
 function newQ(kind){
  const T=taught();let q=null;
  if(kind==='sound'){
   let pool=LETTERS.filter(l=>l.start&&(l.g.length===1?T.has(l.g):known(l.id)));
   if(pool.length<3)pool=LETTERS.filter(l=>l.start&&l.g.length===1&&'satpinmdgock'.includes(l.g));
-  const t=pick(pool),others=shuffle(pool.filter(l=>l!==t)).slice(0,2);
+  const t=pick(pool),others=soundDistractors(t,pool);
   const ch=shuffle([t,...others]).map(l=>({html:l.g,label:l.g,ok:l===t,txt:1}));
   const startDesc=t.g.length===1?`the letter ${t.g}`:`the letters ${t.g.split('').join(' ')}`;
-  q={prompt:`Tap the letter that starts ${t.word}`,say:[`Tap the letter that starts`,{t:t.word,r:.8},500,t.word],choices:ch,after:[`${t.word} starts with ${startDesc}.`]};
+  q={key:t.id,prompt:`Tap the letter that starts ${t.word}`,say:[`Tap the letter that starts`,{t:t.word,r:.8},500,t.word],choices:ch,after:[`${t.word} starts with ${startDesc}.`]};
  }else if(kind==='pic'){
   let words=BLENDW.map(x=>x.w).filter(w=>decodable(w,T));
   if(words.length<3)words=BLENDW.filter(x=>x.grp<=2).map(x=>x.w);
-  const t=pick(words),oth=shuffle(words.filter(w=>PIC[w]!==PIC[t])).slice(0,2);
+  const t=pick(words),used=new Set([PIC[t]]),oth=[];
+  for(const w of shuffle(words)){if(oth.length<2&&!used.has(PIC[w])){used.add(PIC[w]);oth.push(w);}}
   const ch=shuffle([t,...oth]).map(w=>({html:PIC[w],label:w,ok:w===t}));
-  q={prompt:`Which picture is ${t}?`,word:t,say:['Find the picture for',{t:t,r:.8},500,t],choices:ch,after:[`${t}.`]};
+  q={key:t,prompt:`Which picture is ${t}?`,word:t,say:['Find the picture for',{t:t,r:.8},500,t],choices:ch,after:[`${t}.`]};
  }else{
   const fam=FAMS.map(f=>({e:f.e,ws:f.real.split(' ').filter(c=>T.has(c)).map(c=>c+f.e)})).filter(f=>f.e.split('').every(c=>T.has(c))&&f.ws.length);
   const big=fam.filter(f=>f.ws.length>=2);
@@ -962,7 +1349,7 @@ function newQ(kind){
   const f=pick(big),two=shuffle(f.ws).slice(0,2),t=two[0],c=two[1];
   const wr=shuffle(fam.filter(x=>x!==f)).slice(0,2).map(x=>pick(x.ws));
   const choices=shuffle([c,...wr]).map(w=>({html:w,label:w,ok:w===c,txt:1}));
-  q={prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
+  q={key:t,prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
  }
  return q;
 }
@@ -972,7 +1359,7 @@ function newRhymeDefault(){
  const f=pick(fam),two=shuffle(f.ws).slice(0,2),t=two[0],c=two[1];
  const wr=shuffle(fam.filter(x=>x!==f)).slice(0,2).map(x=>pick(x.ws));
  const choices=shuffle([c,...wr]).map(w=>({html:w,label:w,ok:w===c,txt:1}));
- return {prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
+ return {key:t,prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
 }
 function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.G.kind===k)?U.G.score:0,kind:k,state:{},done:false});go();autoSpeak(U.G.say);}
 
@@ -987,12 +1374,17 @@ function rVocab(){
  <div class="row"><button type="button" class="big alt" data-a="vsay" aria-label="Hear the word, the meaning and the sentence">🔊 Hear it all</button><button type="button" class="spk" data-a="say" data-t="${esc(c[1])}" aria-label="Hear the word">🔊 word</button><button type="button" class="spk" data-a="say" data-t="${esc(c[2])}" aria-label="Hear the meaning">🔊 meaning</button><button type="button" class="spk" data-a="say" data-t="${esc(c[3])}" aria-label="Hear the sentence">🔊 sentence</button><button type="button" class="spk" data-a="slow" data-w="${esc(c[1])}" aria-label="Say the word slowly">🐢 slowly</button></div></div>`:''}
  <div class="tip"><b>Talk about it.</b> ${esc(th.talk)}<div class="row" style="justify-content:flex-start"><button type="button" class="spk" data-a="say" data-t="${esc(th.talk)}" aria-label="Listen to the prompt">🔊 Listen</button></div></div>`;
 }
+function knownTrickySet(){
+ const t=kid().tricky;
+ return new Set(Object.keys(t).filter(w=>t[w]==='k').map(w=>w.toLowerCase()).filter(w=>TRICKY_SET.has(w)));
+}
 function gSentHtml(raw){
+ const mine=knownTrickySet();
  return fillName(raw).split(' ').map(tok=>{
   const m=tok.match(/^(.*?)([.,!?]*)$/);
   const core=m[1],punct=m[2];
   const clean=core.toLowerCase().replace(/[^a-z']/g,'');
-  const isT=clean&&TRICKY_SET.has(clean);
+  const isT=clean&&mine.has(clean);
   return `<button type="button" class="wchip${isT?' tw':''}" data-a="say" data-t="${esc(core)}" aria-label="${esc(core)}${isT?' (tricky word)':''}">${esc(core)}</button><span class="punct">${esc(punct)}</span>`;
  }).join(' ');
 }
@@ -1019,7 +1411,7 @@ function rGreet(){
   <p class="note" style="text-align:center">Tap a word to hear it, then clap each beat together.</p>
   <h3>3. Sound spotter (parent note)</h3>
   ${x.spot.map(sp=>`<div class="spot"><div class="spot-head">${esc(sp.p)}</div><p style="margin:4px 0 0">${esc(sp.n)}</p></div>`).join('')}
-  <h3>4. Real sentences <span class="note">(yellow = Tricky word)</span></h3>
+  <h3>4. Real sentences <span class="note">(yellow = Tricky word you know)</span></h3>
   ${x.sents.map(s=>`<div class="sent">${gSentHtml(s)} ${spk(fillName(s),'Hear the sentence')}</div>`).join('')}
   <h3>5. You say / I say</h3>
   <div class="tip"><b>Parent asks:</b> ${esc(x.ask)} ${spk(x.ask,'Hear the question')}</div>
@@ -1028,6 +1420,34 @@ function rGreet(){
   </div>`;
  }
  return h;
+}
+
+/* ---- Daytime and Bedtime stories (shared reader) ---- */
+function storyLinesHtml(story,action){
+ return `<div id="btlines">${story.lines.map((ln,i)=>`<p class="bt-line" data-a="${action}" data-i="${i}" data-t="${esc(fillName(ln))}">${esc(fillName(ln))}</p>`).join('')}</div>`;
+}
+function rDaytime(){
+ const read=kid().daytime,sel=U.daysel&&DTBY[U.daysel];
+ if(!sel){
+  return `<h2>Daytime stories</h2>${tip('daytime')}
+  <p class="note">Stories read: ${DAYTIME.filter(x=>read[x.id]).length} of ${DAYTIME.length}.</p>
+  <div class="grid">${DAYTIME.map(s=>`<button type="button" class="vcard ${read[s.id]?'done':''}" data-a="daysel" data-id="${s.id}" aria-label="${esc(s.t)}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span class="note">${'⭐'.repeat(Math.min(3,read[s.id]||0))}</span></button>`).join('')}</div>`;
+ }
+ return `<h2><button type="button" data-a="dayback" aria-label="Back to the daytime story list">◀</button> ${sel.e} ${esc(sel.t)}</h2>
+ <div class="row">
+  <button type="button" class="big go" data-a="dayread" data-id="${sel.id}">🔊 Read aloud</button>
+  <button type="button" class="big alt" data-a="btstop">⏹ Stop voice</button>
+  <button type="button" class="big" data-a="daydone" data-id="${sel.id}">We read it! ⭐</button>
+ </div>
+ <div class="panel day-story">${storyLinesHtml(sel,'say')}
+  <p class="note">Tap any sentence to hear just that one. Read count for ${esc(kid().name)}: ${read[sel.id]||0}.</p></div>
+ <div class="panel"><h3>Talk about it</h3><p class="note">There are no right answers. Listen to what your child thinks.</p>
+  ${sel.talk.map(q=>`<div class="next-item"><span>${esc(q)}</span>${spk(q,'Hear the question')}</div>`).join('')}</div>`;
+}
+function markStoryRead(kind,id){
+ const cfg=STORY_KINDS[kind],k=kid();
+ k[cfg.field][id]=(k[cfg.field][id]||0)+1;
+ recordPractice(cfg.hist+id,'play');const earned=awardStar(cfg.hist+id);save();cheer(cfg.praise,earned);earnCoins('storyListen',cfg.hist+id);go();
 }
 
 /* ---- Bedtime stories ---- */
@@ -1069,24 +1489,25 @@ function rBedtime(){
    <button type="button" class="big alt" data-a="btstop">⏹ Stop voice</button>
    <button type="button" class="big" data-a="btdone" data-id="${sel.id}">Mark read! ⭐</button>
   </div>
-  <div id="btlines">${sel.lines.map((ln,i)=>`<p class="bt-line" data-a="btline" data-i="${i}" data-t="${esc(fillName(ln))}">${esc(fillName(ln))}</p>`).join('')}</div>
+  ${storyLinesHtml(sel,'btline')}
   <p class="note" style="text-align:center">Tap any line to hear just that line gently. Read count for ${esc(kid().name)}: ${kid().bedtime[sel.id]||0}.</p>`;
  }
  if(U.btFull)return `<div class="bt-wrap bt-full" id="btdet" role="dialog" aria-label="Bedtime stories full screen"><div class="bt-inner">${inner}</div></div>`;
- return `<h2>Bedtime stories</h2>${tip('bedtime')}<div class="bt-wrap" id="btdet"><div class="bt-inner">${inner}</div></div>`;
+ return `<div class="bt-wrap" id="btdet"><div class="bt-inner">${inner}</div></div>${tip('bedtime')}`;
 }
-async function readBedtimeStory(id){
- const s=BTBY[id];if(!s)return;
+async function readStoryAloud(kind,id){
+ const cfg=STORY_KINDS[kind],s=cfg.byId[id];if(!s)return;
  const my=++TOK;if(SS)speechSynthesis.cancel();await sleep(100);if(my!==TOK)return;
  const els=[...document.querySelectorAll('.bt-line')];
- const slowRate=Math.max(0.45,VS.rate*0.7);
+ const rate=Math.max(0.45,VS.rate*cfg.rate);
  for(let i=0;i<els.length;i++){
   if(my!==TOK)break;
   els.forEach(x=>x.classList.remove('hl-bed'));els[i].classList.add('hl-bed');
   if(els[i].scrollIntoView)els[i].scrollIntoView({block:'nearest',behavior:'smooth'});
-  await say1(fillName(s.lines[i]),slowRate,0.95);
-  await sleep(850);
+  await say1(fillName(s.lines[i]),rate,cfg.pitch);
+  await sleep(cfg.gap);
  }
+ if(SS&&my===TOK&&els.length)earnCoins('storyListen',cfg.hist+id);
  els.forEach(x=>x.classList.remove('hl-bed'));
 }
 
@@ -1465,7 +1886,7 @@ function trCompleteStroke(){
  if(TR.step>=TR.strokes.length){
   TR.done=true;trChime('done');
   const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;
-  recordPractice('trace:'+TR.key,'write');
+  recordPractice('trace:'+TR.key,'write');earnCoins('tracing',TR.key);
   const earned=awardStar('trace:'+TR.key);
   save();trUpdateBannerDOM();trRenderCanvas();
   if(U.trLv===3)cheer(`You traced the word ${U.trSel}! ${trSightObj(U.trSel).s}`,earned);
@@ -1570,14 +1991,17 @@ async function playTensAloud(){
  }
 }
 function newCmpRound(){
- const [em,nm]=pick(CMP_EMOJIS);let a=Math.floor(Math.random()*10)+1,b=Math.floor(Math.random()*10)+1;
+ const [em,one,nm]=pick(CMP_EMOJIS);let a=Math.floor(Math.random()*10)+1,b=Math.floor(Math.random()*10)+1;
  if(Math.random()<0.18)b=a;
- U.nmCmp={em,nm,a,b,ask:a===b?'same':(Math.random()<0.55?'more':'less'),done:false,pick:null};
+ U.nmCmp={em,one,nm,a,b,done:false,pick:null};
 }
+/* One question every round: which has MORE, or are they the same? v is 'a', 'b' or 'same' */
+const CMP_PROMPT='Look at both sides. Which has MORE? Or are they the same?';
+function cmpAnswer(a,b){return a===b?'same':a>b?'a':'b';}
 function newCntRound(){
- const [em,nm]=pick(CMP_EMOJIS),n=Math.floor(Math.random()*16)+3,opts=new Set([n]);
+ const [em,one,nm]=pick(CMP_EMOJIS),n=Math.floor(Math.random()*16)+3,opts=new Set([n]);
  while(opts.size<4)opts.add(Math.max(1,Math.min(20,n+Math.floor(Math.random()*7)-3)));
- U.nmCnt={em,nm,n,opts:[...opts].sort((x,y)=>x-y),done:false,pick:null,counted:{}};
+ U.nmCnt={em,one,nm,n,opts:[...opts].sort((x,y)=>x-y),done:false,pick:null,counted:{}};
 }
 function rNumbers(){
  const k=kid(),cDone=Array.from({length:21},(_,i)=>k.numbers['c:'+i]).filter(Boolean).length,m=U.nmMode;
@@ -1586,7 +2010,7 @@ function rNumbers(){
   <button type="button" class="chip ${m==='0-10'?'on':''}" data-a="nmmode" data-v="0-10">0–10 &amp; Ten-Frame</button>
   <button type="button" class="chip ${m==='11-20'?'on':''}" data-a="nmmode" data-v="11-20">11–20 &amp; Tens Rods</button>
   <button type="button" class="chip ${m==='tens'?'on':''}" data-a="nmmode" data-v="tens">Count by 10s (10–100)</button>
-  <button type="button" class="chip ${m==='cmp'?'on':''}" data-a="nmmode" data-v="cmp">More / Less / Same</button>
+  <button type="button" class="chip ${m==='cmp'?'on':''}" data-a="nmmode" data-v="cmp">More / Fewer / Same</button>
   <button type="button" class="chip ${m==='cnt'?'on':''}" data-a="nmmode" data-v="cnt">Count &amp; Tap Game</button>
  </div>`;
  if(m==='0-10'||m==='11-20'){
@@ -1608,16 +2032,16 @@ function rNumbers(){
  }
  if(m==='cmp'){
   if(!U.nmCmp)newCmpRound();const c=U.nmCmp;
-  const promptTxt=c.a===c.b?`Are both sides the same, or is one more?`:c.ask==='more'?`Which side has MORE ${c.nm}?`:`Which side has LESS ${c.nm}?`;
-  const clsA=c.done?(c.a===c.b?'right':((c.ask==='more'&&c.a>c.b)||(c.ask==='less'&&c.a<c.b))?'right':'wrong'):'';
-  const clsB=c.done?(c.a===c.b?'right':((c.ask==='more'&&c.b>c.a)||(c.ask==='less'&&c.b<c.a))?'right':'wrong'):'';
+  const promptTxt=CMP_PROMPT,ans=cmpAnswer(c.a,c.b);
+  const clsA=c.done?(ans==='b'?'wrong':'right'):'';
+  const clsB=c.done?(ans==='a'?'wrong':'right'):'';
   return `${head}<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(promptTxt)}</h3><button type="button" class="spk" data-a="say" data-t="${esc(promptTxt)}">🔊 Hear question</button></div>
-  <div class="cmp-wrap"><button type="button" class="cmp-box pick-a ${clsA}" data-a="cmpans" data-v="a" aria-label="Left side with ${c.a} ${c.nm}"><div style="font-weight:800;color:var(--c4)">Left side${c.done?` (${c.a})`:''}</div><div class="cmp-emojis">${c.em.repeat(c.a)}</div>${tfHtml(c.a,0,0)}</button>
-  <button type="button" class="cmp-box pick-b ${clsB}" data-a="cmpans" data-v="b" aria-label="Right side with ${c.b} ${c.nm}"><div style="font-weight:800;color:var(--c5)">Right side${c.done?` (${c.b})`:''}</div><div class="cmp-emojis">${c.em.repeat(c.b)}</div>${tfHtml(c.b,0,0)}</button></div>
+  <div class="cmp-wrap"><button type="button" class="cmp-box pick-a ${clsA}" data-a="cmpans" data-v="a" aria-label="Left side with ${c.a} ${c.a===1?c.one:c.nm}"><div style="font-weight:800;color:var(--c4)">Left side${c.done?` (${c.a})`:''}</div><div class="cmp-emojis">${c.em.repeat(c.a)}</div>${tfHtml(c.a,0,0)}</button>
+  <button type="button" class="cmp-box pick-b ${clsB}" data-a="cmpans" data-v="b" aria-label="Right side with ${c.b} ${c.b===1?c.one:c.nm}"><div style="font-weight:800;color:var(--c5)">Right side${c.done?` (${c.b})`:''}</div><div class="cmp-emojis">${c.em.repeat(c.b)}</div>${tfHtml(c.b,0,0)}</button></div>
   <div class="row"><button type="button" class="big alt" data-a="cmpans" data-v="same">= They are the SAME!</button>${c.done?`<button type="button" class="big go" data-a="cmpnew">Next ▶</button>`:''}</div></div>`;
  }
  if(!U.nmCnt)newCntRound();const g=U.nmCnt;
- const qTxt=`Tap each ${g.nm.replace(/s$/,'')} to count. How many ${g.nm} do you see?`;
+ const qTxt=`Tap each ${g.one} to count. How many ${g.nm} do you see?`;
  return `${head}<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(qTxt)}</h3><button type="button" class="spk" data-a="say" data-t="${esc(qTxt)}">🔊 Hear question</button></div>
  <div class="nm-objects">${Array.from({length:g.n},(_,i)=>{const lit=g.counted[i];return `<button type="button" class="nm-obj ${lit?'lit':''}" data-a="cnttap" data-idx="${i}" aria-label="Count item ${i+1}">${g.em}${lit?`<span class="nm-tag">${lit}</span>`:''}</button>`;}).join('')}</div>
  <div class="num-pad">${g.opts.map(v=>`<button type="button" class="num-ans ${g.done?(v===g.n?'ok':(g.pick===v?'no':'')):''}" data-a="cntans" data-v="${v}">${v}</button>`).join('')}</div>
@@ -1626,7 +2050,7 @@ function rNumbers(){
 
 function fillMathNames(s){return s.replace(/\{name\}/g,kid().name).replace(/\{other\}/g,otherKidName());}
 function newMathProb(lv){
- lv=lv||U.mathLv;const [em,nm]=pick(CMP_EMOJIS);
+ lv=lv||U.mathLv;const [em,,nm]=pick(CMP_EMOJIS);
  if(lv===1){const a=Math.floor(Math.random()*5),b=Math.floor(Math.random()*(5-a))+1;return {lv,kind:'eq',op:'+',a,b,ans:a+b,em,nm,spoken:`${NUMBER_WORDS[a]} plus ${NUMBER_WORDS[b]} equals what?`};}
  if(lv===2){let a,b;if(Math.random()<0.35){a=Math.floor(Math.random()*9)+1;b=10-a;}else{a=Math.floor(Math.random()*9)+1;b=Math.floor(Math.random()*(10-a))+1;}return {lv,kind:'eq',op:'+',a,b,ans:a+b,em,nm,spoken:`${NUMBER_WORDS[a]} plus ${NUMBER_WORDS[b]} equals what?`};}
  if(lv===3){const a=Math.floor(Math.random()*5)+1,b=Math.floor(Math.random()*(a+1));return {lv,kind:'eq',op:'-',a,b,ans:a-b,em,nm,spoken:`${NUMBER_WORDS[a]} take away ${NUMBER_WORDS[b]} equals what?`};}
@@ -1704,11 +2128,103 @@ function rMath(){
  <div class="num-pad" role="group" aria-label="Pick your answer">${padNums.map(v=>`<button type="button" class="num-ans ${U.mathOk&&v===p.ans?'ok':(!U.mathOk&&U.mathSel===v?'no':'')}" data-a="mathans" data-v="${v}">${v}</button>`).join('')}</div></div>`;
 }
 
+/* ---- Kept copies of unreadable / newer saves ---- */
+function copyWhen(at){return at?String(at).slice(0,16).replace('T',' ')+' UTC':'earlier';}
+function copyListHtml(copies){
+ return `<div class="row" style="justify-content:flex-start">${copies.map((c,i)=>`<button type="button" data-a="copydl" data-i="${i}">⬇️ Download kept copy (${esc(copyWhen(c.at))})</button>`).join('')}</div>`;
+}
+function loadNoticeHtml(){
+ const copies=readCopies(CORRUPTKEY);
+ if(!copies.some(x=>!x.seen)&&LOAD_NOTICE!=='newer')return '';
+ const msg=LOAD_NOTICE==='newer'
+  ?'<b>Saved by a newer version of Read Together.</b> Nothing new is being saved, so the newer progress is not overwritten. Reload the page while online to update the app.'
+  :'<b>Some saved progress could not be read.</b> The original text was kept and has not been deleted.';
+ return `<div class="warn-note" role="alert">${msg}${copyListHtml(copies)}${LOAD_NOTICE==='newer'?'':'<div class="row" style="justify-content:flex-start"><button type="button" data-a="copyhide">Hide this notice</button></div>'}</div>`;
+}
+
+function handAskHtml(){
+ return P.kids.map((c,i)=>c.hand?'':`<div class="warn-note">Which hand does <b>${esc(c.name)}</b> write with?
+  <div class="row" style="justify-content:flex-start"><button type="button" data-a="defhand" data-i="${i}" data-v="left">✋ Left hand</button><button type="button" data-a="defhand" data-i="${i}" data-v="right">🤚 Right hand</button></div></div>`).join('');
+}
+
+/* One chip per item: [label, done, optional count text] */
+function chipList(items){
+ return `<ul class="pchips">${items.map(([label,done,extra])=>`<li class="pchip${done?' done':''}">${esc(label)}${extra?' '+esc(extra):''}${done?'<span class="sr-only"> done</span>':''}</li>`).join('')}</ul>`;
+}
+
+/* ---- Coin shop (the child can open this) ---- */
+function rShop(){
+ const k=kid(),has=id=>k.owned.includes(id);
+ const need=p=>k.coins<p?`<span class="note">${p-k.coins} more to go</span>`:'';
+ const card=it=>{
+  const own=has(it.id),using=k.av===it.e;
+  const action=!own?`data-a="buy" data-id="${it.id}" ${k.coins<it.price?'disabled':''} aria-label="Buy ${it.e} for ${it.price} coins"`
+   :it.kind==='avatar'?`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${it.e} as my picture"`:`disabled aria-label="${it.e} is in your sticker book"`;
+  return `<button type="button" class="vcard ${own?'done':''}" ${action}><span class="ve" aria-hidden="true">${it.e}</span>${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`<span class="vw">🪙 ${it.price}</span>${need(it.price)}`}</button>`;
+ };
+ const mine=SHOP_ITEMS.filter(i=>i.kind==='sticker'&&has(i.id));
+ return `<h2>Coin shop</h2>
+ <p class="today-stats"><span class="streak-pill solid">🪙 ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button></p>
+ <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>i.e).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
+ <h3>Stickers</h3><div class="grid">${SHOP_ITEMS.filter(i=>i.kind==='sticker').map(card).join('')}</div>
+ <h3>Pictures for my name</h3><div class="grid">${SHOP_ITEMS.filter(i=>i.kind==='avatar').map(card).join('')}</div>
+ <h3>Real rewards</h3>
+ ${P.rewards.length?`<p class="note">A grown-up needs to say yes.</p><div class="grid">${P.rewards.map(r=>`<button type="button" class="vcard" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}><span class="ve" aria-hidden="true">${esc(r.e)}</span><span class="vw">${esc(r.name)}</span><span class="vw">🪙 ${r.price}</span>${need(r.price)}</button>`).join('')}</div>`:'<p class="note">A grown-up can add real rewards in the Parent area.</p>'}`;
+}
+function redeemReward(id){
+ const r=P.rewards.find(x=>x.id===id),k=kid();
+ if(!r||k.coins<r.price)return;
+ openConfirm({title:`Redeem ${r.name}?`,message:`${k.name} spends ${r.price} coins on "${r.name}".`,confirmLabel:'Redeem',onConfirm:()=>{
+  if(spendCoins(k,r.price,`Real reward: ${r.name}`)){go();toast(`${r.e} ${r.name} redeemed!`);}
+ }});
+}
+
+/* ---- Parent: coins and rewards ---- */
+function coinHistoryHtml(k){
+ const rows=k.coinLog.slice(-20).reverse();
+ return rows.length?`<ul class="coin-log">${rows.map(x=>`<li><span>${esc(x.d)}</span> <b>${x.n>0?'+':''}${x.n}</b> ${esc(x.why)}</li>`).join('')}</ul>`:'<p class="note">No coins yet.</p>';
+}
+function coinSummaryHtml(k){
+ return `<div class="panel"><h3>Coins: ${k.coins}</h3><p class="note">Earned in the last 7 days: <b>${earnedThisWeek(k)}</b></p><h4>History (last 20)</h4>${coinHistoryHtml(k)}</div>`;
+}
+function rCoinsTab(){
+ const k=kid();
+ return `<h2>Coins &amp; rewards for ${esc(k.name)}</h2>
+ <div class="panel"><h3>Balance: 🪙 ${k.coins}</h3>
+  <p><label for="coinCap">Most coins that can be earned in a day</label><br><input class="nm" id="coinCap" type="number" inputmode="numeric" min="0" max="${COIN_CAP_MAX}" value="${k.coinCap}"> <button type="button" data-a="capsave">Save limit</button></p>
+  <p><label for="coinAmt">Coins to add or remove</label><br><input class="nm" id="coinAmt" type="number" inputmode="numeric" min="1" max="1000"></p>
+  <p><label for="coinWhy">Reason</label><br><input class="nm" id="coinWhy" maxlength="60" placeholder="e.g. Helped tidy up"></p>
+  <div class="row" style="justify-content:flex-start"><button type="button" class="go" data-a="coinadd">+ Add</button><button type="button" class="alt" data-a="coinsub">− Remove</button></div></div>
+ <div class="panel"><h3>Real rewards</h3>
+  ${P.rewards.map(r=>`<div class="next-item"><span>${esc(r.e)} <b>${esc(r.name)}</b> · 🪙 ${r.price}</span><span><button type="button" class="go" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}>Redeem for ${esc(k.name)}</button> <button type="button" class="danger" data-a="rwdel" data-id="${esc(r.id)}" aria-label="Delete reward ${esc(r.name)}">Delete</button></span></div>`).join('')||'<p class="note">None yet. Add one, for example "Park trip, 30 coins".</p>'}
+  <p><label for="rwName">Reward name</label><br><input class="nm" id="rwName" maxlength="30" placeholder="Park trip"></p>
+  <p><label for="rwEmoji">Emoji</label><br><input class="nm" id="rwEmoji" maxlength="8" placeholder="🛝"></p>
+  <p><label for="rwPrice">Price in coins</label><br><input class="nm" id="rwPrice" type="number" inputmode="numeric" min="1" max="100000" placeholder="30"></p>
+  <button type="button" class="go" data-a="rwadd">+ Add reward</button></div>
+ <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Each item pays once a day.</p></div>
+ ${coinSummaryHtml(k)}`;
+}
+
+function listenSettingsHtml(){
+ const k=kid(),l=k.listen,why=listenBlocker(),total=l.right+l.wrong;
+ const box=(id,checked,label)=>`<p><label><input type="checkbox" id="${id}" ${checked?'checked':''} style="width:28px;height:28px;vertical-align:middle"> ${label}</label></p>`;
+ return `<h2>Interactive reading for ${esc(k.name)}</h2><div class="panel">
+  <div class="warn-note"><b>Privacy.</b> When this is on, your child's voice is sent to the browser maker's speech service (Google for Chrome, Apple for Safari) to turn it into text. This app stores no audio.</div>
+  ${!hasKid()?'<p class="note">Add a child first.</p>':why?`<p class="note"><b>Not available here.</b> ${esc(why)}</p>${l.allowed?box('rdallow',true,'Interactive reading (uses the microphone)'):''}`
+  :`${box('rdallow',l.allowed,'Interactive reading (uses the microphone)')}
+   ${l.allowed?`<p class="note">A “Listen to me” switch now shows on each Read sentences story.</p>${box('rdcheckmode',l.check,'Check mode: after each try, tell me if the app was right')}`:''}`}
+  <h3>How it is going</h3>
+  <p class="note">Sentences read aloud: <b>${l.sentences}</b> · Words the app heard correctly or you accepted: <b>${l.words}</b></p>
+  <p class="note">Check mode: app was right <b>${l.right}</b>, wrong <b>${l.wrong}</b>${total?` (${Math.round(100*l.right/total)}% right)`:''}.</p>
+  <button type="button" data-a="rdreset">Reset check counts</button></div>`;
+}
+
 /* ---- Parent area (Guide, Progress & What to teach next, Profiles, Voice, Backup & Reset) ---- */
 function rParent(){
  const k=kid(),pt=U.parentTab;
- const tabs=[['guide','Guide'],['progress','Progress & next'],['profiles','Children'],['voice','Voice'],['backup','Backup & reset']];
+ const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['voice','Voice & reading'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
+ ${loadNoticeHtml()}${handAskHtml()}
  <div class="subnav" role="tablist" aria-label="Parent area sections">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${pt===t[0]}" class="${pt===t[0]?'on':''}" data-a="ptab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
  if(pt==='guide'){
   return `${head}<h2>Parent guide</h2>
@@ -1719,10 +2235,11 @@ function rParent(){
   <div class="panel"><h3>Saying clean sounds</h3><p>Keep consonant sounds short and clean—avoid adding an extra "uh" vowel at the end. For each sound, open <b>How to say it</b> to see mouth placement notes.</p></div>
   <div class="panel"><h3>A gentle note</h3><p>Many children start reading between 5 and 7. Every child is different. If you have ongoing worries, talk with their teacher or pediatrician.</p></div>`;
  }
+ if(pt==='coins')return head+rCoinsTab();
  if(pt==='profiles'){
   return `${head}<h2>Child profiles</h2>
   <div class="panel">${P.kids.map((c,i)=>`<div class="child-card ${i===P.cur?'cur':''}">
-   <div><b>${c.av} ${esc(c.name)}</b> · ${c.hand==='left'?'Left':'Right'} hand · ⭐ ${c.stars} stars${i===P.cur?' <span class="streak-pill solid">Active</span>':''}</div>
+   <div><b>${esc(c.av)} ${esc(c.name)}</b> · ${handLabel(c.hand)} · ⭐ ${c.stars} stars${i===P.cur?' <span class="streak-pill solid">Active</span>':''}</div>
    <div class="row" style="margin:0">
     ${i!==P.cur?`<button type="button" data-a="kid" data-i="${i}">Switch</button>`:''}
     <button type="button" class="alt" data-a="editkid" data-i="${i}">Edit</button>
@@ -1753,12 +2270,13 @@ function rParent(){
    <div class="voice-tip"><b>Tip for natural voices:</b> Voices marked <b>★ Best</b> or <b>★ Enhanced</b> sound much clearer for phonics. On iPad/Mac: <i>Settings → Accessibility → Spoken Content → Voices → English</i>, download an Enhanced or Premium voice (such as Samantha Enhanced), then reload this page.</div>
    <p><label for="vrate"><b>Speed:</b> <span id="vr">${VS.rate}</span></label><br><input type="range" id="vrate" min="0.5" max="1.2" step="0.05" value="${VS.rate}" style="width:100%;height:40px"></p>
    <p><label><input type="checkbox" id="vauto" ${VS.auto?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Auto-speak new cards and game questions</label></p>
+   <p><label><input type="checkbox" id="vcoin" ${VS.coinSay?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Say coin messages aloud</label></p>
    <div class="row" style="justify-content:flex-start"><button type="button" class="big go" data-a="vtest">Test voice</button><button type="button" class="spk" data-a="stopsp">⏹ Stop</button></div>
    <p id="vmsg" class="note"></p>
-  </div>`;
+  </div>${listenSettingsHtml()}`;
  }
  if(pt==='backup'){
-  const hasSnap=!!getSnapshot();
+  const snaps=getSnapshots(),copies=readCopies(CORRUPTKEY);
   return `${head}<h2>Backup &amp; reset</h2>
   <div class="warn-note"><b>Important (Safari):</b> Progress is stored only in this browser on this device. Safari may delete stored site data after <b>7 days without a visit</b>. Download a dated backup file regularly.</div>
   <div class="panel">
@@ -1772,8 +2290,9 @@ function rParent(){
    <p class="note">You will see a preview before anything is replaced, and your current save is kept locally so you can undo.</p>
    <div class="row" style="justify-content:flex-start">
     <label class="file-btn">📂 Choose backup file<input type="file" id="bkFile" accept=".json,application/json"></label>
-    ${hasSnap?`<button type="button" class="alt" data-a="bkundo">↩️ Undo last restore / migration</button>`:''}
+    ${snaps.map((s,i)=>`<button type="button" class="alt" data-a="bkundo" data-i="${i}">↩️ ${i===0?'Undo last change':'Older snapshot'} (${esc(copyWhen(s.at))})</button>`).join('')}
    </div>
+   ${copies.length?`<p class="note">Kept copies of saves this app could not use:</p>${copyListHtml(copies)}`:''}
    <textarea id="bk" aria-label="Backup text" spellcheck="false" placeholder="Or paste backup JSON text here">${esc(U.bk)}</textarea>
    <div class="row" style="justify-content:flex-start"><button type="button" data-a="bkload">Preview &amp; load from text</button></div>
    <p id="bkmsg" class="note" role="status"></p>
@@ -1797,26 +2316,38 @@ function rParent(){
  const fTotal=FAMS.reduce((a,f)=>a+f.real.split(' ').length,0);
  const fFound=FAMS.reduce((a,f)=>{const real=f.real.split(' ');return a+(k.found[f.e]||[]).filter(c=>real.includes(c)).length;},0);
  const STK=['🐶','🐱','🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐳','🐰','🐻','🦉','🐝','🚀','🌈'];
- return `${head}<h2>Progress for ${k.av} ${esc(k.name)}</h2>${tip('prog')}
+ return `${head}<h2>Progress for ${esc(k.av)} ${esc(k.name)}</h2>${tip('prog')}
  <div class="panel"><h3>What to teach next</h3>
   ${nextL?`<div class="next-item"><span><b>New sound:</b> ${nextL.emoji} ${esc(nextL.g)} (${esc(nextL.word)}) — Group ${nextL.grp}</span><button type="button" class="go" data-a="goletter" data-id="${nextL.id}" data-grp="${nextL.grp}">Open</button></div>`:`<div class="next-item"><span>🎉 All ${LETTERS.length} sounds have been marked known!</span></div>`}
   <div class="next-item"><span><b>Next story:</b> ${nextS.e} ${esc(nextS.t)} (Level ${nextS.lv})</span><button type="button" class="alt" data-a="gostory" data-id="${nextS.id}">Open</button></div>
   <h4 style="margin:12px 0 6px">Due for review (${due.length})</h4>
   ${due.length?due.map(it=>`<div class="next-item"><span>${esc(it.label)} <span class="streak-pill due">${esc(it.sub)}</span></span><button type="button" data-a="duego" data-key="${esc(it.key)}">Review</button></div>`).join(''):'<p class="note">No items overdue right now!</p>'}
  </div>
+ ${coinSummaryHtml(k)}
  <div class="panel"><h3>Sounds known: ${sk} of ${LETTERS.length}</h3>
-  ${[1,2,3,4,5].map(g=>`<p class="note">${GROUPS[g]}</p><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(70px,1fr))">${LETTERS.filter(l=>l.grp===g).map(l=>{const st=streakDays(k,'sound:'+l.id);return `<div class="lcard ${known(l.id)?'known':''}" style="min-height:70px;border:3px solid var(--line);border-radius:18px"><span class="lg" style="font-size:2rem">${l.g}</span>${st?`<span class="note" style="font-size:.75rem">${st}/4d</span>`:''}</div>`;}).join('')}</div>`).join('')}
+  ${[1,2,3,4,5].map(g=>`<p class="note">${GROUPS[g]}</p><div class="grid mini">${LETTERS.filter(l=>l.grp===g).map(l=>{const st=streakDays(k,'sound:'+l.id);return `<div class="lcard ${known(l.id)?'known':''}"><span class="lg">${l.g}</span>${st?`<span class="note">${st}/4d</span>`:''}</div>`;}).join('')}</div>`).join('')}
  </div>
- <div class="panel"><h3>Word families: ${fFound} of ${fTotal} real words</h3><p class="note">${FAMS.map(f=>{const real=f.real.split(' '),n=(k.found[f.e]||[]).filter(c=>real.includes(c)).length;return `<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${n===real.length?'var(--good)':'var(--line)'};background:${n===real.length?'#d3f9d8':'#fff'}">-${f.e}: ${n}/${real.length}</span>`;}).join('')}</p></div>
- <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3><p>${TRICKY.map(t=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.tricky[t.w]==='k'?'var(--good)':'var(--line)'};background:${k.tricky[t.w]==='k'?'#d3f9d8':'#fff'}">${t.w}</span>`).join('')}</p></div>
- <div class="panel"><h3>Greetings: ${gr} of ${GREETINGS.length} · Bedtime: ${bt} of ${BEDTIME.length} · Stories: ${sr} of ${STORIES.length}</h3><p>${STORIES.map(s=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.stories[s.id]?'var(--good)':'var(--line)'}">${s.e} ${esc(s.t)}</span>`).join('')}</p></div>
- <div class="panel"><h3>Tracing (${k.hand==='left'?'Left':'Right'} hand): ${upDone+loDone+swDone+numTrDone} of ${TRACE_TOTAL}</h3><p class="note">Uppercase: ${upDone}/26 · Lowercase: ${loDone}/26 · Sight words: ${swDone}/${SIGHT_ALL.length} · Numbers: ${numTrDone}/${NUM_TRACE_ALL.length}</p></div>
- <div class="panel"><h3>Numbers &amp; Maths</h3><p class="note">Counting (0–20): ${nmCDone}/21 · Count by 10s: ${nmTDone}/10 · Add &amp; Subtract solved: ${mathSolved}</p></div>
+ <div class="panel"><h3>Word families: ${fFound} of ${fTotal} real words</h3>${chipList(FAMS.map(f=>{const real=f.real.split(' '),n=(k.found[f.e]||[]).filter(c=>real.includes(c)).length;return [`-${f.e}`,n===real.length,`${n}/${real.length}`];}))}</div>
+ <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3>${chipList(TRICKY.map(t=>[t.w,k.tricky[t.w]==='k']))}
+  <h3>Common words known: ${COMMON.filter(t=>k.tricky[t.w]==='k').length} of ${COMMON.length}</h3>${chipList(COMMON.map(t=>[t.w,k.tricky[t.w]==='k']))}</div>
+ <div class="panel"><h3>Stories read: ${sr} of ${STORIES.length}</h3>${chipList(STORIES.map(x=>[`${x.e} ${x.t}`,k.stories[x.id]]))}</div>
+ <div class="panel"><h3>Greetings practised: ${gr} of ${GREETINGS.length}</h3>${chipList(GREETINGS.map(x=>[`${x.e} ${x.phrase}`,k.greetings[x.id]]))}</div>
+ <div class="panel"><h3>Daytime stories read: ${DAYTIME.filter(x=>k.daytime[x.id]).length} of ${DAYTIME.length}</h3>${chipList(DAYTIME.map(x=>[`${x.e} ${x.t}`,k.daytime[x.id]]))}</div>
+ <div class="panel"><h3>Bedtime stories read: ${bt} of ${BEDTIME.length}</h3>${chipList(BEDTIME.map(x=>[`${x.e} ${x.t}`,k.bedtime[x.id]]))}</div>
+ <div class="panel"><h3>Tracing (${handLabel(k.hand)}): ${upDone+loDone+swDone+numTrDone} of ${TRACE_TOTAL}</h3>
+  <p class="note">Uppercase: ${upDone}/26</p>${chipList(upList.map(c=>[c,k.tracing['U:'+c]]))}
+  <p class="note">Lowercase: ${loDone}/26</p>${chipList(loList.map(c=>[c,k.tracing['L:'+c]]))}
+  <p class="note">Sight words: ${swDone}/${SIGHT_ALL.length}</p>${chipList(SIGHT_ALL.map(x=>[x.w,k.tracing['W:'+x.w]]))}
+  <p class="note">Numbers: ${numTrDone}/${NUM_TRACE_ALL.length}</p>${chipList(NUM_TRACE_ALL.map(x=>[x.w,k.tracing['N:'+x.w]]))}</div>
+ <div class="panel"><h3>Numbers &amp; Maths</h3>
+  <p class="note">Counting (0–20): ${nmCDone}/21</p>${chipList(Array.from({length:21},(_,i)=>[String(i),k.numbers['c:'+i]]))}
+  <p class="note">Count by 10s: ${nmTDone}/10</p>${chipList(TENS_DATA.map(x=>[String(x.v),k.numbers['t:'+x.v]]))}
+  <p class="note">Add &amp; Subtract solved: ${mathSolved}</p>${chipList([1,2,3,4,5].map(lv=>{const n=k.math['L'+lv]||0,goal=MATH_LV_INFO[lv].goal;return [`Level ${lv}`,n>=goal,`${n}/${goal}`];}))}</div>
  <div class="panel"><h3>Star chart: ${k.stars} stars</h3><p class="note">Limited to 1 star per item per day to keep progress meaningful.</p><div>${Array.from({length:Math.max(30,Math.ceil(k.stars/10)*10)},(_,i)=>`<span class="star ${i<k.stars?'on':''}" aria-hidden="true">⭐</span>`).join('')}</div><h3>Stickers</h3><div style="font-size:2.4rem">${Math.floor(k.stars/3)?STK.slice(0,Math.min(STK.length,Math.floor(k.stars/3))).join(' '):'<span class="note">Every 3 stars earns a sticker.</span>'}</div></div>`;
 }
 
 /* ---- Render & focus preservation ---- */
-const PAGE_RENDERERS={today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
+const PAGE_RENDERERS={shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
 function focusSelectorOf(el){
  if(!el||el===document.body||el===document.documentElement)return '';
  if(el.id)return `#${el.id}`;
@@ -1928,13 +2459,14 @@ document.addEventListener('pointercancel',trEndPointer);
 document.addEventListener('click',async e=>{
  const el=e.target.closest&&e.target.closest('[data-a]');if(!el)return;
  const a=el.dataset.a,d=el.dataset;
+ if(!MODAL)U._lastClicked=focusSelectorOf(el);
  switch(a){
  /* modal */
  case 'mclose':closeModal();break;
  case 'mconfirm':{const fn=MODAL&&MODAL.onConfirm;closeModal();if(fn)fn();break;}
  case 'gatecheck':{
   const v=+($('#gateIn')&&$('#gateIn').value);
-  if(v===U.gateAns){U.parentUnlocked=true;closeModal();navigate('parent');}
+  if(v===U.gateAns){if(U.gatePass)U.gatePass();}
   else{const m=$('#gatemsg');if(m)m.textContent='Not quite—try the sum again.';}
   break;
  }
@@ -1945,20 +2477,20 @@ document.addEventListener('click',async e=>{
   const nm=($('#obName')&&$('#obName').value.trim())||'';
   if(!nm){toast('Please enter a name.',true);return;}
   P.kids.push(mk(nm,U.onboardAv,U.onboardHand));P.cur=P.kids.length-1;
-  U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');save();navigate('today');break;
+  kidChanged();save();navigate('today');break;
  }
  case 'addkid':{
   const nm=($('#newKidName')&&$('#newKidName').value.trim())||'';
   if(!nm){toast('Please enter a name.',true);return;}
   P.kids.push(mk(nm,U.onboardAv,U.onboardHand));P.cur=P.kids.length-1;
-  U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');save();toast(`Added ${nm}!`,false);go();break;
+  kidChanged();save();toast(`Added ${nm}!`,false);go();break;
  }
  case 'editkid':U.editingKid=U.editingKid===+d.i?-1:+d.i;go();break;
- case 'doneedit':U.editingKid=-1;save();go();break;
+ case 'doneedit':U.editingKid=-1;kidChanged();save();go();break;
  case 'delkid':{
   const idx=+d.i,target=P.kids[idx];if(!target||P.kids.length<=1)break;
   openConfirm({title:`Remove ${target.name}?`,message:`This removes ${target.name}'s profile from this device. A snapshot is saved first for Undo.`,confirmLabel:'Remove',danger:true,onConfirm:()=>{
-   saveSnapshot(JSON.stringify(P));P.kids.splice(idx,1);P.cur=Math.max(0,Math.min(P.cur,P.kids.length-1));U.editingKid=-1;save();go();toast(`Removed ${target.name}`,true);
+   saveSnapshot(JSON.stringify(P));P.kids.splice(idx,1);P.cur=Math.max(0,Math.min(P.cur,P.kids.length-1));U.editingKid=-1;kidChanged();save();go();toast(`Removed ${target.name}`,true);
   }});
   break;
  }
@@ -1966,11 +2498,44 @@ document.addEventListener('click',async e=>{
  case 'sec':navigate(d.s,d.sub);break;
  case 'sub':navigate(d.s,d.sub);break;
  case 'gear':openParentGate();break;
+ case 'shop':navigate('shop');break;
+ case 'buy':{
+  const it=SHOP_ITEMS.find(x=>x.id===d.id),k=kid();
+  if(!it||k.owned.includes(it.id)||k.coins<it.price)break;
+  openConfirm({title:`Buy ${it.e}?`,message:`It costs ${it.price} coins. You have ${k.coins}.`,confirmLabel:'Buy',onConfirm:()=>{
+   if(!k.owned.includes(it.id)&&spendCoins(k,it.price,`Shop: ${it.e}`)){k.owned.push(it.id);save();go();toast(`${it.e} is yours!`);}
+  }});
+  break;
+ }
+ case 'useav':{const it=SHOP_ITEMS.find(x=>x.id===d.id),k=kid();if(it&&it.kind==='avatar'&&k.owned.includes(it.id)){k.av=it.e;save();go();}break;}
+ case 'redeem':{
+  if(U.section==='parent')redeemReward(d.id);
+  else if(P.rewards.some(r=>r.id===d.id&&kid().coins>=r.price))openParentGate(()=>redeemReward(d.id));
+  break;
+ }
+ case 'capsave':{const k=kid();k.coinCap=toInt($('#coinCap').value,0,COIN_CAP_MAX,k.coinCap);save();go();toast(`Daily limit: ${k.coinCap} coins`);break;}
+ case 'coinadd':case 'coinsub':{
+  const amt=toInt($('#coinAmt').value,0,1000,0),why=$('#coinWhy').value.trim().slice(0,60);
+  if(!amt||!why){toast('Enter a number of coins and a reason.',true);break;}
+  const n=changeCoins(kid(),a==='coinadd'?amt:-amt,`Parent: ${why}`,'parent');
+  go();toast(n?`${n>0?'Added':'Removed'} ${Math.abs(n)} coins`:'There are no coins to remove.',!n);break;
+ }
+ case 'rwadd':{
+  const added=normRewards([{id:'r'+Date.now().toString(36)+Math.floor(Math.random()*1000),name:$('#rwName').value,e:$('#rwEmoji').value.trim(),price:$('#rwPrice').value}]);
+  if(!added.length||!(+$('#rwPrice').value>=1)){toast('Enter a name and a price.',true);break;}
+  if(P.rewards.length>=30){toast('That is the most rewards you can have.',true);break;}
+  P.rewards.push(added[0]);save();go();break;
+ }
+ case 'rwdel':{
+  const r=P.rewards.find(x=>x.id===d.id);if(!r)break;
+  openConfirm({title:`Delete ${r.name}?`,message:'Coins already spent stay in the history.',confirmLabel:'Delete',danger:true,onConfirm:()=>{P.rewards=P.rewards.filter(x=>x.id!==r.id);save();go();}});
+  break;
+ }
  case 'ptab':U.parentTab=d.t;go();break;
  case 'parentlock':U.parentUnlocked=false;U.editingKid=-1;navigate('today');break;
  case 'kid':
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
-  U.trHand=kid().hand;U.trLhBar=(U.trHand==='left');
+  kidChanged();
   if(activePageKey()==='trace')trBuildScene();
   save();go();if(activePageKey()==='trace')autoSpeak(trIntroSpeech());break;
  case 'defhand':{
@@ -1984,11 +2549,12 @@ document.addEventListener('click',async e=>{
  case 'goletter':U.grp=+d.grp||1;U.letter=d.id;navigate('reading','letters');autoSpeak(hearParts(LBY[d.id]));break;
  case 'goblend':U.bgrp=+d.grp||1;U.word=d.w;navigate('reading','blend');break;
  case 'gostory':U.story=d.id;navigate('reading','read');U.story=d.id;U.turn=false;go({focusHeading:true});break;
+ case 'godaystory':U.daysel=d.id;navigate('stories','day');break;
  case 'gogame':navigate('reading','games');startGame(d.k||'sound');break;
  case 'duego':{
   const key=d.key;
   if(key.startsWith('sound:')){const id=key.slice(6),l=LBY[id];if(l){U.grp=l.grp;U.letter=id;navigate('reading','letters');autoSpeak(hearParts(l));}}
-  else if(key.startsWith('tricky:')){const w=key.slice(7),t=TRICKY.find(x=>x.w===w);if(t){U.tl=t.lv;U.ti=deck().findIndex(x=>x.w===w);navigate('reading','tricky');autoSpeak([w]);}}
+  else if(key.startsWith('tricky:')){const w=key.slice(7),t=SIGHT_DECK.find(x=>x.w===w);if(t){U.tl=t.lv;U.ti=deck().findIndex(x=>x.w===w);navigate('reading','tricky');autoSpeak([w]);}}
   break;
  }
  /* speech */
@@ -2004,14 +2570,23 @@ document.addEventListener('click',async e=>{
  case 'hear3':speakSeq(hearParts(LBY[d.id]));break;
  case 'same':speakSeq(sameParts(LBY[d.id]));break;
  case 'got':{
-  const k=kid(),id=d.id,l=LBY[id];
-  if(k.sounds[id]){
-   openConfirm({title:`Un-mark "${l?l.g:id}"?`,message:`Are you sure you want to remove "Got it" for "${l?l.g:id}"?`,confirmLabel:'Un-mark',danger:true,onConfirm:()=>{
-    delete k.sounds[id];save();go();toast(`Un-marked "${l?l.g:id}"`,true);
-   }});
-  }else{
+  const k=kid(),id=d.id;
+  if(!k.sounds[id]){
    k.sounds[id]=true;recordPractice('sound:'+id,'sound');const earned=awardStar('sound:'+id);save();cheer('',earned);go();
   }
+  break;
+ }
+ case 'practised':{
+  const k=kid(),key='sound:'+d.id;
+  if(!k.sounds[d.id]||practisedToday(k,key))break;
+  recordPractice(key,'review');const earned=awardStar(key);save();cheer('',earned);go();
+  break;
+ }
+ case 'unmark':{
+  const k=kid(),id=d.id,l=LBY[id];
+  openConfirm({title:`Un-mark "${l?l.g:id}"?`,message:`Are you sure you want to remove "Got it" for "${l?l.g:id}"?`,confirmLabel:'Un-mark',danger:true,onConfirm:()=>{
+   delete k.sounds[id];save();go();toast(`Un-marked "${l?l.g:id}"`,true);
+  }});
   break;
  }
  /* blend */
@@ -2042,10 +2617,14 @@ document.addEventListener('click',async e=>{
  case 'btlv':U.btlv=+d.n;U.btsel=null;go();break;
  case 'btsel':{stopSpeech();U.btsel=d.id;go({focusHeading:true});window.scrollTo(0,0);break;}
  case 'btback':{stopSpeech();U.btsel=null;go({focusHeading:true});break;}
- case 'btread':readBedtimeStory(d.id);break;
+ case 'btread':readStoryAloud('bedtime',d.id);break;
+ case 'daysel':stopSpeech();U.daysel=d.id;go({focusHeading:true});window.scrollTo(0,0);break;
+ case 'dayback':stopSpeech();U.daysel=null;go({focusHeading:true});break;
+ case 'dayread':readStoryAloud('day',d.id);break;
+ case 'daydone':markStoryRead('day',d.id);break;
  case 'btstop':stopSpeech();break;
  case 'btline':speakSeq([{t:d.t,r:.7,p:.95}]);break;
- case 'btdone':{const k=kid();k.bedtime[d.id]=(k.bedtime[d.id]||0)+1;recordPractice('bed:'+d.id,'play');const earned=awardStar('bed:'+d.id);save();cheer('Sweet dreams.',earned);go();break;}
+ case 'btdone':markStoryRead('bedtime',d.id);break;
  case 'lull':startLullaby(d.m);go();break;
  case 'bttimer':setSleepTimer(+d.m);go();break;
  case 'btfull':U.btFull=!U.btFull;go();break;
@@ -2080,7 +2659,7 @@ document.addEventListener('click',async e=>{
   break;
  case 'trclear':trStopDemo();trBuildScene();go();break;
  case 'trnext':trAdvanceNext();break;
- case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);break;}
+ case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');earnCoins('tracing',TR.key);const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);break;}
  /* numbers */
  case 'nmmode':stopSpeech();U.nmMode=d.v;U.nmLit={};U.nmTensLit=-1;if(d.v==='cmp'&&!U.nmCmp)newCmpRound();if(d.v==='cnt'&&!U.nmCnt)newCntRound();go();break;
  case 'nmsel':stopSpeech();U.nmSel=+d.n;U.nmLit={};go();autoSpeak(numCountParts(U.nmSel));break;
@@ -2104,14 +2683,17 @@ document.addEventListener('click',async e=>{
  case 'nmhchart':U.nmHchart=!U.nmHchart;go();break;
  case 'cmpans':{
   const c=U.nmCmp;if(!c||c.done)break;
-  const ok=(d.v==='same'&&c.a===c.b)||(d.v==='a'&&((c.ask==='more'&&c.a>c.b)||(c.ask==='less'&&c.a<c.b)))||(d.v==='b'&&((c.ask==='more'&&c.b>c.a)||(c.ask==='less'&&c.b<c.a)));
-  if(ok){c.done=true;recordPractice(`cmp:${c.a}:${c.b}:${c.ask}`,'play');const earned=awardStar(`cmp:${c.a}:${c.b}:${c.ask}`);go();cheer(c.a===c.b?`Yes! ${NUMBER_WORDS[c.a]} and ${NUMBER_WORDS[c.b]} are the same!`:`${NUMBER_WORDS[c.ask==='more'?Math.max(c.a,c.b):Math.min(c.a,c.b)]} is ${c.ask} than ${NUMBER_WORDS[c.ask==='more'?Math.min(c.a,c.b):Math.max(c.a,c.b)]}!`,earned);}
+  if(d.v===cmpAnswer(c.a,c.b)){
+   c.done=true;recordPractice(`cmp:${c.a}:${c.b}`,'play');const earned=awardStar(`cmp:${c.a}:${c.b}`);earnCoins('mathRound',`cmp:${c.a}:${c.b}`);go();
+   const hi=NUMBER_WORDS[Math.max(c.a,c.b)],lo=NUMBER_WORDS[Math.min(c.a,c.b)],Cap=w=>w[0].toUpperCase()+w.slice(1);
+   cheer(c.a===c.b?`Yes! ${Cap(hi)} and ${lo} are the same!`:`Yes! ${Cap(hi)} is more than ${lo}. ${Cap(lo)} is fewer than ${hi}.`,earned);
+  }
   else gentle();
   break;
  }
  case 'cmpnew':newCmpRound();go();break;
  case 'cnttap':{const g=U.nmCnt;if(!g)break;const idx=+d.idx;if(!g.counted[idx]){const cnt=Object.keys(g.counted).length+1;g.counted[idx]=cnt;go();speak(NUMBER_WORDS[cnt]||String(cnt));}break;}
- case 'cntans':{const g=U.nmCnt;if(!g||g.done)break;const v=+d.v;g.pick=v;if(v===g.n){g.done=true;recordPractice(`cnt:${g.n}`,'play');const earned=awardStar(`cnt:${g.n}`);go();cheer(`Yes! There are ${NUMBER_WORDS[g.n]} ${g.nm}!`,earned);}else{go();gentle();}break;}
+ case 'cntans':{const g=U.nmCnt;if(!g||g.done)break;const v=+d.v;g.pick=v;if(v===g.n){g.done=true;recordPractice(`cnt:${g.n}`,'play');const earned=awardStar(`cnt:${g.n}`);earnCoins('mathRound',`cnt:${g.n}`);go();cheer(`Yes! There are ${NUMBER_WORDS[g.n]} ${g.nm}!`,earned);}else{go();gentle();}break;}
  case 'cntnew':newCntRound();go();break;
  /* math */
  case 'mathlv':stopSpeech();U.mathLv=+d.n;U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();autoSpeak([U.mathProb.spoken]);break;
@@ -2124,6 +2706,7 @@ document.addEventListener('click',async e=>{
    U.mathOk=true;kid().math['L'+U.mathLv]=(kid().math['L'+U.mathLv]||0)+1;
    recordPractice(`math:L${U.mathLv}:${p.kind}:${p.a}:${p.op}:${p.b}`,'play');
    const earned=awardStar(`math:L${U.mathLv}:${p.kind}:${p.a}:${p.op}:${p.b}`);
+   earnCoins('mathRound',`L${U.mathLv}:${p.kind}:${p.a}:${p.op}:${p.b}`);
    save();go();
    cheer(p.kind==='bond'?`${NUMBER_WORDS[p.p1]} and ${NUMBER_WORDS[p.p2]} make ${NUMBER_WORDS[p.whole]}!`:`${NUMBER_WORDS[p.a]} ${p.op==='+'?'plus':'take away'} ${NUMBER_WORDS[p.b]} equals ${NUMBER_WORDS[p.ans]}!`,earned);
   }else{go();gentle();}
@@ -2131,34 +2714,43 @@ document.addEventListener('click',async e=>{
  }
  case 'mathnext':stopSpeech();U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();autoSpeak([U.mathProb.spoken]);break;
  /* read */
- case 'story':U.story=d.id;U.turn=false;Object.keys(U.storyOrder).forEach(k=>{if(k.startsWith(d.id+':'))delete U.storyOrder[k];});go({focusHeading:true});window.scrollTo(0,0);break;
+ case 'story':U.story=d.id;U.turn=false;U.sp=null;RD.id=null;Object.keys(U.storyOrder).forEach(k=>{if(k.startsWith(d.id+':'))delete U.storyOrder[k];});go({focusHeading:true});window.scrollTo(0,0);break;
  case 'sback':stopSpeech();U.story=null;U.turn=false;go({focusHeading:true});break;
  case 'wchip':if(!U.turn){if(U.slow)speakSeq(slowParts(d.w));else speak(d.w);}break;
  case 'slowtog':U.slow=!U.slow;go();break;
  case 'readme':readToMe();break;
  case 'turnon':stopSpeech();U.turn=true;go();break;
  case 'turnoff':U.turn=false;go();break;
- case 'readit':{const k=kid();k.stories[U.story]=(k.stories[U.story]||0)+1;recordPractice('story:'+U.story,'read');const earned=awardStar('story:'+U.story);save();cheer('',earned);U.turn=false;go();break;}
- case 'qans':{const s=STORIES.find(x=>x.id===U.story),a2=s.q[+d.q].a[+d.i];if(a2[2]){el.classList.add('ok');cheer(a2[1],false);}else{el.classList.add('soft');gentle();}break;}
+ case 'readit':markStoryFinished(U.story);U.turn=false;go();break;
+ case 'qans':{const s=STORIES.find(x=>x.id===U.story),a2=s.q[+d.q].a[+d.i];if(a2[2]){el.classList.add('ok');cheer(a2[1],false);storyProgress(s.id).right[+d.q]=true;checkStoryDone(s.id);}else{el.classList.add('soft');gentle();}break;}
+ /* interactive reading */
+ case 'rdtoggle':{const l=kid().listen;if(!l.allowed)break;stopSpeech();l.on=!l.on;RD.id=null;save();go();break;}
+ case 'rdmic':if(RD.rec){try{RD.rec.stop();}catch(e){}}else startListening();break;
+ case 'rdright':{const s=currentStory();if(!s||!listenActive())break;stopSpeech();readingState(s);if(RD.finished)break;sentenceWords(s.s[RD.i]).forEach((w,i)=>RD.status[i]='ok');nextSentence(s);break;}
+ case 'rdnext':{const s=currentStory();if(!s||!RD.helped)break;stopSpeech();nextSentence(s);break;}
+ case 'rdagain':RD.id=null;go();break;
+ case 'rdcheck':{
+  const s=currentStory(),l=kid().listen;if(!s||!RD.ask)break;
+  if(d.v==='right')l.right++;else l.wrong++;
+  RD.ask=false;save();
+  if(RD.full)nextSentence(s);else go();
+  break;
+ }
+ case 'rdreset':{const l=kid().listen;l.right=0;l.wrong=0;save();go();break;}
  /* games */
  case 'game':U.G=null;startGame(d.k);break;
  case 'gsay':if(U.G)speakSeq(U.G.say);break;
  case 'gnext':startGame(U.gm);break;
  case 'gans':{
   const G=U.G;if(G.done)break;const c=G.choices[+d.i];
-  if(c.ok){G.state[+d.i]='ok';G.done=true;G.score++;recordPractice(`game:${G.kind}`,'play');const earned=G.score%5===0?awardStar(`game:${G.kind}:${G.score}`):false;go();cheer(G.after.join(' '),earned);}
+  if(c.ok){G.state[+d.i]='ok';G.done=true;G.score++;recordPractice(`game:${G.kind}`,'play');const earned=G.score%5===0?awardStar(`game:${G.kind}:${G.score}`):false;go();cheer(G.after.join(' '),earned);earnCoins('gameRound',G.kind+':'+G.key);}
   else{G.state[+d.i]='soft';go();gentle();}
   break;
  }
  /* backup & reset */
  case 'bkdl':{
   const payload=JSON.stringify(Object.assign({exportedAt:todayStr()},P),null,2);
-  const blob=new Blob([payload],{type:'application/json'});
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');
-  link.href=url;link.download=`read-together-backup-${todayStr()}.json`;
-  document.body.appendChild(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  downloadText(`read-together-backup-${todayStr()}.json`,payload);
   const m=$('#bkmsg');if(m)m.textContent=`Downloaded read-together-backup-${todayStr()}.json.`;
   toast('Backup downloaded!',false);
   break;
@@ -2172,9 +2764,11 @@ document.addEventListener('click',async e=>{
  }
  case 'bkload':openBackupPreview($('#bk')?$('#bk').value:'');break;
  case 'bkundo':{
-  const prev=getSnapshot();if(!prev){toast('No previous save available.',true);break;}
-  openBackupPreview(prev);break;
+  const prev=getSnapshots()[+d.i||0];if(!prev){toast('No previous save available.',true);break;}
+  openBackupPreview(prev.raw);break;
  }
+ case 'copydl':{const c=readCopies(CORRUPTKEY)[+d.i];if(c)downloadText(`read-together-kept-copy-${todayStr()}-${+d.i+1}.json`,c.raw);break;}
+ case 'copyhide':hideCopyNotices();go();break;
  case 'reset':{
   const k=kid();
   openConfirm({title:`Reset ${k.name}?`,message:`Reset all progress for ${k.name}? A backup snapshot is saved locally before resetting.`,confirmLabel:'Reset progress',danger:true,onConfirm:()=>{
@@ -2191,6 +2785,12 @@ document.addEventListener('input',e=>{
  if(t.id==='ekName'&&U.editingKid>=0&&P.kids[U.editingKid]){P.kids[U.editingKid].name=t.value.slice(0,20)||'Child';save();hdr();}
  if(t.id==='vrate'){VS.rate=+t.value;const vr=$('#vr');if(vr)vr.textContent=VS.rate;saveVS();}
  if(t.id==='vauto'){VS.auto=t.checked;saveVS();}
+ if((t.id==='rdallow'||t.id==='rdcheckmode')&&hasKid()){
+  const l=kid().listen;
+  if(t.id==='rdallow'){l.allowed=t.checked;if(!t.checked){l.on=false;stopListening();}}else l.check=t.checked;
+  save();go();
+ }
+ if(t.id==='vcoin'){VS.coinSay=t.checked;saveVS();}
  if(t.id==='btvol')setLullVol(+t.value);
  if(t.id==='btdimr')setDim(+t.value);
 });
@@ -2208,6 +2808,9 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&MODAL){closeModal();return;}
+ if(e.key==='Tab'&&MODAL){trapTab(e);return;}
+ // The flash card is a div with role="button", so give it the button keys
+ if(!MODAL&&(e.key==='Enter'||e.key===' ')&&e.target&&e.target.id==='flash'){e.preventDefault();speak(e.target.dataset.w);return;}
  if(e.key==='Enter'&&MODAL&&$('#gateIn')&&document.activeElement===$('#gateIn')){
   const btn=$('[data-a="gatecheck"]');if(btn)btn.click();return;
  }
@@ -2224,6 +2827,8 @@ document.addEventListener('touchend',e=>{if(!sx||!e.target.closest||!e.target.cl
 const bootBtn=$('#bootBtn');
 if(bootBtn)bootBtn.addEventListener('click',()=>{
  unlockAudio();
+ // Ask once per visit that the browser keep this site's storage
+ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
  if(SS){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
  const b=$('#boot');if(b)b.remove();
 });
@@ -2236,6 +2841,7 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location
 }
 
 /* ---- Initial route from hash ---- */
+redirectOldHash();
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}

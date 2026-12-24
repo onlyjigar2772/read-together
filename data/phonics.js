@@ -6,7 +6,7 @@ L('s',1,'snake','🐍','sss-nake','Hiss like a snake. Teeth close together, tong
 L('a',1,'apple','🍎','aaa-pple','Open your mouth wide, jaw down, like taking a bite of an apple.','Short a as in apple, not "ay" and not "ah". Open wide and keep it short: a, a, apple.','apple ant alligator','start','Open your mouth wide, like taking a bite of an apple. Keep it short. Do not say the name of the letter.');
 L('t',1,'tiger','🐯','t-t-tiger (quick tap, no "uh")','Tongue tip taps the ridge behind the top teeth. A tiny puff of air, no voice.','A quick tap, as short as possible: t, not "tuh" or "tee". Hold your hand near your mouth and feel a small puff.','tiger tent top','start','Tap your tongue behind your top teeth. Let out a tiny puff of air, with no voice. Keep it very short.');
 L('p',1,'pig','🐷','p-p-pig (quick pop, no "uh")','Lips press together and pop open with a puff of air. No voice.','A quick pop: p, not "pee" or "puh". Hold a tissue near your mouth: it should move.','pig pan pen','start','Press your lips together and pop them open with a puff of air. Keep it very short.');
-L('i',1,'ink','🖋️','iii-nk','Mouth only a little open, tongue relaxed and forward. Short and relaxed.','Short i as in ink, not "eye" and not "ee". Relax your mouth: i, i, ink. Different from long ee.','ink igloo insect','start','Open your mouth only a little and relax. Keep it short. It is not the long sound in bee.');
+L('i',1,'insect','🦗','iii-nsect','Mouth only a little open, tongue relaxed and forward. Short and relaxed.','Short i as in insect, not "eye" and not "ee". Relax your mouth: i, i, insect. Different from long ee.','insect igloo itch','start','Open your mouth only a little and relax. Keep it short. It is not the long sound in bee.');
 L('n',1,'nest','🪺','nnn-est','Tongue tip up behind the top teeth. Hum through your nose.','Hum it: nnn. Put a finger on your nose and feel it buzz. Do not add "uh".','nest nose net','start','Put your tongue behind your top teeth and hum through your nose.');
 L('m',2,'moon','🌙','mmm-oon','Lips together and hum, like when food tastes yummy.','Hum with closed lips: mmm. Do not add "uh" at the end.','moon mouse milk','start','Close your lips and hum, like when food tastes yummy.');
 L('d',2,'dog','🐶','d-d-dog (quick tap with voice)','Tongue taps behind the top teeth, with voice. Like t but your throat hums.','Touch your throat: d buzzes, t does not. Quick and short, not "dee".','dog duck door','start','Tap your tongue behind your top teeth and let your throat hum. Keep it short.');
@@ -33,7 +33,7 @@ L('ch',5,'chick','🐤','ch-ch-ick (train puff, no "uh")','Tongue touches the ro
 L('th',5,'thumb','👍','thhh-umb','Tongue tip sits gently between the top and bottom teeth. Blow air softly.','The tongue goes between the teeth. Not "d", not "t" and not "f". Look in a mirror and see your tongue tip. In small common words like the, this, and they, the same letters make a buzzing sound with your voice.','thumb three thin','start','Put the tip of your tongue gently between your teeth and blow air softly. Look in a mirror and see your tongue. In words like the, this, and they, use your voice too so it buzzes.');
 L('ng',5,'ring','💍','ri-ng','Back of the tongue rises to the soft palate, hum through your nose. It ends a word.','Say the end of "ring" and keep humming: ng. Do not add a hard g at the end (not "ring-guh").','ring king sing','end','Hum through your nose with the back of your tongue up. It comes at the end of a word. Do not add a hard g.',0);
 L('ck',5,'duck','🦆','du-ck','Same sound as k, used at the end of a short word after a short vowel.','ck is just one k sound: duck, sock, back. Say it once, not twice.','duck sock back','end','It is one sound, the same as at the start of kite. Say it once, at the end of the word.',0);
-L('ee',5,'bee','🐝','b-eee','Smile wide, tongue high and forward, hold the sound longer.','Long ee, not short i. Smile and hold: eee, as in bee. Compare ship (short i) and sheep (ee).','bee tree see','end','Smile wide and hold it a little longer. It is not the short sound in ink.',0);
+L('ee',5,'bee','🐝','b-eee','Smile wide, tongue high and forward, hold the sound longer.','Long ee, not short i. Smile and hold: eee, as in bee. Compare ship (short i) and sheep (ee).','bee tree see','end','Smile wide and hold it a little longer. It is not the short sound in insect.',0);
 L('oo',5,'spoon','🥄','sp-ooo-n','Lips make a small round circle, tongue back, hold the sound.','Long oo as in moon and spoon: lips round and tight. Not "o" as in hot.','spoon moon food','mid','Make your lips into a small, tight circle and hold the sound.',0);
 L('ai',5,'rain','🌧️','r-ay-n','Start with the mouth open a little, then glide to a smile. Two letters, one sound.','ai says the name of the letter a: ay. Do not say "a-i" as two sounds.','rain snail tail','mid','Start with your mouth a little open and glide to a smile. Two letters make one sound.',0);
 L('oa',5,'boat','⛵','b-oh-t','Lips round and glide a little. Two letters, one sound.','oa says the name of the letter o: oh. Do not say "o-a" as two sounds.','boat coat goat','mid','Round your lips and glide a little. Two letters make one sound.',0);
@@ -65,9 +65,13 @@ const FAMS=[
 
 const TRICKY=[];
 function T(lv,s){s.split(' ').forEach(w=>TRICKY.push({w,lv}));}
-T(1,'the a I to is it in on up');
-T(2,'was he she we me be my for said');
-T(3,'you they are of have like with this');
+T(1,'the a I to is');
+T(2,'was he she we me be my for said has');
+T(3,'you they are of have like');
 T(4,'come some do go no so');
-T(5,'here there what where one all look see can and');
+T(5,'here there what where one all look');
 const TRICKY_SET=new Set(TRICKY.map(t=>t.w.toLowerCase()));
+/* Frequent words that can be sounded out with the sounds in LETTERS: not "tricky" */
+const COMMON=[];
+'it in on up with this see can and'.split(' ').forEach(w=>COMMON.push({w,lv:6,common:true}));
+const SIGHT_DECK=TRICKY.concat(COMMON);

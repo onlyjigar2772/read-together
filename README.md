@@ -1,6 +1,10 @@
 # Read Together
 
-A calm, parent-led early-reading, writing, maths, and bedtime stories web app. It has **no build step**, no accounts, and no tracking.
+A calm, parent-led early-reading, writing, maths, and story-time web app. It has **no build step**, no accounts, and no tracking.
+
+## Privacy
+
+Nothing leaves the device unless **Interactive reading** is turned on. That switch is off by default and sits in the Parent area. When it is on, the child's voice is sent to the browser maker's speech service (Google for Chrome, Apple for Safari) to turn it into text. The app itself stores no audio. It saves only counts (sentences and words read, and check-mode answers).
 
 ## How to use it
 
@@ -15,9 +19,11 @@ Progress is stored only in your browser's `localStorage` on each device.
 
 To back up:
 1. Tap the **⚙️ gear icon** in the top bar.
-2. Solve the simple parent check sum (or press and hold the unlock button).
+2. Solve the parent check sum (or press and hold the unlock button for 3 seconds).
 3. Under **Backup & restore**, tap **Download dated backup file** (saves `read-together-backup-YYYY-MM-DD.json`).
-4. To restore later, pick the file (or paste backup text), check the **preview**, and confirm **Restore this backup**. The previous save is kept safely so you can undo the last restore.
+4. To restore later, pick the file (or paste backup text), check the **preview**, and confirm **Restore this backup**. The last 3 snapshots (taken before a restore, reset, removal or format upgrade) are kept in this browser so you can undo.
+
+If a saved record cannot be read, or was written by a newer version of the app, its original text is copied aside (up to 3 copies) and the Parent area offers it as a download. A newer save is opened read-only until the app is updated. Snapshots and copies live in the same browser storage, so they do not replace a downloaded backup file.
 
 ## Install on an iPad home screen (offline)
 
@@ -28,15 +34,41 @@ Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhos
 3. Choose **Add to Home Screen**, then tap **Add**.
 4. Open the app once while online so `sw.js` caches all files for offline use.
 
+## Interactive reading
+
+For Read sentences only. A parent allows it for each child in **Parent area → Voice & reading**, then switches **Listen to me** on or off on the story page. The child taps the microphone and reads one line. Words turn green as they are recognised. Missed words get a soft highlight and one more try; after the second try the app says the word and lets the child move on. **That was right** always overrides. **Check mode** records how often the app judged correctly.
+
+It needs a browser with speech recognition (not Firefox), an https address (not a local file), and usually an internet connection. Recognition of young children's voices is often inaccurate, so treat the result as a hint.
+
+## Coins and the shop
+
+Stars reward single items. **Coins reward finishing something.** The rules live in [data/coins.js](data/coins.js).
+
+| Finish | Coins |
+| --- | --- |
+| A Today step | 1 |
+| All four Today steps in a day (bonus) | 3 |
+| A Read sentences story and all its questions | 2 |
+| A daytime or bedtime story (read to the end, or marked read) | 2 |
+| A whole story read aloud with Interactive reading | 2 |
+| A game round | 1 |
+| A tracing item | 1 |
+| A maths round | 1 |
+
+- The same item pays once per day. Each child can earn up to 20 coins a day; change this in the Parent area.
+- Tap the coin counter in the header to open the **Coin shop**: stickers and new pictures cost 5 to 15 coins.
+- Parents can add **real rewards** (name, emoji, price). Redeeming one asks the parent check every time. Parents can also add or remove coins with a reason. The balance never goes below zero.
+- Coins, purchases, rewards and history are part of the backup file.
+
 ## Sections
 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
-- **Reading:** Letter sounds, Blend it, Word families, Tricky words, Read sentences, and Reading games.
+- **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings.
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts).
 - **Maths:** Numbers & counting (0–20, count by 10s, compare, count game) and Add & subtract within 10.
-- **Bedtime:** Slow, gentle bedtime stories with optional lullabies, sleep timer, and dimmer.
-- **Parent area (⚙️):** Parent guide (read aloud sentence by sentence), Progress & "What to teach next", Child profiles, Voice settings, Backup/restore, and Reset.
+- **Stories:** Two choices. **Daytime stories** are eight bright read-aloud stories with talk-about-it questions for the parent. **Bedtime stories** are slow and gentle, with night mode, optional lullabies, sleep timer, and dimmer. Old `#bedtime` links open Bedtime stories.
+- **Parent area (⚙️):** Parent guide (read aloud sentence by sentence), Progress & "What to teach next", Coins & rewards, Child profiles, Voice settings and Interactive reading, Backup/restore, and Reset.
 
 ## File structure
 
@@ -45,9 +77,11 @@ Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhos
 | `index.html` | Slim app shell loading styles, data files, and `app.js` |
 | `styles.css` | All styling, WCAG AA-compliant palette, responsive layouts |
 | `app.js` | App state, safe v2 saves, review tracking, routing, UI, speech, tracing canvas |
-| `data/phonics.js` | Letter groups, sound guides, blending words, word families, tricky words |
+| `data/phonics.js` | Letter groups, sound guides, blending words, word families, tricky and common words |
 | `data/vocab.js` | Vocabulary themes and greetings |
 | `data/stories.js` | Decodable stories, quiz questions, bedtime stories, lullabies, parent guide |
+| `data/daytime.js` | Daytime stories and their talk-about-it questions |
+| `data/coins.js` | Coin earning rules and shop items |
 | `data/math.js` | Number words, tens, comparison emojis, maths stories, level descriptions |
 | `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
 | `manifest.json` | Web App Manifest for home-screen install |
@@ -59,4 +93,5 @@ Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhos
 - Press-through focus is preserved when tapping controls inside a page, and moves to the section heading when switching pages.
 - A **Skip to content** link and live status region (`aria-live="polite"`) are included.
 - Tab colors meet WCAG AA contrast (≥ 4.5:1) against white text.
-- Parent area gate supports keyboard and VoiceOver via a simple addition sum.
+- Dialogs open with Cancel focused, keep Tab inside, close with Escape and return focus.
+- Parent area gate supports keyboard and VoiceOver via an addition sum; touch users can also press and hold for 3 seconds. It deters small children and is not a security lock.
