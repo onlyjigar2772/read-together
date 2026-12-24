@@ -59,7 +59,9 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
 - Everything else pays once a day for the same item.
-- Each child can earn up to 100 coins a day; change this in the Parent area (0 to 200). A save still on the earlier default of 20 moves to 100 once; any other limit is kept.
+- Each child can earn up to 300 coins a day, so repeated tracing runs keep paying (A to Z, a to z and 1 to 20 is 72 coins a run). Change this in the Parent area (0 to 1000). A save still on an earlier default (20 or 100) moves to 300 once; any other limit is kept.
+- When the limit is reached the child sees "You have earned all your coins for today. Great practice!", and the Parent area coins tab shows today's total and a note that the limit was reached. Nothing pays 0 in silence.
+- **Numbers tracing:** after a number is traced the app says it and how it is made ("Twelve. Twelve is one ten and two ones."), shows the sentence with tens rods and ones cubes, and only then shows *Next number*. This happens in Relaxed and Strict mode. *Hear it again* replays it and waits again. The wait always ends: when the voice ends, errors or is cancelled, after a fallback timer (estimated length plus 2 seconds, at most 15 seconds), or at once when the device has no voice. The coin is paid as soon as the tracing is finished.
 - Tap the coin counter in the header to open the **Coin shop**: stickers and new pictures cost 15 to 45 coins, and a few special stickers cost 60 to 90.
 - Sticker themes: Heroes, Animals, Dinosaurs, Sea, Space, Vehicles, Fairy tale, Sports, Food and treats, Bugs, Music, and Weather and nature. They are emoji and a few original drawings. No branded characters are included.
 - **My own stickers** (Parent area → Coins & rewards): pick a picture from the device, give it a name and a price (30 is suggested), and it appears in the shop. It is shrunk to at most 256 px and **stored only on this device** (IndexedDB). It is never uploaded or added to the app. It is included in a backup file only if you tick *Include my own pictures*. A parent can delete it. Up to 40 pictures.
@@ -118,6 +120,7 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 
 **Reading → Sight words** (after Tricky words) has flash cards for the 40 Dolch Pre-K words that are also traced, in 5 sets of 8. The words and sentences come from `data/tracing.js`; the page is in [sight.js](sight.js).
 
+- **All words** (next to Set 5, or `#reading/sight/all`) shows all 40 words in set order; tap one to hear it. It is for listening only: no marking, coins or progress changes.
 - The speaker says the word, then the word in a short sentence. **Read it in a sentence** shows the sentence with the word highlighted.
 - **I can read it** marks the word as known; **Again** marks it for practice. Both count towards the Today review step, and words come back in review on the same spacing as tricky words.
 - Reading every word of a set on the same day pays like a game round (1 coin), once a day for each set.
