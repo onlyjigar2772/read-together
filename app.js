@@ -916,15 +916,15 @@ function activePageKey(){
  return U.section;
 }
 function routeHash(){
- if(SUB_TABS[U.section])return `#${U.section}/${U.sub}`;
+ if(SUB_TABS[U.section])return `#${U.section}/${U.sub}${U.sub==='sight'&&SW.all?'/all':''}`;
  if(U.section==='writing')return '#writing/trace';
  return `#${U.section}`;
 }
 function parseHash(h){
  const raw=String(h||'').replace(/^#/,'').trim().toLowerCase();
  if(!raw)return {section:'today',sub:''};
- const [sec,sub]=raw.split('/');
- if(sec==='reading')return {section:'reading',sub:SUB_TABS.reading.some(x=>x[0]===sub)?sub:'letters'};
+ const [sec,sub,view]=raw.split('/');
+ if(sec==='reading')return {section:'reading',sub:SUB_TABS.reading.some(x=>x[0]===sub)?sub:'letters',view:sub==='sight'&&view==='all'?'all':''};
  if(sec==='words')return {section:'words',sub:SUB_TABS.words.some(x=>x[0]===sub)?sub:'vocab'};
  if(sec==='maths')return {section:'maths',sub:SUB_TABS.maths.some(x=>x[0]===sub)?sub:'numbers'};
  if(sec==='writing')return {section:'writing',sub:'trace'};
@@ -951,6 +951,7 @@ function applyRoute(sec,sub,opts){
  else if(SUB_TABS[sec]&&!SUB_TABS[sec].some(x=>x[0]===U.sub))U.sub=SUB_TABS[sec][0][0];
  if(leavingNight&&activePageKey()!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
  U.story=null;U.turn=false;
+ if(opts.fromHash&&activePageKey()==='sight')SW.all=opts.view==='all';
  if(activePageKey()==='trace'&&hasKid()){
   syncHand();trBuildScene();
  }
@@ -977,7 +978,7 @@ window.addEventListener&&window.addEventListener('hashchange',()=>{
  redirectOldHash();
  const r=parseHash(location.hash);
  if(r.section==='parent'&&!U.parentUnlocked){navigate('today');openParentGate();return;}
- applyRoute(r.section,r.sub,{fromHash:true});
+ applyRoute(r.section,r.sub,{fromHash:true,view:r.view});
 });
 
 /* ---- Header & helpers ---- */
@@ -3291,4 +3292,5 @@ ownLoad().then(list=>{OWN=list;OWN_READY=true;pruneBoards();if(list.length&&['sh
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}
+SW.all=initRoute.view==='all';
 go();
