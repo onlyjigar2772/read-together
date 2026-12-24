@@ -57,7 +57,12 @@ function mk(n,a,h){
   math:{},
   history:{},
   starLog:{},
-  stars:0
+  stars:0,
+  coins:0,
+  coinCap:COIN_DAILY_CAP,
+  coinDay:{},
+  coinLog:[],
+  owned:[]
  };
 }
 function normObj(v){return (v&&typeof v==='object'&&!Array.isArray(v))?v:{};}
@@ -82,9 +87,28 @@ function normKid(k){
  k.av=(typeof k.av==='string'&&k.av.length<=8&&k.av)||'🦊';
  k.hand=(k.handSet!==false&&(k.hand==='left'||k.hand==='right'))?k.hand:'';
  k.handSet=!!k.hand;
+ normCoins(k);
  return k;
 }
-function defState(){return {version:SAVE_VERSION,cur:0,kids:[]};}
+const toInt=(v,min,max,dflt)=>{const n=Math.floor(Number(v));return Number.isFinite(n)?Math.min(max,Math.max(min,n)):dflt;};
+const shortStr=(v,max)=>typeof v==='string'?v.slice(0,max):'';
+function normCoins(k){
+ k.coins=toInt(k.coins,0,1000000,0);
+ k.coinCap=toInt(k.coinCap,0,COIN_CAP_MAX,COIN_DAILY_CAP);
+ const days=normObj(k.coinDay),out={};
+ for(const d of Object.keys(days).filter(d=>parseLocalDate(d)).sort().slice(-30)){
+  const v=normObj(days[d]);
+  out[d]={keys:(Array.isArray(v.keys)?v.keys:[]).filter(x=>typeof x==='string').map(x=>x.slice(0,80)).slice(-250),earned:toInt(v.earned,0,COIN_CAP_MAX,0)};
+ }
+ k.coinDay=out;
+ k.coinLog=(Array.isArray(k.coinLog)?k.coinLog:[]).slice(-100).map(x=>{x=normObj(x);return {d:shortStr(x.d,10),n:toInt(x.n,-1000000,1000000,0),why:shortStr(x.why,80),t:['earn','spend','parent'].includes(x.t)?x.t:'earn'};});
+ k.owned=[...new Set((Array.isArray(k.owned)?k.owned:[]).filter(id=>SHOP_ITEMS.some(i=>i.id===id)))];
+}
+/* Real rewards are set up by a parent and shared by all children */
+function normRewards(list){
+ return (Array.isArray(list)?list:[]).slice(0,30).map(x=>{x=normObj(x);return {id:shortStr(x.id,24).replace(/[^\w-]/g,''),name:shortStr(x.name,30).trim(),e:shortStr(x.e,8)||'🎁',price:toInt(x.price,1,100000,1)};}).filter(x=>x.id&&x.name);
+}
+function defState(){return {version:SAVE_VERSION,cur:0,kids:[],rewards:[]};}
 /* Lists of raw saves, newest last. A pre-list value (one raw save) reads as a single entry. */
 function readCopies(key){
  let s='';
@@ -124,14 +148,16 @@ function validateBackupObj(j){
  const cur=kids.length?Math.max(0,Math.min(kids.length-1,+j.cur||0)):0;
  return {
   ok:true,
-  data:{version:SAVE_VERSION,cur,kids},
+  data:{version:SAVE_VERSION,cur,kids,rewards:normRewards(j.rewards)},
   meta:{
+   rewards:normRewards(j.rewards).map(r=>`${r.e} ${r.name} (${r.price})`),
    sourceVersion:Number(j.version)||1,
    exportedAt:j.exportedAt||null,
    kids:kids.map(k=>({
     name:k.name,
     av:k.av,
     stars:k.stars,
+    coins:k.coins,
     sounds:Object.keys(k.sounds).length,
     tricky:Object.values(k.tricky).filter(x=>x==='k').length,
     stories:Object.keys(k.stories).length,
@@ -212,7 +238,62 @@ function recordPractice(itemKey,bucket){
   if(!dh.dates.includes(td)){dh.dates.push(td);if(dh.dates.length>30)dh.dates=dh.dates.slice(-30);}
   dh.last=td;dh.count=(dh.count||0)+1;
   k.history[bk]=dh;
+  if(TODAY_STEPS.includes(bucket)){
+   earnCoins('todayStep',bucket);
+   if(TODAY_STEPS.every(b=>bucketDoneToday(k,b)))earnCoins('todayAll','all');
+  }
  }
+}
+
+/* ---- Coins: earn for finishing, spend in the shop. The balance never goes below zero. ---- */
+function logCoins(k,n,why,t){
+ k.coinLog.push({d:todayStr(),n,why:String(why).slice(0,80),t});
+ if(k.coinLog.length>100)k.coinLog=k.coinLog.slice(-100);
+}
+/* Pays a rule once per item per day, up to the daily cap. Returns the coins paid. */
+function earnCoins(rule,item){
+ if(!hasKid())return 0;
+ const r=COIN_RULES[rule],k=kid(),td=todayStr(),key=(rule+':'+item).slice(0,80);
+ const day=k.coinDay[td]||{keys:[],earned:0};
+ if(day.keys.includes(key))return 0;
+ const n=Math.min(r.coins,Math.max(0,k.coinCap-day.earned));
+ if(!n)return 0;
+ day.keys.push(key);day.earned+=n;k.coinDay[td]=day;
+ Object.keys(k.coinDay).sort().slice(0,-30).forEach(d=>delete k.coinDay[d]);
+ k.coins+=n;logCoins(k,n,r.why,'earn');save();hdr();coinFeedback(n,r.why,k.coins);
+ return n;
+}
+/* Parent changes and purchases. Returns the change actually made. */
+function changeCoins(k,delta,why,t){
+ const n=Math.max(-k.coins,Math.floor(Number(delta))||0);
+ if(!n)return 0;
+ k.coins+=n;logCoins(k,n,why,t);save();hdr();
+ return n;
+}
+function spendCoins(k,price,why){
+ if(k.coins<price)return false;
+ changeCoins(k,-price,why,'spend');
+ return true;
+}
+function earnedThisWeek(k){
+ const from=addDaysStr(todayStr(),-6);
+ return Object.keys(k.coinDay).filter(d=>d>=from).reduce((s,d)=>s+k.coinDay[d].earned,0);
+}
+/* Coins earned close together (a step and its item) are shown as one message */
+let COIN_POP={n:0,timer:null};
+function coinFeedback(n,why,balance){
+ COIN_POP.n+=n;
+ const msg=`+${COIN_POP.n} coin${COIN_POP.n===1?'':'s'}! ${why}`;
+ document.querySelectorAll('.coin-pop').forEach(x=>x.remove());
+ const d=document.createElement('div');
+ d.className='coin-pop';d.textContent='🪙 '+msg;
+ document.body.appendChild(d);
+ const live=$('#coin-live');if(live)live.textContent=`${msg} You now have ${balance}.`;
+ clearTimeout(COIN_POP.timer);
+ COIN_POP.timer=setTimeout(()=>{COIN_POP.n=0;d.remove();},2800);
+ try{if(ACTX){tone(ACTX.destination,987.77,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,1318.5,ACTX.currentTime+0.09,0.28,0.09);}}catch(e){}
+ // Optional spoken message, queued after the praise that is already being said
+ if(VS.coinSay&&SS)setTimeout(()=>say1(msg),1600);
 }
 function streakDays(k,itemKey){
  const h=k&&k.history&&k.history[itemKey];
@@ -591,13 +672,14 @@ function openBackupPreview(rawText){
   return;
  }
  const listHtml=m.kids.length
-  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
+  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · 🪙 ${k.coins} coins · ${k.sounds} sounds · ${k.tricky} tricky · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
  showModal({
   title:'Preview backup before restoring',
   bodyHtml:`<div class="preview-box">
    <p style="margin:0 0 6px"><b>Format version:</b> v${m.sourceVersion}${m.exportedAt?` · <b>Exported:</b> ${esc(m.exportedAt)}`:''}</p>
    <p style="margin:0 0 4px"><b>Profiles (${m.kids.length}):</b></p>${listHtml}
+   ${m.rewards.length?`<p style="margin:6px 0 0"><b>Real rewards:</b> ${esc(m.rewards.join(', '))}</p>`:''}
   </div>
   <p class="warn-note">Restoring replaces the current data on this device. Your current save will be backed up locally first so you can undo if needed.</p>`,
   buttonsHtml:`<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="mconfirm">Restore this backup</button>`,
@@ -616,8 +698,11 @@ function openBackupPreview(rawText){
  });
 }
 const GATE_HOLD_MS=3000;
-function openParentGate(){
- if(U.parentUnlocked){navigate('parent');return;}
+/* With "then", the gate is asked every time and unlocks only that action, not the Parent area */
+function openParentGate(then){
+ if(!then&&U.parentUnlocked){navigate('parent');return;}
+ const pass=()=>{closeModal();if(then){then();return;}U.parentUnlocked=true;navigate('parent');};
+ U.gatePass=pass;
  const a=Math.floor(Math.random()*4)+6;
  const b=Math.floor(Math.random()*4)+6;
  U.gateAns=a+b;
@@ -634,7 +719,7 @@ function openParentGate(){
  if(holdBtn){
   let ht=null;
   const gate=MODAL;
-  const startHold=()=>{clearTimeout(ht);ht=setTimeout(()=>{if(MODAL!==gate)return;U.parentUnlocked=true;closeModal();navigate('parent');},GATE_HOLD_MS);};
+  const startHold=()=>{clearTimeout(ht);ht=setTimeout(()=>{if(MODAL!==gate)return;pass();},GATE_HOLD_MS);};
   const cancelHold=()=>{if(ht){clearTimeout(ht);ht=null;}};
   holdBtn.addEventListener('pointerdown',startHold);
   holdBtn.addEventListener('pointerup',cancelHold);
@@ -694,6 +779,7 @@ function parseHash(h){
  if(sec==='stories')return {section:'stories',sub:SUB_TABS.stories.some(x=>x[0]===sub)?sub:'day'};
  if(sec==='bedtime')return {section:'stories',sub:'bedtime'}; // old bookmark
  if(sec==='parent')return {section:'parent',sub:''};
+ if(sec==='shop')return {section:'shop',sub:''};
  if(sec==='today')return {section:'today',sub:''};
  // Backward compatibility for old single-word hashes
  if(SUB_TABS.reading.some(x=>x[0]===sec))return {section:'reading',sub:sec};
@@ -752,7 +838,7 @@ function hdr(){
  }
  const k=kid();
  kidsEl.innerHTML=P.kids.map((c,i)=>`<button type="button" data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-pressed="${i===P.cur}" aria-label="Switch to ${esc(c.name)}"><span aria-hidden="true">${esc(c.av)}</span>${esc(c.name)}</button>`).join('')+
-  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
+  `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" class="coins" data-a="shop" aria-label="${k.coins} coins. Open the coin shop">🪙 ${k.coins}</button><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
  tabsEl.innerHTML=SECTIONS.map(t=>`<button type="button" data-a="sec" data-s="${t[0]}" ${U.section===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`).join('');
 }
 function subnavHtml(sec){
@@ -997,6 +1083,15 @@ function getShuffledQuizOrder(storyId,qi,len){
  }
  return U.storyOrder[key];
 }
+/* The story and its questions can be finished in either order */
+function storyProgress(id){
+ if(!U.sp||U.sp.id!==id)U.sp={id,read:false,right:{}};
+ return U.sp;
+}
+function checkStoryDone(id){
+ const s=STORIES.find(x=>x.id===id),p=storyProgress(id);
+ if(s&&p.read&&s.q.every((q,i)=>p.right[i]))earnCoins('storyQuiz',id);
+}
 function rRead(){
  if(!U.story)return `<h2>Read sentences</h2>${tip('read')}`+[1,2,3,4,5].map(lv=>`<h3>Level ${lv} <span class="note">${LEVEL_NOTE[lv]}</span></h3><div class="grid">${STORIES.filter(s=>s.lv===lv).map(s=>`<button type="button" class="vcard" data-a="story" data-id="${s.id}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span>${'⭐'.repeat(Math.min(3,kid().stories[s.id]||0))}</span></button>`).join('')}</div>`).join('');
  const s=STORIES.find(x=>x.id===U.story);
@@ -1022,6 +1117,7 @@ async function readToMe(){
   await sleep(last?600:250);
  }
  chips.forEach(c=>c.classList.remove('hl'));
+ if(SS&&my===TOK&&chips.length&&U.story){storyProgress(U.story).read=true;checkStoryDone(U.story);}
 }
 
 function rGames(){
@@ -1059,14 +1155,14 @@ function newQ(kind){
   const t=pick(pool),others=soundDistractors(t,pool);
   const ch=shuffle([t,...others]).map(l=>({html:l.g,label:l.g,ok:l===t,txt:1}));
   const startDesc=t.g.length===1?`the letter ${t.g}`:`the letters ${t.g.split('').join(' ')}`;
-  q={prompt:`Tap the letter that starts ${t.word}`,say:[`Tap the letter that starts`,{t:t.word,r:.8},500,t.word],choices:ch,after:[`${t.word} starts with ${startDesc}.`]};
+  q={key:t.id,prompt:`Tap the letter that starts ${t.word}`,say:[`Tap the letter that starts`,{t:t.word,r:.8},500,t.word],choices:ch,after:[`${t.word} starts with ${startDesc}.`]};
  }else if(kind==='pic'){
   let words=BLENDW.map(x=>x.w).filter(w=>decodable(w,T));
   if(words.length<3)words=BLENDW.filter(x=>x.grp<=2).map(x=>x.w);
   const t=pick(words),used=new Set([PIC[t]]),oth=[];
   for(const w of shuffle(words)){if(oth.length<2&&!used.has(PIC[w])){used.add(PIC[w]);oth.push(w);}}
   const ch=shuffle([t,...oth]).map(w=>({html:PIC[w],label:w,ok:w===t}));
-  q={prompt:`Which picture is ${t}?`,word:t,say:['Find the picture for',{t:t,r:.8},500,t],choices:ch,after:[`${t}.`]};
+  q={key:t,prompt:`Which picture is ${t}?`,word:t,say:['Find the picture for',{t:t,r:.8},500,t],choices:ch,after:[`${t}.`]};
  }else{
   const fam=FAMS.map(f=>({e:f.e,ws:f.real.split(' ').filter(c=>T.has(c)).map(c=>c+f.e)})).filter(f=>f.e.split('').every(c=>T.has(c))&&f.ws.length);
   const big=fam.filter(f=>f.ws.length>=2);
@@ -1074,7 +1170,7 @@ function newQ(kind){
   const f=pick(big),two=shuffle(f.ws).slice(0,2),t=two[0],c=two[1];
   const wr=shuffle(fam.filter(x=>x!==f)).slice(0,2).map(x=>pick(x.ws));
   const choices=shuffle([c,...wr]).map(w=>({html:w,label:w,ok:w===c,txt:1}));
-  q={prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
+  q={key:t,prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
  }
  return q;
 }
@@ -1084,7 +1180,7 @@ function newRhymeDefault(){
  const f=pick(fam),two=shuffle(f.ws).slice(0,2),t=two[0],c=two[1];
  const wr=shuffle(fam.filter(x=>x!==f)).slice(0,2).map(x=>pick(x.ws));
  const choices=shuffle([c,...wr]).map(w=>({html:w,label:w,ok:w===c,txt:1}));
- return {prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
+ return {key:t,prompt:`Which word rhymes with ${t}?`,say:['Which word rhymes with',{t:t,r:.8},500].concat(choices.flatMap(x=>[x.label,300])),choices,after:[`${t}, ${c}. They rhyme.`]};
 }
 function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.G.kind===k)?U.G.score:0,kind:k,state:{},done:false});go();autoSpeak(U.G.say);}
 
@@ -1172,7 +1268,7 @@ function rDaytime(){
 function markStoryRead(kind,id){
  const cfg=STORY_KINDS[kind],k=kid();
  k[cfg.field][id]=(k[cfg.field][id]||0)+1;
- recordPractice(cfg.hist+id,'play');const earned=awardStar(cfg.hist+id);save();cheer(cfg.praise,earned);go();
+ recordPractice(cfg.hist+id,'play');const earned=awardStar(cfg.hist+id);save();cheer(cfg.praise,earned);earnCoins('storyListen',cfg.hist+id);go();
 }
 
 /* ---- Bedtime stories ---- */
@@ -1232,6 +1328,7 @@ async function readStoryAloud(kind,id){
   await say1(fillName(s.lines[i]),rate,cfg.pitch);
   await sleep(cfg.gap);
  }
+ if(SS&&my===TOK&&els.length)earnCoins('storyListen',cfg.hist+id);
  els.forEach(x=>x.classList.remove('hl-bed'));
 }
 
@@ -1610,7 +1707,7 @@ function trCompleteStroke(){
  if(TR.step>=TR.strokes.length){
   TR.done=true;trChime('done');
   const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;
-  recordPractice('trace:'+TR.key,'write');
+  recordPractice('trace:'+TR.key,'write');earnCoins('tracing',TR.key);
   const earned=awardStar('trace:'+TR.key);
   save();trUpdateBannerDOM();trRenderCanvas();
   if(U.trLv===3)cheer(`You traced the word ${U.trSel}! ${trSightObj(U.trSel).s}`,earned);
@@ -1876,10 +1973,63 @@ function chipList(items){
  return `<ul class="pchips">${items.map(([label,done,extra])=>`<li class="pchip${done?' done':''}">${esc(label)}${extra?' '+esc(extra):''}${done?'<span class="sr-only"> done</span>':''}</li>`).join('')}</ul>`;
 }
 
+/* ---- Coin shop (the child can open this) ---- */
+function rShop(){
+ const k=kid(),has=id=>k.owned.includes(id);
+ const need=p=>k.coins<p?`<span class="note">${p-k.coins} more to go</span>`:'';
+ const card=it=>{
+  const own=has(it.id),using=k.av===it.e;
+  const action=!own?`data-a="buy" data-id="${it.id}" ${k.coins<it.price?'disabled':''} aria-label="Buy ${it.e} for ${it.price} coins"`
+   :it.kind==='avatar'?`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${it.e} as my picture"`:`disabled aria-label="${it.e} is in your sticker book"`;
+  return `<button type="button" class="vcard ${own?'done':''}" ${action}><span class="ve" aria-hidden="true">${it.e}</span>${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`<span class="vw">🪙 ${it.price}</span>${need(it.price)}`}</button>`;
+ };
+ const mine=SHOP_ITEMS.filter(i=>i.kind==='sticker'&&has(i.id));
+ return `<h2>Coin shop</h2>
+ <p class="today-stats"><span class="streak-pill solid">🪙 ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button></p>
+ <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>i.e).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
+ <h3>Stickers</h3><div class="grid">${SHOP_ITEMS.filter(i=>i.kind==='sticker').map(card).join('')}</div>
+ <h3>Pictures for my name</h3><div class="grid">${SHOP_ITEMS.filter(i=>i.kind==='avatar').map(card).join('')}</div>
+ <h3>Real rewards</h3>
+ ${P.rewards.length?`<p class="note">A grown-up needs to say yes.</p><div class="grid">${P.rewards.map(r=>`<button type="button" class="vcard" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}><span class="ve" aria-hidden="true">${esc(r.e)}</span><span class="vw">${esc(r.name)}</span><span class="vw">🪙 ${r.price}</span>${need(r.price)}</button>`).join('')}</div>`:'<p class="note">A grown-up can add real rewards in the Parent area.</p>'}`;
+}
+function redeemReward(id){
+ const r=P.rewards.find(x=>x.id===id),k=kid();
+ if(!r||k.coins<r.price)return;
+ openConfirm({title:`Redeem ${r.name}?`,message:`${k.name} spends ${r.price} coins on "${r.name}".`,confirmLabel:'Redeem',onConfirm:()=>{
+  if(spendCoins(k,r.price,`Real reward: ${r.name}`)){go();toast(`${r.e} ${r.name} redeemed!`);}
+ }});
+}
+
+/* ---- Parent: coins and rewards ---- */
+function coinHistoryHtml(k){
+ const rows=k.coinLog.slice(-20).reverse();
+ return rows.length?`<ul class="coin-log">${rows.map(x=>`<li><span>${esc(x.d)}</span> <b>${x.n>0?'+':''}${x.n}</b> ${esc(x.why)}</li>`).join('')}</ul>`:'<p class="note">No coins yet.</p>';
+}
+function coinSummaryHtml(k){
+ return `<div class="panel"><h3>Coins: ${k.coins}</h3><p class="note">Earned in the last 7 days: <b>${earnedThisWeek(k)}</b></p><h4>History (last 20)</h4>${coinHistoryHtml(k)}</div>`;
+}
+function rCoinsTab(){
+ const k=kid();
+ return `<h2>Coins &amp; rewards for ${esc(k.name)}</h2>
+ <div class="panel"><h3>Balance: 🪙 ${k.coins}</h3>
+  <p><label for="coinCap">Most coins that can be earned in a day</label><br><input class="nm" id="coinCap" type="number" inputmode="numeric" min="0" max="${COIN_CAP_MAX}" value="${k.coinCap}"> <button type="button" data-a="capsave">Save limit</button></p>
+  <p><label for="coinAmt">Coins to add or remove</label><br><input class="nm" id="coinAmt" type="number" inputmode="numeric" min="1" max="1000"></p>
+  <p><label for="coinWhy">Reason</label><br><input class="nm" id="coinWhy" maxlength="60" placeholder="e.g. Helped tidy up"></p>
+  <div class="row" style="justify-content:flex-start"><button type="button" class="go" data-a="coinadd">+ Add</button><button type="button" class="alt" data-a="coinsub">− Remove</button></div></div>
+ <div class="panel"><h3>Real rewards</h3>
+  ${P.rewards.map(r=>`<div class="next-item"><span>${esc(r.e)} <b>${esc(r.name)}</b> · 🪙 ${r.price}</span><span><button type="button" class="go" data-a="redeem" data-id="${esc(r.id)}" ${k.coins<r.price?'disabled':''}>Redeem for ${esc(k.name)}</button> <button type="button" class="danger" data-a="rwdel" data-id="${esc(r.id)}" aria-label="Delete reward ${esc(r.name)}">Delete</button></span></div>`).join('')||'<p class="note">None yet. Add one, for example "Park trip, 30 coins".</p>'}
+  <p><label for="rwName">Reward name</label><br><input class="nm" id="rwName" maxlength="30" placeholder="Park trip"></p>
+  <p><label for="rwEmoji">Emoji</label><br><input class="nm" id="rwEmoji" maxlength="8" placeholder="🛝"></p>
+  <p><label for="rwPrice">Price in coins</label><br><input class="nm" id="rwPrice" type="number" inputmode="numeric" min="1" max="100000" placeholder="30"></p>
+  <button type="button" class="go" data-a="rwadd">+ Add reward</button></div>
+ <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Each item pays once a day.</p></div>
+ ${coinSummaryHtml(k)}`;
+}
+
 /* ---- Parent area (Guide, Progress & What to teach next, Profiles, Voice, Backup & Reset) ---- */
 function rParent(){
  const k=kid(),pt=U.parentTab;
- const tabs=[['guide','Guide'],['progress','Progress & next'],['profiles','Children'],['voice','Voice'],['backup','Backup & reset']];
+ const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['voice','Voice'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
  ${loadNoticeHtml()}${handAskHtml()}
  <div class="subnav" role="tablist" aria-label="Parent area sections">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${pt===t[0]}" class="${pt===t[0]?'on':''}" data-a="ptab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
@@ -1892,6 +2042,7 @@ function rParent(){
   <div class="panel"><h3>Saying clean sounds</h3><p>Keep consonant sounds short and clean—avoid adding an extra "uh" vowel at the end. For each sound, open <b>How to say it</b> to see mouth placement notes.</p></div>
   <div class="panel"><h3>A gentle note</h3><p>Many children start reading between 5 and 7. Every child is different. If you have ongoing worries, talk with their teacher or pediatrician.</p></div>`;
  }
+ if(pt==='coins')return head+rCoinsTab();
  if(pt==='profiles'){
   return `${head}<h2>Child profiles</h2>
   <div class="panel">${P.kids.map((c,i)=>`<div class="child-card ${i===P.cur?'cur':''}">
@@ -1926,6 +2077,7 @@ function rParent(){
    <div class="voice-tip"><b>Tip for natural voices:</b> Voices marked <b>★ Best</b> or <b>★ Enhanced</b> sound much clearer for phonics. On iPad/Mac: <i>Settings → Accessibility → Spoken Content → Voices → English</i>, download an Enhanced or Premium voice (such as Samantha Enhanced), then reload this page.</div>
    <p><label for="vrate"><b>Speed:</b> <span id="vr">${VS.rate}</span></label><br><input type="range" id="vrate" min="0.5" max="1.2" step="0.05" value="${VS.rate}" style="width:100%;height:40px"></p>
    <p><label><input type="checkbox" id="vauto" ${VS.auto?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Auto-speak new cards and game questions</label></p>
+   <p><label><input type="checkbox" id="vcoin" ${VS.coinSay?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Say coin messages aloud</label></p>
    <div class="row" style="justify-content:flex-start"><button type="button" class="big go" data-a="vtest">Test voice</button><button type="button" class="spk" data-a="stopsp">⏹ Stop</button></div>
    <p id="vmsg" class="note"></p>
   </div>`;
@@ -1978,6 +2130,7 @@ function rParent(){
   <h4 style="margin:12px 0 6px">Due for review (${due.length})</h4>
   ${due.length?due.map(it=>`<div class="next-item"><span>${esc(it.label)} <span class="streak-pill due">${esc(it.sub)}</span></span><button type="button" data-a="duego" data-key="${esc(it.key)}">Review</button></div>`).join(''):'<p class="note">No items overdue right now!</p>'}
  </div>
+ ${coinSummaryHtml(k)}
  <div class="panel"><h3>Sounds known: ${sk} of ${LETTERS.length}</h3>
   ${[1,2,3,4,5].map(g=>`<p class="note">${GROUPS[g]}</p><div class="grid mini">${LETTERS.filter(l=>l.grp===g).map(l=>{const st=streakDays(k,'sound:'+l.id);return `<div class="lcard ${known(l.id)?'known':''}"><span class="lg">${l.g}</span>${st?`<span class="note">${st}/4d</span>`:''}</div>`;}).join('')}</div>`).join('')}
  </div>
@@ -2001,7 +2154,7 @@ function rParent(){
 }
 
 /* ---- Render & focus preservation ---- */
-const PAGE_RENDERERS={day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
+const PAGE_RENDERERS={shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
 function focusSelectorOf(el){
  if(!el||el===document.body||el===document.documentElement)return '';
  if(el.id)return `#${el.id}`;
@@ -2120,7 +2273,7 @@ document.addEventListener('click',async e=>{
  case 'mconfirm':{const fn=MODAL&&MODAL.onConfirm;closeModal();if(fn)fn();break;}
  case 'gatecheck':{
   const v=+($('#gateIn')&&$('#gateIn').value);
-  if(v===U.gateAns){U.parentUnlocked=true;closeModal();navigate('parent');}
+  if(v===U.gateAns){if(U.gatePass)U.gatePass();}
   else{const m=$('#gatemsg');if(m)m.textContent='Not quite—try the sum again.';}
   break;
  }
@@ -2152,6 +2305,39 @@ document.addEventListener('click',async e=>{
  case 'sec':navigate(d.s,d.sub);break;
  case 'sub':navigate(d.s,d.sub);break;
  case 'gear':openParentGate();break;
+ case 'shop':navigate('shop');break;
+ case 'buy':{
+  const it=SHOP_ITEMS.find(x=>x.id===d.id),k=kid();
+  if(!it||k.owned.includes(it.id)||k.coins<it.price)break;
+  openConfirm({title:`Buy ${it.e}?`,message:`It costs ${it.price} coins. You have ${k.coins}.`,confirmLabel:'Buy',onConfirm:()=>{
+   if(!k.owned.includes(it.id)&&spendCoins(k,it.price,`Shop: ${it.e}`)){k.owned.push(it.id);save();go();toast(`${it.e} is yours!`);}
+  }});
+  break;
+ }
+ case 'useav':{const it=SHOP_ITEMS.find(x=>x.id===d.id),k=kid();if(it&&it.kind==='avatar'&&k.owned.includes(it.id)){k.av=it.e;save();go();}break;}
+ case 'redeem':{
+  if(U.section==='parent')redeemReward(d.id);
+  else if(P.rewards.some(r=>r.id===d.id&&kid().coins>=r.price))openParentGate(()=>redeemReward(d.id));
+  break;
+ }
+ case 'capsave':{const k=kid();k.coinCap=toInt($('#coinCap').value,0,COIN_CAP_MAX,k.coinCap);save();go();toast(`Daily limit: ${k.coinCap} coins`);break;}
+ case 'coinadd':case 'coinsub':{
+  const amt=toInt($('#coinAmt').value,0,1000,0),why=$('#coinWhy').value.trim().slice(0,60);
+  if(!amt||!why){toast('Enter a number of coins and a reason.',true);break;}
+  const n=changeCoins(kid(),a==='coinadd'?amt:-amt,`Parent: ${why}`,'parent');
+  go();toast(n?`${n>0?'Added':'Removed'} ${Math.abs(n)} coins`:'There are no coins to remove.',!n);break;
+ }
+ case 'rwadd':{
+  const added=normRewards([{id:'r'+Date.now().toString(36)+Math.floor(Math.random()*1000),name:$('#rwName').value,e:$('#rwEmoji').value.trim(),price:$('#rwPrice').value}]);
+  if(!added.length||!(+$('#rwPrice').value>=1)){toast('Enter a name and a price.',true);break;}
+  if(P.rewards.length>=30){toast('That is the most rewards you can have.',true);break;}
+  P.rewards.push(added[0]);save();go();break;
+ }
+ case 'rwdel':{
+  const r=P.rewards.find(x=>x.id===d.id);if(!r)break;
+  openConfirm({title:`Delete ${r.name}?`,message:'Coins already spent stay in the history.',confirmLabel:'Delete',danger:true,onConfirm:()=>{P.rewards=P.rewards.filter(x=>x.id!==r.id);save();go();}});
+  break;
+ }
  case 'ptab':U.parentTab=d.t;go();break;
  case 'parentlock':U.parentUnlocked=false;U.editingKid=-1;navigate('today');break;
  case 'kid':
@@ -2280,7 +2466,7 @@ document.addEventListener('click',async e=>{
   break;
  case 'trclear':trStopDemo();trBuildScene();go();break;
  case 'trnext':trAdvanceNext();break;
- case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);break;}
+ case 'trmarkdone':{const k=kid();k.tracing[TR.key]=(k.tracing[TR.key]||0)+1;recordPractice('trace:'+TR.key,'write');earnCoins('tracing',TR.key);const earned=awardStar('trace:'+TR.key);save();trChime('done');TR.done=true;trUpdateBannerDOM();cheer(`Nice writing! ${U.trSel}!`,earned);break;}
  /* numbers */
  case 'nmmode':stopSpeech();U.nmMode=d.v;U.nmLit={};U.nmTensLit=-1;if(d.v==='cmp'&&!U.nmCmp)newCmpRound();if(d.v==='cnt'&&!U.nmCnt)newCntRound();go();break;
  case 'nmsel':stopSpeech();U.nmSel=+d.n;U.nmLit={};go();autoSpeak(numCountParts(U.nmSel));break;
@@ -2305,7 +2491,7 @@ document.addEventListener('click',async e=>{
  case 'cmpans':{
   const c=U.nmCmp;if(!c||c.done)break;
   if(d.v===cmpAnswer(c.a,c.b)){
-   c.done=true;recordPractice(`cmp:${c.a}:${c.b}`,'play');const earned=awardStar(`cmp:${c.a}:${c.b}`);go();
+   c.done=true;recordPractice(`cmp:${c.a}:${c.b}`,'play');const earned=awardStar(`cmp:${c.a}:${c.b}`);earnCoins('mathRound',`cmp:${c.a}:${c.b}`);go();
    const hi=NUMBER_WORDS[Math.max(c.a,c.b)],lo=NUMBER_WORDS[Math.min(c.a,c.b)],Cap=w=>w[0].toUpperCase()+w.slice(1);
    cheer(c.a===c.b?`Yes! ${Cap(hi)} and ${lo} are the same!`:`Yes! ${Cap(hi)} is more than ${lo}. ${Cap(lo)} is fewer than ${hi}.`,earned);
   }
@@ -2314,7 +2500,7 @@ document.addEventListener('click',async e=>{
  }
  case 'cmpnew':newCmpRound();go();break;
  case 'cnttap':{const g=U.nmCnt;if(!g)break;const idx=+d.idx;if(!g.counted[idx]){const cnt=Object.keys(g.counted).length+1;g.counted[idx]=cnt;go();speak(NUMBER_WORDS[cnt]||String(cnt));}break;}
- case 'cntans':{const g=U.nmCnt;if(!g||g.done)break;const v=+d.v;g.pick=v;if(v===g.n){g.done=true;recordPractice(`cnt:${g.n}`,'play');const earned=awardStar(`cnt:${g.n}`);go();cheer(`Yes! There are ${NUMBER_WORDS[g.n]} ${g.nm}!`,earned);}else{go();gentle();}break;}
+ case 'cntans':{const g=U.nmCnt;if(!g||g.done)break;const v=+d.v;g.pick=v;if(v===g.n){g.done=true;recordPractice(`cnt:${g.n}`,'play');const earned=awardStar(`cnt:${g.n}`);earnCoins('mathRound',`cnt:${g.n}`);go();cheer(`Yes! There are ${NUMBER_WORDS[g.n]} ${g.nm}!`,earned);}else{go();gentle();}break;}
  case 'cntnew':newCntRound();go();break;
  /* math */
  case 'mathlv':stopSpeech();U.mathLv=+d.n;U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();autoSpeak([U.mathProb.spoken]);break;
@@ -2327,6 +2513,7 @@ document.addEventListener('click',async e=>{
    U.mathOk=true;kid().math['L'+U.mathLv]=(kid().math['L'+U.mathLv]||0)+1;
    recordPractice(`math:L${U.mathLv}:${p.kind}:${p.a}:${p.op}:${p.b}`,'play');
    const earned=awardStar(`math:L${U.mathLv}:${p.kind}:${p.a}:${p.op}:${p.b}`);
+   earnCoins('mathRound',`L${U.mathLv}:${p.kind}:${p.a}:${p.op}:${p.b}`);
    save();go();
    cheer(p.kind==='bond'?`${NUMBER_WORDS[p.p1]} and ${NUMBER_WORDS[p.p2]} make ${NUMBER_WORDS[p.whole]}!`:`${NUMBER_WORDS[p.a]} ${p.op==='+'?'plus':'take away'} ${NUMBER_WORDS[p.b]} equals ${NUMBER_WORDS[p.ans]}!`,earned);
   }else{go();gentle();}
@@ -2334,22 +2521,22 @@ document.addEventListener('click',async e=>{
  }
  case 'mathnext':stopSpeech();U.mathProb=newMathProb(U.mathLv);U.mathSel=null;U.mathOk=false;go();autoSpeak([U.mathProb.spoken]);break;
  /* read */
- case 'story':U.story=d.id;U.turn=false;Object.keys(U.storyOrder).forEach(k=>{if(k.startsWith(d.id+':'))delete U.storyOrder[k];});go({focusHeading:true});window.scrollTo(0,0);break;
+ case 'story':U.story=d.id;U.turn=false;U.sp=null;Object.keys(U.storyOrder).forEach(k=>{if(k.startsWith(d.id+':'))delete U.storyOrder[k];});go({focusHeading:true});window.scrollTo(0,0);break;
  case 'sback':stopSpeech();U.story=null;U.turn=false;go({focusHeading:true});break;
  case 'wchip':if(!U.turn){if(U.slow)speakSeq(slowParts(d.w));else speak(d.w);}break;
  case 'slowtog':U.slow=!U.slow;go();break;
  case 'readme':readToMe();break;
  case 'turnon':stopSpeech();U.turn=true;go();break;
  case 'turnoff':U.turn=false;go();break;
- case 'readit':{const k=kid();k.stories[U.story]=(k.stories[U.story]||0)+1;recordPractice('story:'+U.story,'read');const earned=awardStar('story:'+U.story);save();cheer('',earned);U.turn=false;go();break;}
- case 'qans':{const s=STORIES.find(x=>x.id===U.story),a2=s.q[+d.q].a[+d.i];if(a2[2]){el.classList.add('ok');cheer(a2[1],false);}else{el.classList.add('soft');gentle();}break;}
+ case 'readit':{const k=kid();k.stories[U.story]=(k.stories[U.story]||0)+1;recordPractice('story:'+U.story,'read');const earned=awardStar('story:'+U.story);save();cheer('',earned);U.turn=false;storyProgress(U.story).read=true;checkStoryDone(U.story);go();break;}
+ case 'qans':{const s=STORIES.find(x=>x.id===U.story),a2=s.q[+d.q].a[+d.i];if(a2[2]){el.classList.add('ok');cheer(a2[1],false);storyProgress(s.id).right[+d.q]=true;checkStoryDone(s.id);}else{el.classList.add('soft');gentle();}break;}
  /* games */
  case 'game':U.G=null;startGame(d.k);break;
  case 'gsay':if(U.G)speakSeq(U.G.say);break;
  case 'gnext':startGame(U.gm);break;
  case 'gans':{
   const G=U.G;if(G.done)break;const c=G.choices[+d.i];
-  if(c.ok){G.state[+d.i]='ok';G.done=true;G.score++;recordPractice(`game:${G.kind}`,'play');const earned=G.score%5===0?awardStar(`game:${G.kind}:${G.score}`):false;go();cheer(G.after.join(' '),earned);}
+  if(c.ok){G.state[+d.i]='ok';G.done=true;G.score++;recordPractice(`game:${G.kind}`,'play');const earned=G.score%5===0?awardStar(`game:${G.kind}:${G.score}`):false;go();cheer(G.after.join(' '),earned);earnCoins('gameRound',G.kind+':'+G.key);}
   else{G.state[+d.i]='soft';go();gentle();}
   break;
  }
@@ -2391,6 +2578,7 @@ document.addEventListener('input',e=>{
  if(t.id==='ekName'&&U.editingKid>=0&&P.kids[U.editingKid]){P.kids[U.editingKid].name=t.value.slice(0,20)||'Child';save();hdr();}
  if(t.id==='vrate'){VS.rate=+t.value;const vr=$('#vr');if(vr)vr.textContent=VS.rate;saveVS();}
  if(t.id==='vauto'){VS.auto=t.checked;saveVS();}
+ if(t.id==='vcoin'){VS.coinSay=t.checked;saveVS();}
  if(t.id==='btvol')setLullVol(+t.value);
  if(t.id==='btdimr')setDim(+t.value);
 });

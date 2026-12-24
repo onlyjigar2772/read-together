@@ -12,6 +12,7 @@ const ASSETS = [
   './data/stories.js',
   './data/daytime.js',
   './data/math.js',
+  './data/coins.js',
   './data/tracing.js'
 ];
 

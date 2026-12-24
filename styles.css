@@ -244,6 +244,15 @@ ul{padding-left:1.3em}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.toast{opacity:1}}
 
+/* ---- Coins ---- */
+.kids button.coins{font-weight:700;background:#fff3bf;border-color:var(--c2)}
+.coin-pop{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff3bf;border:5px solid var(--c2);border-radius:30px;padding:12px 24px;font-size:1.3rem;font-weight:800;z-index:121;pointer-events:none;max-width:92vw;text-align:center;animation:coinpop .5s ease both}
+@keyframes coinpop{0%{transform:translate(-50%,40px) scale(.6);opacity:0}70%{transform:translate(-50%,-6px) scale(1.06);opacity:1}100%{transform:translate(-50%,0) scale(1)}}
+.stickers{font-size:2.4rem;margin:0}
+.coin-log{list-style:none;padding:0;margin:6px 0;font-size:.95rem}
+.coin-log li{padding:4px 0;border-bottom:2px solid var(--line)}
+button:disabled{opacity:.55;cursor:default}
+
 /* ---- Progress detail ---- */
 .pchips{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:6px 0;padding:0}
 .pchip{padding:4px 12px;border:3px solid var(--line);border-radius:30px;background:#fff;font-weight:700;font-size:.95rem}

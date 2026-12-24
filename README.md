@@ -30,6 +30,25 @@ Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhos
 3. Choose **Add to Home Screen**, then tap **Add**.
 4. Open the app once while online so `sw.js` caches all files for offline use.
 
+## Coins and the shop
+
+Stars reward single items. **Coins reward finishing something.** The rules live in [data/coins.js](data/coins.js).
+
+| Finish | Coins |
+| --- | --- |
+| A Today step | 1 |
+| All four Today steps in a day (bonus) | 3 |
+| A Read sentences story and all its questions | 2 |
+| A daytime or bedtime story (read to the end, or marked read) | 2 |
+| A game round | 1 |
+| A tracing item | 1 |
+| A maths round | 1 |
+
+- The same item pays once per day. Each child can earn up to 20 coins a day; change this in the Parent area.
+- Tap the coin counter in the header to open the **Coin shop**: stickers and new pictures cost 5 to 15 coins.
+- Parents can add **real rewards** (name, emoji, price). Redeeming one asks the parent check every time. Parents can also add or remove coins with a reason. The balance never goes below zero.
+- Coins, purchases, rewards and history are part of the backup file.
+
 ## Sections
 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
@@ -51,6 +70,7 @@ Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhos
 | `data/vocab.js` | Vocabulary themes and greetings |
 | `data/stories.js` | Decodable stories, quiz questions, bedtime stories, lullabies, parent guide |
 | `data/daytime.js` | Daytime stories and their talk-about-it questions |
+| `data/coins.js` | Coin earning rules and shop items |
 | `data/math.js` | Number words, tens, comparison emojis, maths stories, level descriptions |
 | `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
 | `manifest.json` | Web App Manifest for home-screen install |
