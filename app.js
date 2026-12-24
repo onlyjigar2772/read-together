@@ -400,59 +400,52 @@ function letterPhrasePlain(g,word,pos){
  return `${g} is for ${word}`;
 }
 
-/* ---- Gentle offline Web Audio chimes for tracing ---- */
+/* ---- One shared Web Audio context for chimes and lullabies ---- */
 let ACTX=null;
-function unlockAudio(){
+function ensureAudio(){
  try{
   const AC=window.AudioContext||window.webkitAudioContext;
-  if(AC){
-   if(!ACTX)ACTX=new AC();
-   if(ACTX.state==='suspended')ACTX.resume().catch(()=>{});
-  }
- }catch(e){}
- try{ensureAudio();}catch(e){}
+  if(!AC)return null;
+  if(!ACTX)ACTX=new AC();
+  if(ACTX.state==='suspended')ACTX.resume().catch(()=>{});
+ }catch(e){return null;}
+ return ACTX;
+}
+const unlockAudio=ensureAudio; // iOS allows audio only after a tap
+/* Every sound in the app is one of these: a single soft note */
+function tone(dest,freq,start,dur,vol,opt){
+ const o=opt||{},attack=o.attack||0.02,end=start+Math.max(dur,attack+(o.release||0));
+ const osc=ACTX.createOscillator(),g=ACTX.createGain();
+ osc.type=o.type||'sine';osc.frequency.setValueAtTime(freq,start);
+ g.gain.setValueAtTime(0.0001,start);
+ g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),start+attack);
+ g.gain.exponentialRampToValueAtTime(0.0001,end);
+ if(o.cutoff){const f=ACTX.createBiquadFilter();f.type='lowpass';f.frequency.value=o.cutoff;osc.connect(f);f.connect(g);}
+ else osc.connect(g);
+ g.connect(dest);osc.start(start);osc.stop(end+0.1);
 }
 function trChime(kind,stepIdx){
  try{
   if(!ACTX)return;
   if(ACTX.state==='suspended')ACTX.resume();
-  const now=ACTX.currentTime;
-  const playT=(freq,start,dur,vol)=>{
-   const o=ACTX.createOscillator(),g=ACTX.createGain();
-   o.type='sine';o.frequency.setValueAtTime(freq,start);
-   g.gain.setValueAtTime(0.001,start);
-   g.gain.exponentialRampToValueAtTime(vol,start+0.02);
-   g.gain.exponentialRampToValueAtTime(0.001,start+dur);
-   o.connect(g);g.connect(ACTX.destination);
-   o.start(start);o.stop(start+dur+0.02);
-  };
-  if(kind==='stroke'){playT(523.25+((stepIdx||0)%5)*58,now,0.18,0.11);}
-  else if(kind==='letter'){playT(523.25,now,0.16,0.11);playT(659.25,now+0.11,0.22,0.11);}
-  else if(kind==='done'){playT(523.25,now,0.16,0.12);playT(659.25,now+0.11,0.16,0.12);playT(783.99,now+0.22,0.32,0.13);}
-  else if(kind==='nudge'){playT(260,now,0.12,0.06);}
+  const now=ACTX.currentTime,note=(f,at,dur,vol)=>tone(ACTX.destination,f,now+at,dur,vol);
+  if(kind==='stroke'){note(523.25+((stepIdx||0)%5)*58,0,0.18,0.11);}
+  else if(kind==='letter'){note(523.25,0,0.16,0.11);note(659.25,0.11,0.22,0.11);}
+  else if(kind==='done'){note(523.25,0,0.16,0.12);note(659.25,0.11,0.16,0.12);note(783.99,0.22,0.32,0.13);}
+  else if(kind==='nudge'){note(260,0,0.12,0.06);}
  }catch(e){}
 }
 
 /* ---- Offline Web Audio lullaby synthesizer ---- */
-const ACtx=window.AudioContext||window.webkitAudioContext;
-let LULL={ctx:null,master:null,timer:null,track:'off',vol:0.35,step:0,sleepEnd:0,sleepTick:null,sleepMins:0,fadeTimer:null};
-function ensureAudio(){
- if(!ACtx)return null;
- if(!LULL.ctx){LULL.ctx=new ACtx();LULL.master=LULL.ctx.createGain();LULL.master.gain.value=LULL.vol;LULL.master.connect(LULL.ctx.destination);}
- if(LULL.ctx.state==='suspended')LULL.ctx.resume().catch(()=>{});
- return LULL.ctx;
+let LULL={master:null,timer:null,track:'off',vol:0.35,step:0,sleepEnd:0,sleepTick:null,sleepMins:0,fadeTimer:null};
+function lullOutput(){
+ const ctx=ensureAudio();if(!ctx)return null;
+ if(!LULL.master){LULL.master=ctx.createGain();LULL.master.gain.value=LULL.vol;LULL.master.connect(ctx.destination);}
+ return ctx;
 }
-function playTone(freq,dur,type,gainVal,attack,release,cutoff){
- const ctx=LULL.ctx;if(!ctx||!LULL.master)return;
- const now=ctx.currentTime;
- const osc=ctx.createOscillator(),g=ctx.createGain();
- osc.type=type||'sine';osc.frequency.setValueAtTime(freq,now);
- g.gain.setValueAtTime(0.0001,now);
- g.gain.exponentialRampToValueAtTime(Math.max(0.0002,gainVal||0.18),now+(attack||0.04));
- g.gain.exponentialRampToValueAtTime(0.0001,now+Math.max(dur,(attack||0.04)+(release||0.4)));
- if(cutoff){const flt=ctx.createBiquadFilter();flt.type='lowpass';flt.frequency.value=cutoff;osc.connect(flt);flt.connect(g);}
- else{osc.connect(g);}
- g.connect(LULL.master);osc.start(now);osc.stop(now+dur+0.12);
+function lullNote(freq,dur,type,vol,attack,release,cutoff){
+ if(!ACTX||!LULL.master)return;
+ tone(LULL.master,freq,ACTX.currentTime,dur,vol,{type,attack,release,cutoff});
 }
 function stopLullaby(){
  if(LULL.timer){clearInterval(LULL.timer);LULL.timer=null;}
@@ -461,25 +454,25 @@ function stopLullaby(){
 }
 function startLullaby(track){
  stopLullaby();LULL.track=track;if(track==='off')return;
- const ctx=ensureAudio();if(!ctx)return;
+ const ctx=lullOutput();if(!ctx)return;
  LULL.master.gain.cancelScheduledValues(ctx.currentTime);
  LULL.master.gain.setValueAtTime(LULL.vol,ctx.currentTime);
  LULL.step=0;
  if(track==='twinkle'){
   const notes=[261.63,261.63,392,392,440,440,392,0,349.23,349.23,329.63,329.63,293.66,293.66,261.63,0];
-  const tick=()=>{const f=notes[LULL.step%notes.length];if(f){playTone(f,1.5,'sine',0.2,0.03,1.2,1800);playTone(f*2,0.9,'triangle',0.06,0.02,0.7,2400);}LULL.step++;};
+  const tick=()=>{const f=notes[LULL.step%notes.length];if(f){lullNote(f,1.5,'sine',0.2,0.03,1.2,1800);lullNote(f*2,0.9,'triangle',0.06,0.02,0.7,2400);}LULL.step++;};
   tick();LULL.timer=setInterval(tick,950);
  }else if(track==='cradle'){
   const notes=[196,246.94,293.66,246.94,220,261.63,329.63,261.63];
-  const tick=()=>{const f=notes[LULL.step%notes.length];playTone(f,2.6,'sine',0.22,0.45,1.7,700);if(LULL.step%4===0)playTone(f/2,3.4,'sine',0.16,0.6,2.1,420);LULL.step++;};
+  const tick=()=>{const f=notes[LULL.step%notes.length];lullNote(f,2.6,'sine',0.22,0.45,1.7,700);if(LULL.step%4===0)lullNote(f/2,3.4,'sine',0.16,0.6,2.1,420);LULL.step++;};
   tick();LULL.timer=setInterval(tick,1650);
  }else if(track==='starlight'){
   const chords=[[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,349.23]];
-  const tick=()=>{const ch=chords[LULL.step%chords.length];ch.forEach((f,i)=>playTone(f,5.2,i===0?'sine':'triangle',0.09,1.2,3.2,850));LULL.step++;};
+  const tick=()=>{const ch=chords[LULL.step%chords.length];ch.forEach((f,i)=>lullNote(f,5.2,i===0?'sine':'triangle',0.09,1.2,3.2,850));LULL.step++;};
   tick();LULL.timer=setInterval(tick,4800);
  }
 }
-function setLullVol(v){LULL.vol=Math.max(0,Math.min(1,v));if(LULL.ctx&&LULL.master)LULL.master.gain.setTargetAtTime(LULL.vol,LULL.ctx.currentTime,0.08);}
+function setLullVol(v){LULL.vol=Math.max(0,Math.min(1,v));if(ACTX&&LULL.master)LULL.master.gain.setTargetAtTime(LULL.vol,ACTX.currentTime,0.08);}
 function clearSleepTimer(){if(LULL.sleepTick){clearInterval(LULL.sleepTick);LULL.sleepTick=null;}LULL.sleepEnd=0;LULL.sleepMins=0;}
 function setSleepTimer(mins){
  clearSleepTimer();LULL.sleepMins=mins;if(!mins)return;
@@ -488,9 +481,9 @@ function setSleepTimer(mins){
   const rem=LULL.sleepEnd-Date.now(),el=$('#bt-tdisp');
   if(rem<=0){
    clearSleepTimer();stopSpeech();
-   if(LULL.ctx&&LULL.master){
-    LULL.master.gain.cancelScheduledValues(LULL.ctx.currentTime);
-    LULL.master.gain.setTargetAtTime(0.0001,LULL.ctx.currentTime,1.2);
+   if(ACTX&&LULL.master){
+    LULL.master.gain.cancelScheduledValues(ACTX.currentTime);
+    LULL.master.gain.setTargetAtTime(0.0001,ACTX.currentTime,1.2);
     LULL.fadeTimer=setTimeout(()=>{stopLullaby();if(U.section==='bedtime')go();},4200);
    }else{stopLullaby();}
    if(el)el.textContent='Sweet dreams';return;
@@ -1824,6 +1817,11 @@ function handAskHtml(){
   <div class="row" style="justify-content:flex-start"><button type="button" data-a="defhand" data-i="${i}" data-v="left">✋ Left hand</button><button type="button" data-a="defhand" data-i="${i}" data-v="right">🤚 Right hand</button></div></div>`).join('');
 }
 
+/* One chip per item: [label, done, optional count text] */
+function chipList(items){
+ return `<ul class="pchips">${items.map(([label,done,extra])=>`<li class="pchip${done?' done':''}">${esc(label)}${extra?' '+esc(extra):''}${done?'<span class="sr-only"> done</span>':''}</li>`).join('')}</ul>`;
+}
+
 /* ---- Parent area (Guide, Progress & What to teach next, Profiles, Voice, Backup & Reset) ---- */
 function rParent(){
  const k=kid(),pt=U.parentTab;
@@ -1927,13 +1925,23 @@ function rParent(){
   ${due.length?due.map(it=>`<div class="next-item"><span>${esc(it.label)} <span class="streak-pill due">${esc(it.sub)}</span></span><button type="button" data-a="duego" data-key="${esc(it.key)}">Review</button></div>`).join(''):'<p class="note">No items overdue right now!</p>'}
  </div>
  <div class="panel"><h3>Sounds known: ${sk} of ${LETTERS.length}</h3>
-  ${[1,2,3,4,5].map(g=>`<p class="note">${GROUPS[g]}</p><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(70px,1fr))">${LETTERS.filter(l=>l.grp===g).map(l=>{const st=streakDays(k,'sound:'+l.id);return `<div class="lcard ${known(l.id)?'known':''}" style="min-height:70px;border:3px solid var(--line);border-radius:18px"><span class="lg" style="font-size:2rem">${l.g}</span>${st?`<span class="note" style="font-size:.75rem">${st}/4d</span>`:''}</div>`;}).join('')}</div>`).join('')}
+  ${[1,2,3,4,5].map(g=>`<p class="note">${GROUPS[g]}</p><div class="grid mini">${LETTERS.filter(l=>l.grp===g).map(l=>{const st=streakDays(k,'sound:'+l.id);return `<div class="lcard ${known(l.id)?'known':''}"><span class="lg">${l.g}</span>${st?`<span class="note">${st}/4d</span>`:''}</div>`;}).join('')}</div>`).join('')}
  </div>
- <div class="panel"><h3>Word families: ${fFound} of ${fTotal} real words</h3><p class="note">${FAMS.map(f=>{const real=f.real.split(' '),n=(k.found[f.e]||[]).filter(c=>real.includes(c)).length;return `<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${n===real.length?'var(--good)':'var(--line)'};background:${n===real.length?'#d3f9d8':'#fff'}">-${f.e}: ${n}/${real.length}</span>`;}).join('')}</p></div>
- <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3><p>${TRICKY.map(t=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.tricky[t.w]==='k'?'var(--good)':'var(--line)'};background:${k.tricky[t.w]==='k'?'#d3f9d8':'#fff'}">${t.w}</span>`).join('')}</p></div>
- <div class="panel"><h3>Greetings: ${gr} of ${GREETINGS.length} · Bedtime: ${bt} of ${BEDTIME.length} · Stories: ${sr} of ${STORIES.length}</h3><p>${STORIES.map(s=>`<span class="chip" style="display:inline-block;margin:2px;border:3px solid ${k.stories[s.id]?'var(--good)':'var(--line)'}">${s.e} ${esc(s.t)}</span>`).join('')}</p></div>
- <div class="panel"><h3>Tracing (${handLabel(k.hand)}): ${upDone+loDone+swDone+numTrDone} of ${TRACE_TOTAL}</h3><p class="note">Uppercase: ${upDone}/26 · Lowercase: ${loDone}/26 · Sight words: ${swDone}/${SIGHT_ALL.length} · Numbers: ${numTrDone}/${NUM_TRACE_ALL.length}</p></div>
- <div class="panel"><h3>Numbers &amp; Maths</h3><p class="note">Counting (0–20): ${nmCDone}/21 · Count by 10s: ${nmTDone}/10 · Add &amp; Subtract solved: ${mathSolved}</p></div>
+ <div class="panel"><h3>Word families: ${fFound} of ${fTotal} real words</h3>${chipList(FAMS.map(f=>{const real=f.real.split(' '),n=(k.found[f.e]||[]).filter(c=>real.includes(c)).length;return [`-${f.e}`,n===real.length,`${n}/${real.length}`];}))}</div>
+ <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3>${chipList(TRICKY.map(t=>[t.w,k.tricky[t.w]==='k']))}
+  <h3>Common words known: ${COMMON.filter(t=>k.tricky[t.w]==='k').length} of ${COMMON.length}</h3>${chipList(COMMON.map(t=>[t.w,k.tricky[t.w]==='k']))}</div>
+ <div class="panel"><h3>Stories read: ${sr} of ${STORIES.length}</h3>${chipList(STORIES.map(x=>[`${x.e} ${x.t}`,k.stories[x.id]]))}</div>
+ <div class="panel"><h3>Greetings practised: ${gr} of ${GREETINGS.length}</h3>${chipList(GREETINGS.map(x=>[`${x.e} ${x.phrase}`,k.greetings[x.id]]))}</div>
+ <div class="panel"><h3>Bedtime stories read: ${bt} of ${BEDTIME.length}</h3>${chipList(BEDTIME.map(x=>[`${x.e} ${x.t}`,k.bedtime[x.id]]))}</div>
+ <div class="panel"><h3>Tracing (${handLabel(k.hand)}): ${upDone+loDone+swDone+numTrDone} of ${TRACE_TOTAL}</h3>
+  <p class="note">Uppercase: ${upDone}/26</p>${chipList(upList.map(c=>[c,k.tracing['U:'+c]]))}
+  <p class="note">Lowercase: ${loDone}/26</p>${chipList(loList.map(c=>[c,k.tracing['L:'+c]]))}
+  <p class="note">Sight words: ${swDone}/${SIGHT_ALL.length}</p>${chipList(SIGHT_ALL.map(x=>[x.w,k.tracing['W:'+x.w]]))}
+  <p class="note">Numbers: ${numTrDone}/${NUM_TRACE_ALL.length}</p>${chipList(NUM_TRACE_ALL.map(x=>[x.w,k.tracing['N:'+x.w]]))}</div>
+ <div class="panel"><h3>Numbers &amp; Maths</h3>
+  <p class="note">Counting (0–20): ${nmCDone}/21</p>${chipList(Array.from({length:21},(_,i)=>[String(i),k.numbers['c:'+i]]))}
+  <p class="note">Count by 10s: ${nmTDone}/10</p>${chipList(TENS_DATA.map(x=>[String(x.v),k.numbers['t:'+x.v]]))}
+  <p class="note">Add &amp; Subtract solved: ${mathSolved}</p>${chipList([1,2,3,4,5].map(lv=>{const n=k.math['L'+lv]||0,goal=MATH_LV_INFO[lv].goal;return [`Level ${lv}`,n>=goal,`${n}/${goal}`];}))}</div>
  <div class="panel"><h3>Star chart: ${k.stars} stars</h3><p class="note">Limited to 1 star per item per day to keep progress meaningful.</p><div>${Array.from({length:Math.max(30,Math.ceil(k.stars/10)*10)},(_,i)=>`<span class="star ${i<k.stars?'on':''}" aria-hidden="true">⭐</span>`).join('')}</div><h3>Stickers</h3><div style="font-size:2.4rem">${Math.floor(k.stars/3)?STK.slice(0,Math.min(STK.length,Math.floor(k.stars/3))).join(' '):'<span class="note">Every 3 stars earns a sticker.</span>'}</div></div>`;
 }
 
