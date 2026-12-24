@@ -1,1 +1,62 @@
-# read-together
+# Read Together
+
+A calm, parent-led early-reading, writing, maths, and bedtime stories web app. It has **no build step**, no accounts, and no tracking.
+
+## How to use it
+
+- **GitHub Pages (recommended for iPad):** Open the published HTTPS URL in Safari.
+- **Local file:** Open [index.html](index.html) directly in a browser. Because all data files load as classic `<script>` tags (not ES modules or `fetch`), it works over `file://` as well as HTTPS.
+
+## Back up your progress first
+
+Progress is stored only in your browser's `localStorage` on each device.
+
+> **Safari note:** Safari may delete stored site data after **7 days without a visit** (documented Safari Intelligent Tracking Prevention behaviour). Take a backup before major updates and periodically on every device you use.
+
+To back up:
+1. Tap the **⚙️ gear icon** in the top bar.
+2. Solve the simple parent check sum (or press and hold the unlock button).
+3. Under **Backup & restore**, tap **Download dated backup file** (saves `read-together-backup-YYYY-MM-DD.json`).
+4. To restore later, pick the file (or paste backup text), check the **preview**, and confirm **Restore this backup**. The previous save is kept safely so you can undo the last restore.
+
+## Install on an iPad home screen (offline)
+
+Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhost`** (such as GitHub Pages), not when opened as a local `file://` file.
+
+1. Open the GitHub Pages URL in **Safari** on the iPad.
+2. Tap the **Share** button (square with an arrow pointing up).
+3. Choose **Add to Home Screen**, then tap **Add**.
+4. Open the app once while online so `sw.js` caches all files for offline use.
+
+## Sections
+
+- **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
+- **Reading:** Letter sounds, Blend it, Word families, Tricky words, Read sentences, and Reading games.
+- **Words & talk:** Words and meanings, Greetings.
+- **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts).
+- **Maths:** Numbers & counting (0–20, count by 10s, compare, count game) and Add & subtract within 10.
+- **Bedtime:** Slow, gentle bedtime stories with optional lullabies, sleep timer, and dimmer.
+- **Parent area (⚙️):** Parent guide (read aloud sentence by sentence), Progress & "What to teach next", Child profiles, Voice settings, Backup/restore, and Reset.
+
+## File structure
+
+| Path | Purpose |
+| --- | --- |
+| `index.html` | Slim app shell loading styles, data files, and `app.js` |
+| `styles.css` | All styling, WCAG AA-compliant palette, responsive layouts |
+| `app.js` | App state, safe v2 saves, review tracking, routing, UI, speech, tracing canvas |
+| `data/phonics.js` | Letter groups, sound guides, blending words, word families, tricky words |
+| `data/vocab.js` | Vocabulary themes and greetings |
+| `data/stories.js` | Decodable stories, quiz questions, bedtime stories, lullabies, parent guide |
+| `data/math.js` | Number words, tens, comparison emojis, maths stories, level descriptions |
+| `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
+| `manifest.json` | Web App Manifest for home-screen install |
+| `icon.svg` | App icon |
+| `sw.js` | Cache-first service worker for offline use over HTTPS |
+
+## Keyboard & screen-reader notes
+
+- Press-through focus is preserved when tapping controls inside a page, and moves to the section heading when switching pages.
+- A **Skip to content** link and live status region (`aria-live="polite"`) are included.
+- Tab colors meet WCAG AA contrast (≥ 4.5:1) against white text.
+- Parent area gate supports keyboard and VoiceOver via a simple addition sum.

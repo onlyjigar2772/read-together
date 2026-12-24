@@ -1,0 +1,18 @@
+{
+  "name": "Read Together",
+  "short_name": "ReadTogether",
+  "description": "A calm, parent-led phonics, reading, writing, maths, and bedtime stories app.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff8ec",
+  "theme_color": "#217534",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
