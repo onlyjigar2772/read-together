@@ -2,6 +2,8 @@
 
 A calm, parent-led early-reading, writing, maths, and story-time web app. It has **no build step**, no accounts, and no tracking.
 
+https://onlyjigar2772.github.io/read-together/
+
 ## Privacy
 
 Nothing leaves the device unless **Interactive reading** is turned on. That switch is off by default and sits in the Parent area. When it is on, the child's voice is sent to the browser maker's speech service (Google for Chrome, Apple for Safari) to turn it into text. The app itself stores no audio. It saves only counts (sentences and words read, and check-mode answers).
