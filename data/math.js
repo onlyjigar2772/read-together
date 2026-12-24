@@ -8,7 +8,8 @@ const TENS_DATA=[
  {v:70,w:'seventy',tens:7},{v:80,w:'eighty',tens:8},{v:90,w:'ninety',tens:9},
  {v:100,w:'one hundred',tens:10}
 ];
-const CMP_EMOJIS=[['🍎','apples'],['🦆','ducks'],['⭐','stars'],['🐸','frogs'],['🍓','berries'],['🎈','balloons'],['🍪','cookies'],['🐟','fish'],['🌸','flowers'],['🐞','bugs']];
+/* [emoji, one, many] */
+const CMP_EMOJIS=[['🍎','apple','apples'],['🦆','duck','ducks'],['⭐','star','stars'],['🐸','frog','frogs'],['🍓','berry','berries'],['🎈','balloon','balloons'],['🍪','cookie','cookies'],['🐟','fish','fish'],['🌸','flower','flowers'],['🐞','bug','bugs']];
 /* Level 5 story problems strictly within 10 */
 const MATH_STORIES=[
  {id:'s1',op:'+',a:2,b:1,e:'🍎',t:'{name} has 2 apples. Mom gives 1 more apple. How many apples altogether?'},

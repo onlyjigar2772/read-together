@@ -85,6 +85,7 @@ h3{margin:.6em 0 .3em}
 .wchip{font-size:inherit;font-weight:inherit;min-height:64px;padding:2px 12px;margin:2px;background:#fff;border-radius:16px}
 .wchip.hl{background:#ffd43b;border-color:var(--c1)}
 .punct{margin-left:-4px}
+.punct.lead{margin:0 -4px 0 0}
 .ans{font-size:3rem;min-width:90px;min-height:90px}
 .ans.ok{background:#d3f9d8;border-color:var(--good)}
 .ans.soft{background:#fff4e6}

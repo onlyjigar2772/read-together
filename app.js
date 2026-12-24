@@ -246,7 +246,7 @@ function awardStar(itemKey){
 }
 function itemLabel(itemKey){
  if(itemKey.startsWith('sound:')){const id=itemKey.slice(6);const l=LBY[id];return l?`Sound "${l.g}" (${l.word})`:itemKey;}
- if(itemKey.startsWith('tricky:'))return `Tricky "${itemKey.slice(7)}"`;
+ if(itemKey.startsWith('tricky:')){const w=itemKey.slice(7);return `${COMMON.some(x=>x.w===w)?'Common word':'Tricky'} "${w}"`;}
  if(itemKey.startsWith('story:')){const s=STORIES.find(x=>x.id===itemKey.slice(6));return s?`Story "${s.t}"`:itemKey;}
  if(itemKey.startsWith('greet:')){const g=GBY[itemKey.slice(6)];return g?`Greeting "${g.phrase}"`:itemKey;}
  if(itemKey.startsWith('bed:')){const b=BTBY[itemKey.slice(4)];return b?`Bedtime "${b.t}"`:itemKey;}
@@ -270,7 +270,7 @@ function dueItems(k){
   }
  });
  // 2. Tricky words marked known or practice again
- TRICKY.forEach(t=>{
+ SIGHT_DECK.forEach(t=>{
   const status=k.tricky[t.w];
   if(!status)return;
   const key='tricky:'+t.w;
@@ -279,7 +279,7 @@ function dueItems(k){
   const gap=h&&h.last?daysBetween(h.last,td):1;
   const needGap=status==='a'?0:(st>=4?7:1);
   if(gap>=needGap&&(!h||h.last!==td||status==='a')){
-   out.push({key,label:`Tricky "${t.w}"`,sub:status==='a'?'Practice again':(st?`${st}/4 day streak`:'Due for review'),section:'reading',subTab:'tricky',action:{type:'tricky',lv:t.lv,w:t.w},gap,st});
+   out.push({key,label:`${t.common?'Common word':'Tricky'} "${t.w}"`,sub:status==='a'?'Practice again':(st?`${st}/4 day streak`:'Due for review'),section:'reading',subTab:'tricky',action:{type:'tricky',lv:t.lv,w:t.w},gap,st});
   }
  });
  return out.sort((a,b)=>(b.gap-a.gap)||(a.st-b.st)).slice(0,8);
@@ -930,14 +930,15 @@ function famResHtml(r){
  <div class="row"><button type="button" class="spk" data-a="say" data-t="${w}" aria-label="Hear ${w}">🔊</button><button type="button" class="spk" data-a="slow" data-w="${w}" aria-label="Say ${w} slowly">🐢 slowly</button></div>`;
 }
 
-function deck(){return TRICKY.filter(t=>U.tl===0||t.lv===U.tl);}
+function deck(){return U.tl===0?TRICKY:SIGHT_DECK.filter(t=>t.lv===U.tl);}
 function rTricky(){
  const k=kid(),d=deck();if(U.ti>=d.length)U.ti=0;if(U.ti<0)U.ti=d.length-1;
  const t=d[U.ti],st=k.tricky[t.w],strk=streakDays(k,'tricky:'+t.w);
- const kn=TRICKY.filter(x=>k.tricky[x.w]==='k').length;
+ const all=U.tl===6?COMMON:TRICKY,kn=all.filter(x=>k.tricky[x.w]==='k').length;
  return `<h2>Tricky words</h2>${tip('tricky')}
- <div class="chips" role="group" aria-label="Levels"><button type="button" class="chip ${U.tl===0?'on':''}" data-a="tl" data-n="0">All</button>${[1,2,3,4,5].map(n=>`<button type="button" class="chip ${U.tl===n?'on':''}" data-a="tl" data-n="${n}">Level ${n}</button>`).join('')}</div>
- <p class="note">Known: ${kn} of ${TRICKY.length}. Card ${U.ti+1} of ${d.length}. ${strk?`Streak: <b>${strk} day${strk===1?'':'s'}</b>. `:''}Swipe left or right, or use the arrows.</p>
+ <div class="chips" role="group" aria-label="Levels"><button type="button" class="chip ${U.tl===0?'on':''}" data-a="tl" data-n="0">All</button>${[1,2,3,4,5].map(n=>`<button type="button" class="chip ${U.tl===n?'on':''}" data-a="tl" data-n="${n}">Level ${n}</button>`).join('')}<button type="button" class="chip ${U.tl===6?'on':''}" data-a="tl" data-n="6">Common words</button></div>
+ ${U.tl===6?'<p class="note"><b>Common words (you can sound these out).</b> They come up often, so practise them until they are quick.</p>':''}
+ <p class="note">Known: ${kn} of ${all.length}. Card ${U.ti+1} of ${d.length}. ${strk?`Streak: <b>${strk} day${strk===1?'':'s'}</b>. `:''}Swipe left or right, or use the arrows.</p>
  <div class="flash ${st==='k'?'k':''}" id="flash" data-a="sayword" data-w="${t.w}" role="button" tabindex="0" aria-label="${t.w}. Tap to hear.">${t.w}</div>
  <div class="row"><button type="button" data-a="tprev" aria-label="Previous word">◀</button>${spk(t.w,'Hear the word')}<button type="button" class="spk" data-a="slow" data-w="${t.w}" aria-label="Say slowly">🐢 slowly</button><button type="button" data-a="tnext" aria-label="Next word">▶</button></div>
  <div class="row"><button type="button" class="big go" data-a="tknow">I know it</button><button type="button" class="big alt" data-a="tagain">Practice again</button></div>
@@ -956,7 +957,7 @@ function rRead(){
  if(!U.story)return `<h2>Read sentences</h2>${tip('read')}`+[1,2,3,4,5].map(lv=>`<h3>Level ${lv} <span class="note">${LEVEL_NOTE[lv]}</span></h3><div class="grid">${STORIES.filter(s=>s.lv===lv).map(s=>`<button type="button" class="vcard" data-a="story" data-id="${s.id}"><span class="ve" aria-hidden="true">${s.e}</span><span class="vw">${esc(s.t)}</span><span>${'⭐'.repeat(Math.min(3,kid().stories[s.id]||0))}</span></button>`).join('')}</div>`).join('');
  const s=STORIES.find(x=>x.id===U.story);
  let n=0;
- const sents=s.s.map(line=>`<p class="sent">${line.split(' ').map(tok=>{const m=tok.match(/^(.*?)([.,!?]*)$/);const w=cleanW(m[1]);const html=`<button type="button" class="wchip" data-a="wchip" data-w="${esc(w)}" data-n="${n}" id="wc${n}" aria-label="${esc(m[1])}">${esc(m[1])}</button><span class="punct">${esc(m[2])}</span>`;n++;return html;}).join(' ')}</p>`).join('');
+ const sents=s.s.map(line=>`<p class="sent">${line.split(' ').map(tok=>{const m=tok.match(/^(["“]*)(.*?)([.,!?"”]*)$/);const w=cleanW(m[2]);const html=`${m[1]?`<span class="punct lead">${esc(m[1])}</span>`:''}<button type="button" class="wchip" data-a="wchip" data-w="${esc(w)}" data-n="${n}" id="wc${n}" aria-label="${esc(m[2])}">${esc(m[2])}</button><span class="punct">${esc(m[3])}</span>`;n++;return html;}).join(' ')}</p>`).join('');
  const qHtml=s.q.map((q,qi)=>{
   const order=getShuffledQuizOrder(s.id,qi,q.a.length);
   return `<div class="panel"><p style="font-size:1.4rem"><b>${esc(q.q)}</b> ${spk(q.q,'Hear the question')}</p><div class="row">${order.map(ai=>{const a=q.a[ai];return `<button type="button" class="ans" data-a="qans" data-q="${qi}" data-i="${ai}" aria-label="${esc(a[1])}">${a[0]}</button>`;}).join('')}</div></div>`;
@@ -1004,7 +1005,8 @@ function newQ(kind){
  }else if(kind==='pic'){
   let words=BLENDW.map(x=>x.w).filter(w=>decodable(w,T));
   if(words.length<3)words=BLENDW.filter(x=>x.grp<=2).map(x=>x.w);
-  const t=pick(words),oth=shuffle(words.filter(w=>PIC[w]!==PIC[t])).slice(0,2);
+  const t=pick(words),used=new Set([PIC[t]]),oth=[];
+  for(const w of shuffle(words)){if(oth.length<2&&!used.has(PIC[w])){used.add(PIC[w]);oth.push(w);}}
   const ch=shuffle([t,...oth]).map(w=>({html:PIC[w],label:w,ok:w===t}));
   q={prompt:`Which picture is ${t}?`,word:t,say:['Find the picture for',{t:t,r:.8},500,t],choices:ch,after:[`${t}.`]};
  }else{
@@ -1622,14 +1624,17 @@ async function playTensAloud(){
  }
 }
 function newCmpRound(){
- const [em,nm]=pick(CMP_EMOJIS);let a=Math.floor(Math.random()*10)+1,b=Math.floor(Math.random()*10)+1;
+ const [em,one,nm]=pick(CMP_EMOJIS);let a=Math.floor(Math.random()*10)+1,b=Math.floor(Math.random()*10)+1;
  if(Math.random()<0.18)b=a;
- U.nmCmp={em,nm,a,b,ask:a===b?'same':(Math.random()<0.55?'more':'less'),done:false,pick:null};
+ U.nmCmp={em,one,nm,a,b,done:false,pick:null};
 }
+/* One question every round: which has MORE, or are they the same? v is 'a', 'b' or 'same' */
+const CMP_PROMPT='Look at both sides. Which has MORE? Or are they the same?';
+function cmpAnswer(a,b){return a===b?'same':a>b?'a':'b';}
 function newCntRound(){
- const [em,nm]=pick(CMP_EMOJIS),n=Math.floor(Math.random()*16)+3,opts=new Set([n]);
+ const [em,one,nm]=pick(CMP_EMOJIS),n=Math.floor(Math.random()*16)+3,opts=new Set([n]);
  while(opts.size<4)opts.add(Math.max(1,Math.min(20,n+Math.floor(Math.random()*7)-3)));
- U.nmCnt={em,nm,n,opts:[...opts].sort((x,y)=>x-y),done:false,pick:null,counted:{}};
+ U.nmCnt={em,one,nm,n,opts:[...opts].sort((x,y)=>x-y),done:false,pick:null,counted:{}};
 }
 function rNumbers(){
  const k=kid(),cDone=Array.from({length:21},(_,i)=>k.numbers['c:'+i]).filter(Boolean).length,m=U.nmMode;
@@ -1638,7 +1643,7 @@ function rNumbers(){
   <button type="button" class="chip ${m==='0-10'?'on':''}" data-a="nmmode" data-v="0-10">0–10 &amp; Ten-Frame</button>
   <button type="button" class="chip ${m==='11-20'?'on':''}" data-a="nmmode" data-v="11-20">11–20 &amp; Tens Rods</button>
   <button type="button" class="chip ${m==='tens'?'on':''}" data-a="nmmode" data-v="tens">Count by 10s (10–100)</button>
-  <button type="button" class="chip ${m==='cmp'?'on':''}" data-a="nmmode" data-v="cmp">More / Less / Same</button>
+  <button type="button" class="chip ${m==='cmp'?'on':''}" data-a="nmmode" data-v="cmp">More / Fewer / Same</button>
   <button type="button" class="chip ${m==='cnt'?'on':''}" data-a="nmmode" data-v="cnt">Count &amp; Tap Game</button>
  </div>`;
  if(m==='0-10'||m==='11-20'){
@@ -1660,16 +1665,16 @@ function rNumbers(){
  }
  if(m==='cmp'){
   if(!U.nmCmp)newCmpRound();const c=U.nmCmp;
-  const promptTxt=c.a===c.b?`Are both sides the same, or is one more?`:c.ask==='more'?`Which side has MORE ${c.nm}?`:`Which side has LESS ${c.nm}?`;
-  const clsA=c.done?(c.a===c.b?'right':((c.ask==='more'&&c.a>c.b)||(c.ask==='less'&&c.a<c.b))?'right':'wrong'):'';
-  const clsB=c.done?(c.a===c.b?'right':((c.ask==='more'&&c.b>c.a)||(c.ask==='less'&&c.b<c.a))?'right':'wrong'):'';
+  const promptTxt=CMP_PROMPT,ans=cmpAnswer(c.a,c.b);
+  const clsA=c.done?(ans==='b'?'wrong':'right'):'';
+  const clsB=c.done?(ans==='a'?'wrong':'right'):'';
   return `${head}<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(promptTxt)}</h3><button type="button" class="spk" data-a="say" data-t="${esc(promptTxt)}">🔊 Hear question</button></div>
-  <div class="cmp-wrap"><button type="button" class="cmp-box pick-a ${clsA}" data-a="cmpans" data-v="a" aria-label="Left side with ${c.a} ${c.nm}"><div style="font-weight:800;color:var(--c4)">Left side${c.done?` (${c.a})`:''}</div><div class="cmp-emojis">${c.em.repeat(c.a)}</div>${tfHtml(c.a,0,0)}</button>
-  <button type="button" class="cmp-box pick-b ${clsB}" data-a="cmpans" data-v="b" aria-label="Right side with ${c.b} ${c.nm}"><div style="font-weight:800;color:var(--c5)">Right side${c.done?` (${c.b})`:''}</div><div class="cmp-emojis">${c.em.repeat(c.b)}</div>${tfHtml(c.b,0,0)}</button></div>
+  <div class="cmp-wrap"><button type="button" class="cmp-box pick-a ${clsA}" data-a="cmpans" data-v="a" aria-label="Left side with ${c.a} ${c.a===1?c.one:c.nm}"><div style="font-weight:800;color:var(--c4)">Left side${c.done?` (${c.a})`:''}</div><div class="cmp-emojis">${c.em.repeat(c.a)}</div>${tfHtml(c.a,0,0)}</button>
+  <button type="button" class="cmp-box pick-b ${clsB}" data-a="cmpans" data-v="b" aria-label="Right side with ${c.b} ${c.b===1?c.one:c.nm}"><div style="font-weight:800;color:var(--c5)">Right side${c.done?` (${c.b})`:''}</div><div class="cmp-emojis">${c.em.repeat(c.b)}</div>${tfHtml(c.b,0,0)}</button></div>
   <div class="row"><button type="button" class="big alt" data-a="cmpans" data-v="same">= They are the SAME!</button>${c.done?`<button type="button" class="big go" data-a="cmpnew">Next ▶</button>`:''}</div></div>`;
  }
  if(!U.nmCnt)newCntRound();const g=U.nmCnt;
- const qTxt=`Tap each ${g.nm.replace(/s$/,'')} to count. How many ${g.nm} do you see?`;
+ const qTxt=`Tap each ${g.one} to count. How many ${g.nm} do you see?`;
  return `${head}<div class="panel"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(qTxt)}</h3><button type="button" class="spk" data-a="say" data-t="${esc(qTxt)}">🔊 Hear question</button></div>
  <div class="nm-objects">${Array.from({length:g.n},(_,i)=>{const lit=g.counted[i];return `<button type="button" class="nm-obj ${lit?'lit':''}" data-a="cnttap" data-idx="${i}" aria-label="Count item ${i+1}">${g.em}${lit?`<span class="nm-tag">${lit}</span>`:''}</button>`;}).join('')}</div>
  <div class="num-pad">${g.opts.map(v=>`<button type="button" class="num-ans ${g.done?(v===g.n?'ok':(g.pick===v?'no':'')):''}" data-a="cntans" data-v="${v}">${v}</button>`).join('')}</div>
@@ -1678,7 +1683,7 @@ function rNumbers(){
 
 function fillMathNames(s){return s.replace(/\{name\}/g,kid().name).replace(/\{other\}/g,otherKidName());}
 function newMathProb(lv){
- lv=lv||U.mathLv;const [em,nm]=pick(CMP_EMOJIS);
+ lv=lv||U.mathLv;const [em,,nm]=pick(CMP_EMOJIS);
  if(lv===1){const a=Math.floor(Math.random()*5),b=Math.floor(Math.random()*(5-a))+1;return {lv,kind:'eq',op:'+',a,b,ans:a+b,em,nm,spoken:`${NUMBER_WORDS[a]} plus ${NUMBER_WORDS[b]} equals what?`};}
  if(lv===2){let a,b;if(Math.random()<0.35){a=Math.floor(Math.random()*9)+1;b=10-a;}else{a=Math.floor(Math.random()*9)+1;b=Math.floor(Math.random()*(10-a))+1;}return {lv,kind:'eq',op:'+',a,b,ans:a+b,em,nm,spoken:`${NUMBER_WORDS[a]} plus ${NUMBER_WORDS[b]} equals what?`};}
  if(lv===3){const a=Math.floor(Math.random()*5)+1,b=Math.floor(Math.random()*(a+1));return {lv,kind:'eq',op:'-',a,b,ans:a-b,em,nm,spoken:`${NUMBER_WORDS[a]} take away ${NUMBER_WORDS[b]} equals what?`};}
@@ -2056,7 +2061,7 @@ document.addEventListener('click',async e=>{
  case 'duego':{
   const key=d.key;
   if(key.startsWith('sound:')){const id=key.slice(6),l=LBY[id];if(l){U.grp=l.grp;U.letter=id;navigate('reading','letters');autoSpeak(hearParts(l));}}
-  else if(key.startsWith('tricky:')){const w=key.slice(7),t=TRICKY.find(x=>x.w===w);if(t){U.tl=t.lv;U.ti=deck().findIndex(x=>x.w===w);navigate('reading','tricky');autoSpeak([w]);}}
+  else if(key.startsWith('tricky:')){const w=key.slice(7),t=SIGHT_DECK.find(x=>x.w===w);if(t){U.tl=t.lv;U.ti=deck().findIndex(x=>x.w===w);navigate('reading','tricky');autoSpeak([w]);}}
   break;
  }
  /* speech */
@@ -2181,8 +2186,11 @@ document.addEventListener('click',async e=>{
  case 'nmhchart':U.nmHchart=!U.nmHchart;go();break;
  case 'cmpans':{
   const c=U.nmCmp;if(!c||c.done)break;
-  const ok=(d.v==='same'&&c.a===c.b)||(d.v==='a'&&((c.ask==='more'&&c.a>c.b)||(c.ask==='less'&&c.a<c.b)))||(d.v==='b'&&((c.ask==='more'&&c.b>c.a)||(c.ask==='less'&&c.b<c.a)));
-  if(ok){c.done=true;recordPractice(`cmp:${c.a}:${c.b}:${c.ask}`,'play');const earned=awardStar(`cmp:${c.a}:${c.b}:${c.ask}`);go();cheer(c.a===c.b?`Yes! ${NUMBER_WORDS[c.a]} and ${NUMBER_WORDS[c.b]} are the same!`:`${NUMBER_WORDS[c.ask==='more'?Math.max(c.a,c.b):Math.min(c.a,c.b)]} is ${c.ask} than ${NUMBER_WORDS[c.ask==='more'?Math.min(c.a,c.b):Math.max(c.a,c.b)]}!`,earned);}
+  if(d.v===cmpAnswer(c.a,c.b)){
+   c.done=true;recordPractice(`cmp:${c.a}:${c.b}`,'play');const earned=awardStar(`cmp:${c.a}:${c.b}`);go();
+   const hi=NUMBER_WORDS[Math.max(c.a,c.b)],lo=NUMBER_WORDS[Math.min(c.a,c.b)],Cap=w=>w[0].toUpperCase()+w.slice(1);
+   cheer(c.a===c.b?`Yes! ${Cap(hi)} and ${lo} are the same!`:`Yes! ${Cap(hi)} is more than ${lo}. ${Cap(lo)} is fewer than ${hi}.`,earned);
+  }
   else gentle();
   break;
  }

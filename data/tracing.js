@@ -72,7 +72,7 @@ const TRACE_GLYPHS={
   tS(tLine(39,14,39,74),'Start at the top right. Go straight down to the ground line.'),
   tS(tLine(11,44,39,44),'Start on the left line and go across the grass line to the right.',{hbar:1,dirL:'Start on the right line and pull straight left across the grass line.'})
  ]},
- 'I':{w:36,kw:'ink',e:'🖋️',cue:'Tall stick down the center, with a little hat and shoes.',s:[
+ 'I':{w:36,kw:'insect',e:'🦗',cue:'Tall stick down the center, with a little hat and shoes.',s:[
   tS(tLine(18,14,18,74),'Start at the sky line in the middle. Go straight down to the ground.'),
   tS(tLine(7,14,29,14),'Draw the little line across the top sky line.',{hbar:1,dirL:'Start at the top right and pull left across the sky line.'}),
   tS(tLine(7,74,29,74),'Draw the little line across the bottom ground line.',{hbar:1,dirL:'Start at the bottom right and pull left across the ground line.'})
@@ -183,7 +183,7 @@ const TRACE_GLYPHS={
   tS(tLine(10,14,10,74),'Start at the sky line. Go straight down to the ground line.'),
   tS(tJoin(tArc(20,56,10,12,180,360,18),tLine(30,56,30,74,10)),'Go up the stick, curve over the grass line to the right, and go straight down to the ground.')
  ]},
- 'i':{w:24,kw:'ink',e:'🖋️',cue:'Short line down from grass to ground, then tap a dot above the grass.',s:[
+ 'i':{w:24,kw:'insect',e:'🦗',cue:'Short line down from grass to ground, then tap a dot above the grass.',s:[
   tS(tLine(12,44,12,74),'Start at the grass line. Go straight down to the ground line.'),
   tS([[12,30],[12.5,30]],'Tap the dot floating just above the grass line.',{dot:1})
  ]},
@@ -254,7 +254,7 @@ const TRACE_GLYPHS={
  ]},
  'z':{w:38,kw:'zebra',e:'🦓',cue:'Across the grass line, slant down to the ground left, then across the ground.',s:[
   tS(tLine(8,44,30,44),'Go straight right along the grass line.'),
-  tS(tLine(30,44,8,74),'Slide diagonally down to the left on the ground line.'),
+  tS(tLine(30,44,8,74),'Slide diagonally down to the left, to the ground line.'),
   tS(tLine(8,74,30,74),'Go straight right along the ground line.')
  ]},
 
