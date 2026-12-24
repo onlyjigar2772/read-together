@@ -503,9 +503,28 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
 /* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
 const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
- 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef'];
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge'];
 const LOCK_MAX_MS=15000;
 function strictOn(){return hasKid()&&kid().patience==='strict';}
+/* The one place the setting changes. A read-only save refuses, so nothing looks saved when it is not. */
+const PATIENCE_LOCKED='Settings cannot be saved until the save problem is resolved.';
+function setPatience(v){
+ if(!hasKid()||!PATIENCE.includes(v))return;
+ if(SAVE_LOCK){toast(PATIENCE_LOCKED,true);return;}
+ const k=kid();
+ if(k.patience===v)return;
+ k.patience=v;releaseLock();save();go();
+ toast(`${v==='strict'?'Strict':'Relaxed'} mode on for ${k.name}`,true);
+}
+/* The current child's setting, shown above the Parent area tabs */
+function patienceHtml(){
+ if(!hasKid())return '';
+ const k=kid();
+ return `<div class="panel patience-panel"><h3 id="patHead">Patience mode for <span aria-hidden="true">${esc(k.av)}</span> ${esc(k.name)}</h3>
+  <div class="patience-opts" role="group" aria-labelledby="patHead">${[['relaxed','Relaxed','A touch is taken at once and stops the voice.'],['strict','Strict','The child waits for the instruction to finish.']].map(([v,t,why])=>`<div><button type="button" data-a="patset" data-v="${v}" aria-pressed="${k.patience===v}" aria-describedby="pat-${v}">${t}</button><p class="note" id="pat-${v}">${why}</p></div>`).join('')}</div>
+  ${P.kids.length>1?'<p class="note">Each child has their own setting. Tap a name at the top to change child.</p>':''}
+  ${SAVE_LOCK?`<p class="warn-note" role="alert">${PATIENCE_LOCKED}</p>`:''}</div>`;
+}
 /* How long the parts should take to say, in milliseconds */
 function speechMs(parts){
  return (parts||[]).reduce((ms,p)=>{
@@ -1817,7 +1836,7 @@ function rTrace(){
    <button type="button" class="chip ${!isLeft?'on':''}" data-a="trhand" data-v="right">🤚 Right hand</button>
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-   <span class="tr-badge tr-patience">${strictOn()?'👂 Patience: Strict':'Patience: Relaxed'}</span>
+   <button type="button" class="tr-badge tr-patience" data-a="patbadge" aria-label="Patience: ${strictOn()?'Strict':'Relaxed'} for ${esc(k.name)}. Parents: change to ${strictOn()?'Relaxed':'Strict'}">${strictOn()?'👂 Patience: Strict':'Patience: Relaxed'}</button>
    <span class="tr-badge">${isDef?`${esc(k.name)}'s default`:`Switched for now`}</span>
    ${!isDef?`<button type="button" class="chip alt" data-a="trsavedef" style="min-height:48px">Save as ${esc(k.name)}'s default</button>`:''}
    ${isLeft?`<label class="tr-opt"><input type="checkbox" id="trLhBar" ${U.trLhBar?'checked':''}> Crossbars right → left</label>`:''}
@@ -2538,7 +2557,7 @@ function rParent(){
  const k=kid(),pt=U.parentTab;
  const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['voice','Voice & reading'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
- ${loadNoticeHtml()}${handAskHtml()}
+ ${loadNoticeHtml()}${handAskHtml()}${patienceHtml()}
  <div class="subnav" role="tablist" aria-label="Parent area sections">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${pt===t[0]}" class="${pt===t[0]?'on':''}" data-a="ptab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
  if(pt==='guide'){
   return `${head}<h2>Parent guide</h2>
@@ -2591,9 +2610,7 @@ function rParent(){
   <h2>Tracing tips for ${esc(k.name)}</h2>
   <div class="panel"><p><label for="traceTips"><b>Tracing tips</b></label><br><select id="traceTips" style="font-size:1.1rem;min-height:56px;width:100%;border-radius:14px">
    ${[['short','Short: a few words for each stroke'],['full','Full: the whole sentence'],['off','Off: no spoken or written tips']].map(([v,t])=>`<option value="${v}" ${k.traceTips===v?'selected':''}>${t}</option>`).join('')}</select></p>
-   <p class="note">The Hear how button gives the full tip at any setting.</p>
-   <p><label for="patience"><b>Patience mode</b></label><br><select id="patience" style="font-size:1.1rem;min-height:56px;width:100%;border-radius:14px">
-   ${[['relaxed','Relaxed: a touch is taken at once and stops the voice'],['strict','Strict: wait for the instruction to finish']].map(([v,t])=>`<option value="${v}" ${k.patience===v?'selected':''}>${t}</option>`).join('')}</select></p></div>${listenSettingsHtml()}`;
+   <p class="note">The Hear how button gives the full tip at any setting.</p></div>${listenSettingsHtml()}`;
  }
  if(pt==='backup'){
   const snaps=getSnapshots(),copies=readCopies(CORRUPTKEY);
@@ -2872,6 +2889,8 @@ document.addEventListener('click',async e=>{
   break;
  }
  case 'ptab':U.parentTab=d.t;go();break;
+ case 'patset':setPatience(d.v);break;
+ case 'patbadge':{const v=strictOn()?'relaxed':'strict';openParentGate(()=>setPatience(v));break;}
  case 'parentlock':U.parentUnlocked=false;U.editingKid=-1;navigate('today');break;
  case 'kid':
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
@@ -3139,7 +3158,6 @@ document.addEventListener('change',e=>{
  if(t.id==='trLhBar'){U.trLhBar=t.checked;trBuildScene();go();gate(trStepSpeech(TR.step),true);}
  if(t.id==='bkPics'){U.bkPics=t.checked;U.bk='';const b=$('#bk');if(b)b.value='';}
  if(t.id==='traceTips'&&hasKid()){kid().traceTips=TRACE_TIPS.includes(t.value)?t.value:'short';save();}
- if(t.id==='patience'&&hasKid()){kid().patience=PATIENCE.includes(t.value)?t.value:'relaxed';releaseLock();save();}
  if(t.id==='trGhost'){U.trGhost=t.checked;trRenderCanvas();}
  if(t.id==='trSize'){U.trSize=+t.value||1;const sp=t.nextElementSibling;if(sp)sp.textContent=U.trSize<=0.8?'Fine':U.trSize>=1.3?'Thick':'Med';trRenderCanvas();}
  if(t.id==='bkFile'&&t.files&&t.files[0]){
