@@ -859,7 +859,7 @@ function openBackupPreview(rawText){
    <p style="margin:0 0 4px"><b>Profiles (${m.kids.length}):</b></p>${listHtml}
    ${m.rewards.length?`<p style="margin:6px 0 0"><b>Real rewards:</b> ${esc(m.rewards.join(', '))}</p>`:''}
    ${pics.length?`<p style="margin:6px 0 0"><b>My own pictures:</b> ${esc(pics.map(x=>x.name).join(', '))}</p>`:''}
-   ${photos.length?`<p style="margin:6px 0 0"><b>My world photos:</b> ${photos.length}</p>`:''}
+   ${photos.length?`<p style="margin:6px 0 0"><b>My world photos and added items:</b> ${photos.length}</p>`:''}
    ${skipped>0?`<p style="margin:6px 0 0">${skipped} picture(s) skipped: not a small PNG or JPEG.</p>`:''}
   </div>
   <p class="warn-note">Restoring replaces the current data on this device. Your current save will be backed up locally first so you can undo if needed.</p>`,
@@ -931,7 +931,7 @@ const SUB_TABS={
 const U={
  section:'today',sub:'letters',world:'school',parentTab:'guide',parentUnlocked:false,gateAns:0,
  grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,
- stheme:'heroes',bkPics:false,wpPage:'school',wpOnly:false,
+ stheme:'heroes',bkPics:false,wpPage:'school',wpOnly:false,wdi:'',wdiMsg:'',
  glv:0,gsel:null,daysel:null,btlv:0,btsel:null,btFull:false,btDim:0,
  story:null,storyOrder:{},turn:false,slow:false,gm:null,G:null,bk:'',
  trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:'right',trLhBar:false,trInk:'guided',trSize:1,
@@ -2574,11 +2574,15 @@ async function restoreOwnStickers(list){
  pruneBoards();go();
  if(failed)toast(`${failed} of your pictures could not be restored.`,true);
 }
+/* Pictures the parent added; My world items without a photo are only words */
+const ownPicCount=()=>OWN.length+WPH.filter(x=>x.data).length;
 const ownKb=()=>Math.ceil(OWN.concat(WPH).reduce((n,x)=>n+x.data.length,0)/1024);
 function backupText(indent){
  const out=Object.assign({exportedAt:todayStr()},P);
  if(U.bkPics&&OWN.length)out.ownStickers=OWN;
- if(U.bkPics&&WPH.length)out.worldPhotos=WPH;
+ // Items without a photo are always saved; photos only when the box is ticked
+ const world=U.bkPics?WPH:WPH.filter(x=>!x.data);
+ if(world.length)out.worldPhotos=world;
  return JSON.stringify(out,null,indent);
 }
 function ownPanelHtml(){
@@ -2740,7 +2744,7 @@ function rParent(){
   <div class="warn-note"><b>Important (Safari):</b> Progress is stored only in this browser on this device. Safari may delete stored site data after <b>7 days without a visit</b>. Download a dated backup file regularly.</div>
   <div class="panel">
    <h3>1. Save a backup</h3>
-   ${OWN.length+WPH.length?`<p><label><input type="checkbox" id="bkPics" ${U.bkPics?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Include my own pictures (${OWN.length+WPH.length}, about ${ownKb()} KB)</label></p>`:''}
+   ${ownPicCount()?`<p><label><input type="checkbox" id="bkPics" ${U.bkPics?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Include my own pictures (${ownPicCount()}, about ${ownKb()} KB)</label></p>`:''}
    <div class="row" style="justify-content:flex-start">
     <button type="button" class="big go" data-a="bkdl">⬇️ Download dated backup file</button>
     <button type="button" data-a="bkshow">Show backup text</button>

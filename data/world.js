@@ -64,5 +64,17 @@ const WORLD_PAGES=[
   ['kite','🪁','My kite flies high.'],
   ['drum','🥁','I tap the drum.'],
   ['balloon','🎈','My balloon is red.']
+ ])},
+ {id:'activities',name:'My activities',icon:'🤸',words:worldWords([
+  ['piano','🎹','I play the piano.'],
+  ['music','🎵','I like the music.','music'],
+  ['swim','🏊','I like to swim.','','Find swim.','This is swim.'],
+  ['dance','💃','I like to dance.','','Find dance.','This is dance.'],
+  ['soccer','⚽','I play soccer.','soccer'],
+  ['ball','🏀','I throw the ball.'],
+  ['coach','🧑‍🏫','My coach helps me.'],
+  ['class','🏫','I go to class.'],
+  ['shoes','👟','These are my shoes.','','Where are the shoes?','Here are the shoes.'],
+  ['water bottle','🧴','This is my water bottle.']
  ])}
 ];
