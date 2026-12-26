@@ -360,7 +360,7 @@ function coinFeedback(n,why,balance){
  COIN_POP.timer=setTimeout(()=>{COIN_POP.n=0;d.remove();},2800);
  try{if(ACTX){tone(ACTX.destination,987.77,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,1318.5,ACTX.currentTime+0.09,0.28,0.09);}}catch(e){}
  // Optional spoken message, queued after the praise that is already being said
- if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH)say1(msg);},1600);}
+ if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH&&!SW.playing)say1(msg);},1600);}
 }
 function streakDays(k,itemKey){
  const h=k&&k.history&&k.history[itemKey];
@@ -520,6 +520,7 @@ async function speakSeq(parts){
  for(const p of parts){
   if(my!==TOK)return false;
   if(typeof p==='number'){await sleep(p);continue;}
+  if(typeof p==='function'){p();continue;} // moves the screen along with the voice
   const o=typeof p==='string'?{t:p}:p;
   await say1(o.t,o.r?VS.rate*o.r:VS.rate,o.p||undefined);
  }
@@ -536,7 +537,8 @@ function stopSpeech(){
  if(SS)speechSynthesis.cancel();
  if(LOCK.on){const id=LOCK.id;setTimeout(()=>unlock(id),0);}
  if(NUM_LOCK.on){const id=NUM_LOCK.id;setTimeout(()=>numUnlock(id),0);}
- document.querySelectorAll('.wchip.hl,.hl-bed').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
+ document.querySelectorAll('.wchip.hl,.hl-bed,.sw-l.hl,.sw-word.hl').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
+ SW.hi=null;SW.playing=false;
 }
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 /* ---- Strict patience mode: wait for the instruction to finish ----
@@ -545,7 +547,7 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
 /* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
 const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
- 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge'];
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic'];
 const LOCK_MAX_MS=15000;
 function strictOn(){return hasKid()&&kid().patience==='strict';}
 /* The one place the setting changes. A read-only save refuses, so nothing looks saved when it is not. */
@@ -581,12 +583,16 @@ function gate(parts,auto,anim){
  const speaking=SS&&parts&&parts.length&&(!auto||VS.auto)&&!(activePageKey()==='trace'&&trTips()==='off');
  const said=auto&&!VS.auto?null:speakSeq(parts);
  if(!strictOn()||(!speaking&&!anim)){releaseLock();return;}
- const ms=Math.min(LOCK_MAX_MS,Math.max(speaking?speechMs(parts):0,anim?TR_DEMO_MS:0)+2000);
+ lockFor(Math.max(speaking?speechMs(parts):0,anim?TR_DEMO_MS:0)+2000,Promise.all([speaking?said:null,anim]));
+}
+/* Locks until done settles, or after ms (at most LOCK_MAX_MS), whichever is first */
+function lockFor(ms,done){
+ ms=Math.min(LOCK_MAX_MS,ms);
  const id=++LOCK.id;
  clearTimeout(LOCK.timer);
  Object.assign(LOCK,{on:true,page:activePageKey(),ms});
  LOCK.timer=setTimeout(()=>unlock(id),ms);
- Promise.all([speaking?said:null,anim]).then(()=>unlock(id),()=>unlock(id));
+ done.then(()=>unlock(id),()=>unlock(id));
  lockUI();announce('Listen first');
 }
 /* The wait is over: say so */
@@ -981,6 +987,7 @@ function applyRoute(sec,sub,opts){
  if(typeof window!=='undefined'&&window.scrollTo)window.scrollTo(0,0);
  if(activePageKey()==='trace'&&hasKid())gate(trIntroSpeech(),true);
  if(activePageKey()==='math'&&U.mathProb&&hasKid())gate([U.mathProb.spoken],true);
+ if(activePageKey()==='sight')sightAuto();
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
 function redirectOldHash(){
@@ -2996,7 +3003,7 @@ document.addEventListener('click',async e=>{
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
   kidChanged();
   if(activePageKey()==='trace')trBuildScene();
-  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);break;
+  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);sightAuto();break;
  case 'defhand':{
   const target=d.i!==undefined?P.kids[+d.i]:kid();
   target.hand=d.v==='left'?'left':'right';target.handSet=true;
@@ -3294,6 +3301,7 @@ if(bootBtn)bootBtn.addEventListener('click',()=>{
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
  if(SS){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
  const b=$('#boot');if(b)b.remove();
+ sightAuto(); // the app may have been opened straight on a sight word card
 });
 
 /* ---- Service worker registration (HTTPS / localhost only — never throws on file://) ---- */

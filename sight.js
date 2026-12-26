@@ -3,7 +3,11 @@
    Loaded before app.js, so only constants and functions run here at load time. */
 const SIGHT_SET_SIZE=8;
 const SIGHT_GROUPS=Array.from({length:Math.ceil(SIGHT_ALL.length/SIGHT_SET_SIZE)},(_,i)=>SIGHT_ALL.slice(i*SIGHT_SET_SIZE,(i+1)*SIGHT_SET_SIZE));
-const SW={set:0,i:0,sent:false,msg:'',all:false}; // all = the All words listening grid
+// all = the All words listening grid. shown = the sentence is on screen. hi = letter index or 'word' being said. run = the current card sequence
+const SW={set:0,i:0,msg:'',all:false,card:'',shown:false,hi:null,run:0,playing:false};
+/* Letter names as the voice should say them: a lone letter is not always read as its name. The screen keeps the letter. */
+const SIGHT_LETTER_NAMES={a:'ay',b:'bee',c:'see',d:'dee',e:'ee',f:'eff',g:'jee',h:'aitch',i:'eye',j:'jay',k:'kay',l:'el',m:'em',n:'en',o:'oh',p:'pee',q:'cue',r:'ar',s:'ess',t:'tee',u:'you',v:'vee',w:'double you',x:'ex',y:'why',z:'zee'};
+const SIGHT_GAP={letter:400,word:700,again:500,sentence:600};
 /* Saved as word -> 'k' (can read it) or 'a' (practise again) */
 function normSight(k){
  const s=normObj(k.sight),out={};
@@ -12,7 +16,41 @@ function normSight(k){
 }
 const sightKnown=(k,list)=>list.filter(x=>k.sight[x.w]==='k').length;
 const sightCard=()=>SIGHT_GROUPS[SW.set][SW.i];
-const sightParts=x=>[{t:x.w,r:.7},450,x.w,600,x.s];
+/* The card read in order: spell it, say the word twice, then show and read the sentence.
+   step(hi, shown, say) moves the screen with the voice; the functions run between the utterances in speakSeq. */
+function sightParts(x,step){
+ const parts=[];
+ x.w.split('').forEach((c,i)=>parts.push(i?SIGHT_GAP.letter:0,()=>step(i,false),SIGHT_LETTER_NAMES[c.toLowerCase()]||c));
+ parts.push(SIGHT_GAP.word,()=>step('word',false,x.w),{t:x.w,r:.8},SIGHT_GAP.again,x.w,SIGHT_GAP.sentence,()=>step(null,true,x.s),x.s);
+ return parts;
+}
+const sightWordHtml=x=>`<span class="sw-word${SW.hi==='word'?' hl':''}">${x.w.split('').map((c,i)=>`<span class="sw-l${SW.hi===i?' hl':''}">${esc(c)}</span>`).join('')}</span>`;
+/* Updates the card without redrawing the page */
+function sightPaint(){
+ const f=$('#sflash');if(f)f.innerHTML=sightWordHtml(sightCard());
+ const b=$('#swSentBox');if(b)b.hidden=!SW.shown;
+}
+/* Plays the whole card. praise is said first, after "I can read it". In Strict the answer buttons wait for the end. */
+function sightPlay(praise){
+ if(activePageKey()!=='sight'||SW.all||!hasKid())return;
+ const x=sightCard(),run=++SW.run;
+ SW.hi=null;SW.shown=!SS;sightPaint();
+ if(!SS)return;
+ const step=(hi,shown,say)=>{
+  if(run!==SW.run)return;
+  SW.hi=hi;if(shown)SW.shown=true;sightPaint();
+  if(say)announce(say);
+ };
+ const parts=sightParts(x,step);
+ if(praise)parts.unshift(praise,300);
+ const end=()=>{if(run!==SW.run)return;SW.playing=false;SW.hi=null;sightPaint();};
+ SW.playing=true;
+ const said=speakSeq(parts).then(end,end);
+ // Allow for the voice starting each short utterance
+ if(strictOn())lockFor(speechMs(parts)+parts.length*250+2000,said);else releaseLock();
+}
+/* A card was opened: it reads itself, unless auto-speak is off */
+function sightAuto(praise){if(VS.auto)sightPlay(praise);}
 function sightSentenceHtml(x){
  return x.s.split(new RegExp(`\\b(${x.w})\\b`,'i')).map((p,i)=>i%2?`<mark>${esc(p)}</mark>`:esc(p)).join('');
 }
@@ -31,8 +69,8 @@ function sightDue(k){
 }
 function sightOpen(w){
  const n=SIGHT_ALL.findIndex(x=>x.w===w);if(n<0)return;
- SW.set=Math.floor(n/SIGHT_SET_SIZE);SW.i=n%SIGHT_SET_SIZE;SW.msg='';SW.all=false;
- navigate('reading','sight');autoSpeak(sightParts(sightCard()));
+ SW.set=Math.floor(n/SIGHT_SET_SIZE);SW.i=n%SIGHT_SET_SIZE;SW.msg='';SW.all=false;SW.card='';
+ navigate('reading','sight'); // opening the page reads the card
 }
 
 /* Set picker, with All words after the last set */
@@ -62,14 +100,19 @@ function sightSayWord(w){
 /* #reading/sight/all and #reading/sight */
 function sightShowAll(on){
  stopListening();SW.all=on;SW.msg='';
+ SW.card='';SW.run++;
  try{history.replaceState(null,'',routeHash());}catch(e){}
  go();
+ if(!on)sightAuto();
 }
 
 function rSight(){
  if(SW.all)return rSightAll();
  const k=kid(),cards=SIGHT_GROUPS[SW.set],x=sightCard(),st=k.sight[x.w],strk=streakDays(k,'sight:'+x.w);
  const done=sightKnown(k,cards);
+ // A new card starts with its sentence hidden
+ const card=`${P.cur}:${SW.set}:${SW.i}`;
+ if(SW.card!==card){SW.card=card;SW.shown=!SS;SW.hi=null;}
  const msg=SW.msg==='Listening...'&&!RD.rec?'':SW.msg;
  const canListen=k.listen.allowed&&!listenBlocker();
  return `<h2>Sight words</h2>
@@ -77,19 +120,20 @@ function rSight(){
  ${sightPickerHtml(k)}
  <p class="note">Set ${SW.set+1}: ${done} of ${cards.length} known. Card ${SW.i+1} of ${cards.length}. ${strk?`Streak: <b>${strk} day${strk===1?'':'s'}</b>.`:''}</p>
  <progress class="sw-progress" max="${cards.length}" value="${done}" aria-label="Known words in set ${SW.set+1}">${done} of ${cards.length}</progress>
- <div class="chips"><button type="button" class="chip ${SW.sent?'on':''}" data-a="swmode" aria-pressed="${SW.sent}">📖 Read it in a sentence</button></div>
- <div class="flash ${st==='k'?'k':''} ${SW.sent?'sw-sent':''}" id="sflash" data-a="swsay" role="button" tabindex="0" aria-label="${esc(SW.sent?x.s:x.w)} Tap to hear.">${SW.sent?sightSentenceHtml(x):esc(x.w)}</div>
- <div class="row"><button type="button" data-a="swprev" aria-label="Previous word">◀</button><button type="button" class="spk" data-a="swsay" aria-label="Hear the word, then a sentence">🔊</button><button type="button" data-a="swnext" aria-label="Next word">▶</button></div>
+ <div class="flash ${st==='k'?'k':''}" id="sflash" data-a="swsay" role="button" tabindex="0" aria-label="${esc(x.w)}. Tap to hear it again.">${sightWordHtml(x)}</div>
+ <div class="sw-line" id="swSentBox"${SW.shown?'':' hidden'}><p>${sightSentenceHtml(x)}</p><button type="button" class="spk" data-a="swsent" aria-label="Hear the sentence">🔊</button></div>
+ <div class="row"><button type="button" data-a="swprev" aria-label="Previous word">◀</button><button type="button" class="spk" data-a="swsay">🔊 Hear it again</button><button type="button" data-a="swnext" aria-label="Next word">▶</button></div>
  <div class="row"><button type="button" class="big go" data-a="swknow">I can read it</button><button type="button" class="big alt" data-a="swagain">Again</button></div>
  ${canListen?`<div class="row"><button type="button" class="chip ${k.listen.on?'on':''}" data-a="rdtoggle" aria-pressed="${k.listen.on}">👂 Listen to me: ${k.listen.on?'on':'off'}</button>${listenActive()?`<button type="button" class="big go rd-mic" data-a="swmic" aria-pressed="${!!RD.rec}">${RD.rec?'🎤 Listening...':'🎤 Tap and read'}</button>`:''}</div>`:''}
  <p class="rd-msg" style="text-align:center">${esc(msg)}</p>
  ${st?`<p style="text-align:center">${st==='k'?'✅ marked as known':'🔁 marked to practice'}</p>`:''}`;
 }
 
-function sightMove(by){
+function sightMove(by,praise){
  stopListening();
  const n=SIGHT_GROUPS[SW.set].length;
- SW.i=(SW.i+by+n)%n;SW.msg='';go();
+ SW.i=(SW.i+by+n)%n;SW.msg='';SW.card='';SW.run++;go();
+ sightAuto(praise);
 }
 /* Every word in the set read today */
 const sightSetDone=cards=>cards.every(x=>kid().sight[x.w]==='k'&&practisedToday(kid(),'sight:'+x.w));
@@ -100,23 +144,26 @@ function sightMark(status){
  if(status==='k'){MARKED_AT=Date.now();payItem('sightItem','sight:'+x.w);}
  const earned=status==='k'&&awardStar('sight:'+x.w);
  save();
+ let praise='';
  if(status==='k'){
-  cheer('',earned);
+  // With auto-speak on, the praise leads into the next card, which would otherwise cut it off
+  if(VS.auto&&SS){praise=pick(PRAISE);toast(earned===false?'👏 '+praise:'🌟 '+praise,false);}
+  else cheer('',earned);
   // Finishing a set pays like a game round (the existing gameRound rule), once a day for each set
   if(!was&&sightSetDone(cards))earnCoins('gameRound','sight-set-'+(SW.set+1));
  }
- sightMove(1);
+ sightMove(1,praise);
 }
-/* Did the child say the sight word? In sentence mode the whole line is matched first. */
+/* Did the child say the sight word? Alone, or inside the whole line once it is on screen. */
 function sightHeard(x,sentence,alts){
  const want=sameSoundKey(x.w.toLowerCase());
  return matchReading(sentence?x.s:x.w,alts).some(r=>r.read&&sameSoundKey(r.word)===want);
 }
 function sightListen(){
  if(!listenActive())return;
- const SR=speechClass(),x=sightCard(),sentence=SW.sent;
- const here=()=>`${P.cur}:${SW.set}:${SW.i}:${SW.sent}`,at=here();
- stopSpeech();
+ const SR=speechClass(),x=sightCard();
+ const here=()=>`${P.cur}:${SW.set}:${SW.i}`,at=here();
+ stopSpeech();sightPaint();
  const rec=new SR();
  rec.lang=(VOICE&&/^en/i.test(VOICE.lang))?VOICE.lang.replace('_','-'):'en-US';
  rec.interimResults=false;rec.maxAlternatives=5;rec.continuous=false;
@@ -129,7 +176,7 @@ function sightListen(){
   SW.msg=!alts.length
    ?((error==='not-allowed'||error==='service-not-allowed')?'The microphone is not allowed. Allow it in the browser settings, or turn listening off.'
     :error==='network'?'Listening needs the internet. Check the connection and try again.':'I did not hear anything. Tap and try again.')
-   :sightHeard(x,sentence,alts)?`You read “${x.w}”! Now tap I can read it.`:'Good trying! Listen, then try again.';
+   :sightHeard(x,false,alts)||(SW.shown&&sightHeard(x,true,alts))?`You read “${x.w}”! Now tap I can read it.`:'Good trying! Listen, then try again.';
   go();announce(SW.msg);
  };
  RD.rec=rec;SW.msg='Listening...';
@@ -146,8 +193,8 @@ function sightClick(a,d){
  case 'swhelp':speakSeq(['Tap a word to hear it.']);break;
  case 'swprev':sightMove(-1);break;
  case 'swnext':sightMove(1);break;
- case 'swmode':stopListening();SW.sent=!SW.sent;SW.msg='';go();break;
- case 'swsay':speakSeq(sightParts(sightCard()));break;
+ case 'swsay':sightPlay();break;
+ case 'swsent':SW.run++;gate([sightCard().s]);break;
  case 'swknow':sightMark('k');break;
  case 'swagain':sightMark('a');break;
  case 'swmic':if(RD.rec){try{RD.rec.stop();}catch(e){}}else sightListen();break;
@@ -157,6 +204,6 @@ function sightClick(a,d){
 }
 document.addEventListener('keydown',e=>{
  if(MODAL||SW.all||activePageKey()!=='sight')return; // the grid's buttons handle their own keys
- if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.id==='sflash'){e.preventDefault();speakSeq(sightParts(sightCard()));}
- else if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&!(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)))sightMove(e.key==='ArrowRight'?1:-1);
+ if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.id==='sflash'){e.preventDefault();stopSpeech();sightPlay();}
+ else if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&!(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))){stopSpeech();sightMove(e.key==='ArrowRight'?1:-1);}
 });
