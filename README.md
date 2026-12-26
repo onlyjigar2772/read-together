@@ -36,6 +36,15 @@ Offline caching via the service worker (`sw.js`) works over **HTTPS or `localhos
 3. Choose **Add to Home Screen**, then tap **Add**.
 4. Open the app once while online so `sw.js` caches all files for offline use.
 
+## Updates and releases
+
+**To release:** change the files and bump `APP_VERSION` in [version.js](version.js). Nothing else holds a version number.
+
+- Online, `sw.js` asks the server for each file first, so a forgotten bump no longer leaves devices stuck: the next open still gets the new files. Offline, or after about 3 seconds on a weak connection, the saved copy is used.
+- The bump downloads a fresh saved copy and reloads an open app once. It checks on opening and when you return to it (at most every 5 minutes). If a child is tracing or listening, or a parent is in the Parent area or a dialog, a **New version ready, tap to update** button appears instead.
+- **Parent area** (bottom of each tab) shows the version and last check, with **Check for update** and **Fix a stuck update**. The fix downloads the app again; progress and photos are not deleted.
+- A device still running version 13 or earlier may need to be opened twice, while online, to move to this update method.
+
 ## Interactive reading
 
 For Read sentences only. A parent allows it for each child in **Parent area → Voice & reading**, then switches **Listen to me** on or off on the story page. The child taps the microphone and reads one line. Words turn green as they are recognised. Missed words get a soft highlight and one more try; after the second try the app says the word and lets the child move on. **That was right** always overrides. **Check mode** records how often the app judged correctly.
@@ -93,6 +102,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | Path | Purpose |
 | --- | --- |
 | `index.html` | Slim app shell loading styles, data files, and `app.js` |
+| `version.js` | `APP_VERSION`, the one release number |
 | `styles.css` | All styling, WCAG AA-compliant palette, responsive layouts |
 | `app.js` | App state, safe v2 saves, review tracking, routing, UI, speech, tracing canvas |
 | `data/phonics.js` | Letter groups, sound guides, blending words, word families, tricky and common words |
@@ -105,7 +115,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
 | `manifest.json` | Web App Manifest for home-screen install |
 | `icon.svg` | App icon |
-| `sw.js` | Cache-first service worker for offline use over HTTPS |
+| `sw.js` | Network-first service worker: latest files when online, saved copies offline |
 
 ## Keyboard & screen-reader notes
 
