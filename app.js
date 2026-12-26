@@ -2680,8 +2680,127 @@ function listenSettingsHtml(){
   <button type="button" data-a="rdreset">Reset check counts</button></div>`;
 }
 
+/* ---- App updates: check, reload once when a new version takes over, repair ---- */
+const UPD_EVERY_MS=5*60000, UPD_FLAG='read-together-updated', UPD_CACHE_PREFIX='read-together-';
+const UPD={on:false,reg:null,had:false,reloading:false,pending:false,manual:false,tried:0,checked:0,msg:''};
+/* True when a reload now would interrupt someone or lose something not yet saved */
+function updateBusy(){
+ const f=document.activeElement;
+ return !!(MODAL||U.section==='parent'||RD.rec||TR.activePtrId!==null
+  ||(activePageKey()==='trace'&&((!TR.done&&(TR.step>0||TR.curIdx>1))||TR.freePaths.length))
+  ||U.btFull||LULL.track!=='off'||LULL.sleepEnd||SW.playing||(SS&&speechSynthesis.speaking)
+  ||(f&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName||'')));
+}
+function updateReload(){
+ if(UPD.reloading)return;
+ UPD.reloading=true;
+ try{sessionStorage.setItem(UPD_FLAG,'1');}catch(e){}
+ location.reload();
+}
+function updateBanner(){
+ if($('#updbanner'))return;
+ const b=document.createElement('button');
+ b.type='button';b.id='updbanner';b.className='upd-banner';b.textContent='New version ready, tap to update';
+ b.addEventListener('click',updateReload);
+ document.body.appendChild(b);
+ announce(b.textContent);
+}
+/* A new service worker has taken over this page */
+function updateTookOver(){
+ const first=!UPD.had;UPD.had=true;
+ if(first&&!UPD.manual)return; // the very first install: the page is already current
+ UPD.pending=true;
+ if(UPD.manual||!updateBusy())updateReload();else updateBanner();
+}
+/* Own address for each version, so an update does not depend on the browser re-reading version.js */
+function registerWorker(v){return navigator.serviceWorker.register('./sw.js?v='+v,{updateViaCache:'none'});}
+/* The server's version number, or null when it cannot be reached */
+async function latestVersion(){
+ try{
+  const r=await fetch('./version.js?check='+Date.now(),{cache:'no-store'});
+  const m=r.ok&&/APP_VERSION\s*=\s*(\d+)/.exec(await r.text());
+  return m?+m[1]:null;
+ }catch(e){return null;}
+}
+function updateWhen(){return UPD.checked?new Date(UPD.checked).toLocaleString():'not yet';}
+function updateSay(msg){
+ UPD.msg=msg;
+ const m=$('#updmsg');if(m)m.textContent=msg;
+ const t=$('#updlast');if(t)t.textContent=updateWhen();
+}
+/* Resolves to 'new', 'latest' or 'offline' */
+async function lookForUpdate(){
+ UPD.tried=Date.now();
+ if(!UPD.reg)UPD.reg=await navigator.serviceWorker.getRegistration().catch(()=>null)||null;
+ const latest=await latestVersion();
+ try{if(UPD.reg)await UPD.reg.update();}catch(e){}
+ if(latest===null)return 'offline';
+ UPD.checked=Date.now();
+ const busy=()=>!!(UPD.reg&&(UPD.reg.installing||UPD.reg.waiting));
+ if(latest!==APP_VERSION&&!busy()){
+  try{UPD.reg=await registerWorker(latest);}catch(e){return 'offline';}
+ }
+ return latest!==APP_VERSION||busy()?'new':'latest';
+}
+function autoCheck(){
+ if(!UPD.on||Date.now()-UPD.tried<UPD_EVERY_MS)return;
+ lookForUpdate().then(()=>updateSay(UPD.msg)).catch(()=>{});
+}
+async function checkNow(){
+ if(UPD.pending){updateReload();return;}
+ updateSay('Checking…');
+ UPD.manual=true;
+ const found=await lookForUpdate().catch(()=>'offline');
+ if(found==='new'){
+  updateSay('Getting the new version…');
+  const w=UPD.reg&&(UPD.reg.installing||UPD.reg.waiting);
+  if(!w){updateReload();return;} // nothing left to download: this page is just an older copy
+  if(w.addEventListener)w.addEventListener('statechange',()=>{
+   if(w.state==='redundant'){UPD.manual=false;updateSay('The new version could not be downloaded. Try again.');}
+  });
+  return;
+ }
+ UPD.manual=false;
+ updateSay(found==='latest'?'You have the latest version.':'Could not check. Connect to the internet and try again.');
+}
+/* Removes only the downloaded app files. Saved progress and photos are not touched. */
+async function fixStuckUpdate(){
+ if(await latestVersion()===null){updateSay('You seem to be offline, so nothing was changed. Connect to the internet and try again.');return;}
+ try{
+  const reg=await navigator.serviceWorker.getRegistration();
+  if(reg)await reg.unregister();
+  const keys=await caches.keys();
+  await Promise.all(keys.filter(k=>k.startsWith(UPD_CACHE_PREFIX)).map(k=>caches.delete(k)));
+ }catch(e){updateSay('That did not work. Close the app, open it again and retry.');return;}
+ location.reload();
+}
+function updatePanelHtml(){
+ return `<div class="panel"><h3>App version</h3><p><b>Version ${APP_VERSION}</b></p>${UPD.on?`
+  <p class="note">Last update check: <span id="updlast">${esc(updateWhen())}</span></p>
+  <div class="row" style="justify-content:flex-start"><button type="button" data-a="updcheck">Check for update</button><button type="button" class="alt" data-a="updfix">Fix a stuck update</button></div>
+  <p class="note" id="updmsg" role="status">${esc(UPD.msg)}</p>`:'<p class="note">Opened without offline support, so reloading the page shows the files you have.</p>'}</div>`;
+}
+function startUpdates(){
+ UPD.on=true;
+ UPD.had=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener('controllerchange',updateTookOver);
+ window.addEventListener('load',()=>{
+  registerWorker(APP_VERSION).then(r=>{UPD.reg=r;},()=>{}).then(autoCheck);
+ });
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoCheck();});
+}
+/* After an automatic reload, say what happened */
+function updateNotice(){
+ try{
+  if(!sessionStorage.getItem(UPD_FLAG))return;
+  sessionStorage.removeItem(UPD_FLAG);
+ }catch(e){return;}
+ toast(`Updated to the latest version (version ${APP_VERSION})`,true);
+}
+
 /* ---- Parent area (Guide, Progress & What to teach next, Profiles, Voice, Backup & Reset) ---- */
-function rParent(){
+function rParent(){return rParentTab()+updatePanelHtml();}
+function rParentTab(){
  const k=kid(),pt=U.parentTab;
  const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['world','My world photos'],['voice','Voice & reading'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
@@ -3035,6 +3154,8 @@ document.addEventListener('click',async e=>{
  case 'ptab':U.parentTab=d.t;go();break;
  case 'patset':setPatience(d.v);break;
  case 'patbadge':{const v=strictOn()?'relaxed':'strict';openParentGate(()=>setPatience(v));break;}
+ case 'updcheck':checkNow();break;
+ case 'updfix':openConfirm({title:'Fix a stuck update?',message:'This downloads the app again. Progress and photos are NOT deleted. You need to be online.',confirmLabel:'Fix it',onConfirm:fixStuckUpdate});break;
  case 'parentlock':U.parentUnlocked=false;U.editingKid=-1;navigate('today');break;
  case 'kid':
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
@@ -3345,7 +3466,7 @@ if(bootBtn)bootBtn.addEventListener('click',()=>{
 /* ---- Service worker registration (HTTPS / localhost only — never throws on file://) ---- */
 if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location!=='undefined'){
  if(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'){
-  window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});
+  startUpdates();
  }
 }
 
@@ -3359,3 +3480,4 @@ else if(initRoute.section==='world'){U.section='world';U.world=initRoute.sub;wor
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}
 SW.all=initRoute.view==='all';
 go();
+updateNotice();

@@ -98,6 +98,8 @@ h3{margin:.6em 0 .3em}
 .ans.ok{background:#d3f9d8;border-color:var(--good)}
 .ans.soft{background:#fff4e6}
 .toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%);background:#fff;border:5px solid var(--good);border-radius:30px;padding:18px 32px;font-size:2.1rem;font-weight:800;z-index:120;animation:pop 2.8s ease both;pointer-events:none;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.22);max-width:92vw}
+.upd-banner{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:125;width:max-content;max-width:92vw;background:#fff;border:5px solid var(--good);font-weight:800;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+.upd-banner:active{transform:translateX(-50%) scale(.97)}
 .toast.soft{border-color:var(--c2);font-size:2rem}
 @keyframes pop{0%{transform:translate(-50%,-50%) scale(.7);opacity:0}10%{transform:translate(-50%,-50%) scale(1.04);opacity:1}18%{transform:translate(-50%,-50%) scale(1);opacity:1}85%{opacity:1}100%{transform:translate(-50%,-50%) scale(.98);opacity:0}}
 textarea{width:100%;min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:.9rem;border:3px solid var(--line);border-radius:16px;padding:8px}
