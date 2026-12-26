@@ -42,25 +42,28 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---- The page: Look and listen, Find it, All pictures ----
+   A page is split into sets. set = the chosen set, or null for the one remembered for this child.
+   i = the card within the set. deep = the address names the card. done = "Set done!" is on screen.
    card = which card is on screen. shown = its sentence is visible. ready = Again and Next are offered.
    hi = the word is highlighted. played = the whole sequence was heard. run = the current sequence or game step */
-const WW={mode:'look',i:0,card:'',shown:false,ready:false,hi:false,played:false,playing:false,run:0,timer:null,find:null};
+const WW={mode:'look',set:null,i:0,deep:false,done:false,card:'',shown:false,ready:false,hi:false,played:false,playing:false,run:0,timer:null,find:null};
 const WORLD_RATE=0.85; // of the parent's voice speed, never faster
+const WORLD_SET_SIZE=6;
 const WORLD_ROUND=5,WORLD_SHOW_MS=2000,WORLD_STEP_MAX_MS=9000,WORLD_TAP_GAP_MS=600;
 let WORLD_NEXT_AT=-Infinity;
-/* Saved per child: page -> {seen:{item key:1}, rounds: Find it rounds played} */
+/* Saved per child: page -> {seen:{item key:1}, rounds: Find it rounds played, set: the set last chosen} */
 function normWorld(k){
  const w=normObj(k.world),out={};
  for(const p of WORLD_PAGES){
   if(!w[p.id])continue;
   const v=normObj(w[p.id]),seen={};
   Object.keys(normObj(v.seen)).filter(key=>p.words.some(x=>x.w===key)||WORLD_EXTRA_ID.test(key)).slice(0,200).forEach(key=>seen[key]=1);
-  out[p.id]={seen,rounds:toInt(v.rounds,0,100000,0)};
+  out[p.id]={seen,rounds:toInt(v.rounds,0,100000,0),set:toInt(v.set,0,99,0)};
  }
  k.world=out;
 }
 /* What is on screen, for the one-coin-per-attempt guard */
-const worldView=()=>`${U.world}:${WW.mode}:${WW.mode==='find'&&WW.find?WW.find.id+':'+WW.find.q:WW.i}`;
+const worldView=()=>`${U.world}:${WW.mode}:${WW.mode==='find'&&WW.find?WW.find.id+':'+WW.find.q:worldSetIndex(U.world)+':'+(WW.done?'done':worldCardIndex())}`;
 function worldMarkSeen(x){
  const k=kid(),d=worldPageData(k,U.world);
  if(d.seen[x.key])return;
@@ -68,31 +71,58 @@ function worldMarkSeen(x){
 }
 function worldProgressHtml(k){
  return `<div class="panel"><h3>My world</h3>${WORLD_PAGES.map(p=>{
-  const items=p.words.map(x=>[x.w,worldSeen(k,p.id)[x.w]]).concat(worldExtras(p.id).filter(x=>!x.only||x.only===k.wid).map(x=>[x.name,worldSeen(k,p.id)[x.id]]));
-  return `<p class="note">${p.name}: ${items.filter(x=>x[1]).length} of ${items.length} cards seen. Find it rounds played: ${worldRounds(k,p.id)}.</p>${chipList(items)}`;
+  const seen=worldSeen(k,p.id),sets=worldSets(p.id,k),items=[].concat(...sets).map(x=>[x.w,seen[x.key]]);
+  return `<p class="note">${p.name}: ${items.filter(x=>x[1]).length} of ${items.length} cards seen. Sets done: ${sets.filter(s=>worldAllSeen(k,p.id,s)).length} of ${sets.length}. Find it rounds played: ${worldRounds(k,p.id)}.</p>${chipList(items)}`;
  }).join('')}</div>`;
 }
-/* Every item on a page for the current child: the built-in words, with the parent's photo where
-   there is one (one made only for this child wins), then the items the parent added */
-function worldItems(pageId){
- const me=hasKid()&&kid().wid||'',mine=WPH.filter(p=>p.page===pageId&&(!p.only||p.only===me));
+/* Every item on a page for a child (the current one unless given): first the items the parent added,
+   then the built-in words, with the parent's photo where there is one (one made only for this child wins) */
+function worldItems(pageId,k){
+ const me=k?k.wid||'':hasKid()&&kid().wid||'',mine=WPH.filter(p=>p.page===pageId&&(!p.only||p.only===me));
  const photo=w=>{const l=mine.filter(p=>p.w===w),p=l.find(p=>p.only)||l[0];return p?p.data:'';};
- return worldPage(pageId).words.map(x=>Object.assign({key:x.w,photo:photo(x.w)},x)).concat(mine.filter(p=>!p.w).map(p=>{
+ return mine.filter(p=>!p.w).map(p=>{
   const n=worldNoun(p.name);
   return {key:p.id,w:p.name,e:p.e||'🖼️',s:p.sentence,photo:p.data,ask:`Where is ${n}?`,tell:`Here is ${n}.`};
- }));
+ }).concat(worldPage(pageId).words.map(x=>Object.assign({key:x.w,photo:photo(x.w)},x)));
 }
-const worldCur=()=>{const items=worldItems(U.world);if(WW.i>=items.length)WW.i=0;return items[WW.i];};
+function worldSets(pageId,k){
+ const items=worldItems(pageId,k);
+ return Array.from({length:Math.ceil(items.length/WORLD_SET_SIZE)},(_,i)=>items.slice(i*WORLD_SET_SIZE,(i+1)*WORLD_SET_SIZE));
+}
+/* The set and card on screen. A number past the end is shown as the nearest one and not written back:
+   an address can be opened before the added items have loaded. */
+function worldSetIndex(pageId){
+ const saved=hasKid()&&kid().world&&kid().world[pageId];
+ return Math.min(WW.set!==null?WW.set:(saved&&saved.set)||0,worldSets(pageId).length-1);
+}
+const worldSetItems=()=>worldSets(U.world)[worldSetIndex(U.world)];
+const worldCardIndex=()=>WW.i<worldSetItems().length?WW.i:0;
+const worldCur=()=>worldSetItems()[worldCardIndex()];
 const worldSeen=(k,pageId)=>(k.world&&k.world[pageId]&&k.world[pageId].seen)||{};
 const worldRounds=(k,pageId)=>(k.world&&k.world[pageId]&&k.world[pageId].rounds)||0;
-const worldPageData=(k,pageId)=>(k.world[pageId]=k.world[pageId]||{seen:{},rounds:0});
-/* Find it opens once every built-in card of the page has been seen */
-const worldFindOpen=(k,pageId)=>worldPage(pageId).words.every(x=>worldSeen(k,pageId)[x.w]);
+const worldPageData=(k,pageId)=>(k.world[pageId]=k.world[pageId]||{seen:{},rounds:0,set:0});
+const worldAllSeen=(k,pageId,items)=>items.every(x=>worldSeen(k,pageId)[x.key]);
+/* Find it opens for a set once its cards have been seen, or for every set once every built-in card has */
+const worldFindOpen=(k,pageId)=>worldPage(pageId).words.every(x=>worldSeen(k,pageId)[x.w])||worldAllSeen(k,pageId,worldSets(pageId)[worldSetIndex(pageId)]);
 function worldReset(){
  clearTimeout(WW.timer);
- Object.assign(WW,{mode:'look',i:0,card:'',playing:false,find:null});
+ Object.assign(WW,{mode:'look',set:null,i:0,deep:false,done:false,card:'',playing:false,find:null});
  WW.run++;
 }
+function worldRemember(n){
+ if(!hasKid())return;
+ const d=worldPageData(kid(),U.world);
+ if(d.set===n)return;
+ d.set=n;save();
+}
+/* The set and card named in the address, counted from 1; 0 means not named */
+function worldRoute(set,card){
+ if(!set)return;
+ WW.set=set-1;worldRemember(WW.set);
+ if(card){WW.i=card-1;WW.deep=true;}
+}
+const worldHash=()=>`#world/${U.world}`+(WW.set===null?'':`/set/${WW.set+1}`+(WW.deep?`/card/${WW.i+1}`:''));
+function worldUrl(){try{history.replaceState(null,'',routeHash());}catch(e){}}
 const worldSay=t=>({t,r:WORLD_RATE});
 function worldArt(x){return x.photo?`<img class="wd-img" src="${x.photo}" alt="">`:`<span class="wd-emoji">${esc(x.e)}</span>`;}
 /* The sentence with its word marked */
@@ -136,7 +166,7 @@ function worldParts(x,step){
  return parts;
 }
 function worldPlay(){
- if(activePageKey()!=='world'||WW.mode!=='look'||!hasKid())return;
+ if(activePageKey()!=='world'||WW.mode!=='look'||WW.done||!hasKid())return;
  const x=worldCur(),run=++WW.run;
  clearTimeout(WW.timer);
  if(!SS){worldFinished();return;} // nothing to wait for
@@ -158,24 +188,47 @@ function worldAuto(){
  if(WW.mode==='look')worldPlay();
  else if(WW.mode==='find')worldAsk(true);
 }
+/* Shows card i of the set on screen and lets it play */
+function worldShow(i){
+ const set=worldSetIndex(U.world);
+ Object.assign(WW,{set,i,deep:true,done:false,card:''});WW.run++;
+ worldRemember(set);worldUrl();
+ go();
+ worldAuto();
+}
 function worldMove(){
- const items=worldItems(U.world),x=worldCur();
+ const n=worldSetItems().length,i=worldCardIndex(),x=worldCur();
  worldMarkSeen(x);
  // Only a card that was heard to the end pays
  if(WW.played)payItem('worldCard','card:'+x.key);
- WW.i=(WW.i+1)%items.length;WW.card='';WW.run++;
+ if(i+1<n){worldShow(i+1);return;}
+ clearTimeout(WW.timer);
+ Object.assign(WW,{set:worldSetIndex(U.world),i,done:true,card:''});WW.run++;
  go();
- if(WW.i===0)toast('You saw them all! 🎉',false);
+ const h=$('#wdDone');if(h&&h.focus)h.focus({preventScroll:true});
+ announce('Set done!');
+ if(VS.auto)speakSeq([worldSay('Set done!')]);
+}
+/* A set was chosen: it starts at its first card. Find it stays on if it is open for that set. */
+function worldOpenSet(n){
+ const count=worldSets(U.world).length;
+ clearTimeout(WW.timer);
+ Object.assign(WW,{set:((n%count)+count)%count,i:0,deep:false,done:false,card:'',playing:false,find:null});WW.run++;
+ worldRemember(WW.set);
+ if(WW.mode==='find'&&worldFindOpen(kid(),U.world))worldNewRound();else WW.mode='look';
+ worldUrl();
+ go();
  worldAuto();
 }
 
 /* ---- Find it: two pictures, never a wrong answer ---- */
 function worldNewRound(){
- const items=worldItems(U.world),qs=shuffle(items).slice(0,WORLD_ROUND).map(ans=>{
-  const others=items.filter(x=>x.key!==ans.key&&x.w.toLowerCase()!==ans.w.toLowerCase());
-  // Two pictures that look the same would make the question a guess
-  const clear=others.filter(x=>(x.photo||x.e)!==(ans.photo||ans.e));
-  const other=pick(clear.length?clear:others);
+ const items=worldSetItems(),all=worldItems(U.world),qs=shuffle(items).slice(0,WORLD_ROUND).map(ans=>{
+  const named=list=>list.filter(x=>x.key!==ans.key&&x.w.toLowerCase()!==ans.w.toLowerCase());
+  // Two pictures that look the same would make the question a guess, so another set lends one if need be
+  const clear=list=>named(list).filter(x=>(x.photo||x.e)!==(ans.photo||ans.e));
+  const pool=[clear(items),clear(all),named(all)].find(l=>l.length);
+  const other=pick(pool);
   return {ans,choices:shuffle([ans,other])};
  });
  WW.find={qs,q:0,answered:'',done:false,id:++WW.run};
@@ -225,6 +278,7 @@ function worldSetMode(mode){
   return;
  }
  clearTimeout(WW.timer);
+ if(WW.done){WW.done=false;WW.i=0;WW.deep=false;worldUrl();}
  WW.mode=mode;WW.run++;WW.card='';WW.playing=false;WW.find=null;
  if(mode==='find')worldNewRound();
  go();
@@ -240,9 +294,20 @@ function worldTile(n){
  speakSeq(x.s?[worldSay(x.w),500,worldSay(x.s)]:[worldSay(x.w)]);
 }
 
-function worldDotsHtml(k,items){
- const seen=worldSeen(k,U.world),n=items.filter(x=>seen[x.key]).length;
- return `<div class="wd-dots" role="img" aria-label="${n} of ${items.length} cards seen">${items.map((x,i)=>`<i class="${seen[x.key]?'on':''}${WW.mode==='look'&&i===WW.i?' now':''}"></i>`).join('')}</div>`;
+const worldMini=x=>x.photo?`<img class="wd-mini" src="${x.photo}" alt="">`:`<span class="wd-mini" aria-hidden="true">${esc(x.e)}</span>`;
+function worldSetsHtml(k){
+ const seen=worldSeen(k,U.world),at=worldSetIndex(U.world);
+ return `<div class="chips wd-sets" role="group" aria-label="Sets">${worldSets(U.world).map((s,i)=>`<button type="button" class="chip wd-set ${i===at?'on':''}" data-a="wset" data-n="${i}" aria-pressed="${i===at}" aria-label="Set ${i+1}, ${s.length} card${s.length===1?'':'s'}, ${s.filter(x=>seen[x.key]).length} seen">${worldMini(s[0])}<span>Set ${i+1}</span><span class="wd-dots" aria-hidden="true">${s.map(x=>`<i class="${seen[x.key]?'on':''}"></i>`).join('')}</span></button>`).join('')}</div>`;
+}
+/* Every card of the set, to open just one */
+function worldPicksHtml(){
+ const at=WW.done?-1:worldCardIndex();
+ return `<div class="wd-picks" role="group" aria-label="Cards in this set">${worldSetItems().map((x,i)=>`<button type="button" class="wd-pick" data-a="wopen" data-n="${i}" aria-label="Open card: ${esc(x.w)}"${i===at?' aria-current="true"':''}>${worldMini(x)}<span>${esc(x.w)}</span></button>`).join('')}</div>`;
+}
+function worldDoneHtml(k){
+ const open=worldFindOpen(k,U.world);
+ return `<div class="wd-card wd-done"><span class="wd-emoji" aria-hidden="true">🎉</span><div class="wd-word" id="wdDone" tabindex="-1">Set done!</div></div>
+  <div class="row wd-btns"><button type="button" class="big spk" data-a="wset" data-n="${worldSetIndex(U.world)}">🔁 Play this set again</button><button type="button" class="big go" data-a="wnextset">Next set ▶</button><button type="button" class="big alt" data-a="wmode" data-v="find">${open?'🔎':'🔒'} Find it</button></div>`;
 }
 function worldLookHtml(){
  const x=worldCur(),card=`${P.cur}:${U.world}:${x.key}`;
@@ -251,9 +316,11 @@ function worldLookHtml(){
   WW.card=card;WW.hi=false;WW.playing=false;WW.played=!SS;
   WW.shown=WW.ready=!SS||!VS.auto;
  }
- return `<div class="wd-card" data-a="wcard">${worldArt(x)}<div class="wd-word${WW.hi?' hl':''}" id="wdWord">${esc(x.w)}</div>
+ const i=worldCardIndex(),n=worldSetItems().length;
+ return `<p class="note" style="text-align:center">Set ${worldSetIndex(U.world)+1}. Card ${i+1} of ${n}.</p>
+  <div class="wd-card" data-a="wcard">${worldArt(x)}<div class="wd-word${WW.hi?' hl':''}" id="wdWord">${esc(x.w)}</div>
   <p class="wd-sent${WW.shown?'':' wd-wait'}" id="wdSent">${x.s?worldSentenceHtml(x):''}</p></div>
-  <div class="row wd-btns${WW.ready?'':' wd-wait'}" id="wdBtns"><button type="button" class="big spk" id="wdAgain" data-a="wagain">${WW.played?'🔊 Again':'🔊 Hear it'}</button><button type="button" class="big go" data-a="wnext">Next ▶</button></div>`;
+  <div class="row wd-btns${WW.ready?'':' wd-wait'}" id="wdBtns"><button type="button" class="big" data-a="wback"${i?'':' disabled'}>◀ Back</button><button type="button" class="big spk" id="wdAgain" data-a="wagain">${WW.played?'🔊 Again':'🔊 Hear it'}</button><button type="button" class="big go" data-a="wnext">Next ▶</button></div>`;
 }
 function worldFindHtml(){
  const f=WW.find;
@@ -268,18 +335,20 @@ function worldFindHtml(){
   <p class="wd-sent${f.answered?'':' wd-wait'}">${f.answered?esc(q.ans.tell):''}</p>
   <p class="note" style="text-align:center">${f.q+1} of ${f.qs.length}</p>`;
 }
-function worldGridHtml(items){
- return `<p class="note">Tap a picture to hear it.</p><div class="wd-grid">${items.map((x,i)=>`<button type="button" class="wd-tile" data-a="wtile" data-n="${i}">${worldArt(x)}<span class="wd-name">${esc(x.w)}</span></button>`).join('')}</div>`;
+/* data-n is the place on the whole page, which is what worldTile reads */
+function worldGridHtml(){
+ let n=0;
+ return `<p class="note">Tap a picture to hear it.</p>${worldSets(U.world).map((s,i)=>`<h3>Set ${i+1}</h3><div class="wd-grid">${s.map(x=>`<button type="button" class="wd-tile" data-a="wtile" data-n="${n++}">${worldArt(x)}<span class="wd-name">${esc(x.w)}</span></button>`).join('')}</div>`).join('')}`;
 }
 function rWorld(){
- const k=kid(),p=worldPage(U.world),items=worldItems(p.id),open=worldFindOpen(k,p.id);
+ const k=kid(),p=worldPage(U.world),open=worldFindOpen(k,p.id);
  if(WW.mode==='find'&&!WW.find)worldNewRound();
  const mode=(id,label,extra)=>`<button type="button" class="chip ${WW.mode===id?'on':''}" data-a="wmode" data-v="${id}" aria-pressed="${WW.mode===id}"${extra||''}>${label}</button>`;
  return `<h2><span aria-hidden="true">${p.icon}</span> ${p.name}</h2>
  <div class="chips" role="group" aria-label="Ways to play">${mode('look','👀 Look and listen')}${mode('find',`${open?'🔎':'🔒'} Find it`,open?'':' aria-describedby="wdLocked"')}${mode('grid','🖼️ All pictures')}</div>
- ${open?'':'<span id="wdLocked" class="sr-only">Opens after all the cards have been seen</span>'}
- ${worldDotsHtml(k,items)}
- ${WW.mode==='find'?worldFindHtml():WW.mode==='grid'?worldGridHtml(items):worldLookHtml()}`;
+ ${open?'':'<span id="wdLocked" class="sr-only">Opens after all the cards in this set have been seen</span>'}
+ ${worldSetsHtml(k)}
+ ${WW.mode==='find'?worldFindHtml():WW.mode==='grid'?worldGridHtml():(WW.done?worldDoneHtml(k):worldLookHtml())+worldPicksHtml()}`;
 }
 function worldClick(a,d){
  switch(a){
@@ -293,6 +362,16 @@ function worldClick(a,d){
   WORLD_NEXT_AT=Date.now();
   worldMove();break;
  }
+ case 'wback':{
+  const i=worldCardIndex();
+  if(!WW.ready||!i||Date.now()-WORLD_NEXT_AT<WORLD_TAP_GAP_MS)break;
+  WORLD_NEXT_AT=Date.now();
+  worldShow(i-1);break;
+ }
+ case 'wopen':worldShow(+d.n);break;
+ // Nor may it answer "Set done!" before anyone has seen it
+ case 'wset':if(!WW.done||Date.now()-WORLD_NEXT_AT>=WORLD_TAP_GAP_MS)worldOpenSet(+d.n);break;
+ case 'wnextset':if(Date.now()-WORLD_NEXT_AT>=WORLD_TAP_GAP_MS)worldOpenSet(worldSetIndex(U.world)+1);break;
  case 'wround':worldNewRound();go();worldAuto();break;
  case 'wask':worldAsk();break;
  case 'wpick':worldPick(+d.i);break;

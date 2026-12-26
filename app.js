@@ -555,7 +555,7 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
 /* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
 const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
- 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard'];
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard','wback','wopen'];
 const LOCK_MAX_MS=15000;
 function strictOn(){return hasKid()&&kid().patience==='strict';}
 /* The one place the setting changes. A read-only save refuses, so nothing looks saved when it is not. */
@@ -950,7 +950,7 @@ function activePageKey(){
  return U.section;
 }
 function routeHash(){
- if(U.section==='world')return `#world/${U.world}`;
+ if(U.section==='world')return worldHash();
  if(SUB_TABS[U.section])return `#${U.section}/${U.sub}${U.sub==='sight'&&SW.all?'/all':''}`;
  if(U.section==='writing')return '#writing/trace';
  return `#${U.section}`;
@@ -965,7 +965,10 @@ function parseHash(h){
  if(sec==='writing')return {section:'writing',sub:'trace'};
  if(sec==='stories')return {section:'stories',sub:SUB_TABS.stories.some(x=>x[0]===sub)?sub:'day'};
  if(sec==='bedtime')return {section:'stories',sub:'bedtime'}; // old bookmark
- if(sec==='world')return {section:'world',sub:worldPage(sub).id};
+ if(sec==='world'){
+  const p=raw.split('/'),num=(name,at)=>p[at]===name?toInt(p[at+1],1,999,0):0;
+  return {section:'world',sub:worldPage(sub).id,set:num('set',2),card:num('card',4)};
+ }
  if(sec==='parent')return {section:'parent',sub:''};
  if(sec==='shop')return {section:'shop',sub:''};
  if(sec==='today')return {section:'today',sub:''};
@@ -984,7 +987,7 @@ function applyRoute(sec,sub,opts){
  worldMenuSet(false);
  const leavingNight=activePageKey()==='bedtime';
  U.section=sec;
- if(sec==='world'){if(sub)U.world=sub;worldReset();}
+ if(sec==='world'){if(sub)U.world=sub;worldReset();worldRoute(opts.set,opts.card);}
  else if(sub)U.sub=sub;
  else if(SUB_TABS[sec]&&!SUB_TABS[sec].some(x=>x[0]===U.sub))U.sub=SUB_TABS[sec][0][0];
  if(leavingNight&&activePageKey()!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
@@ -1018,7 +1021,7 @@ window.addEventListener&&window.addEventListener('hashchange',()=>{
  redirectOldHash();
  const r=parseHash(location.hash);
  if(r.section==='parent'&&!U.parentUnlocked){navigate('today');openParentGate();return;}
- applyRoute(r.section,r.sub,{fromHash:true,view:r.view});
+ applyRoute(r.section,r.sub,{fromHash:true,view:r.view,set:r.set,card:r.card});
 });
 
 /* ---- Header & helpers ---- */
@@ -3036,6 +3039,7 @@ document.addEventListener('click',async e=>{
  case 'kid':
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
   kidChanged();worldReset();
+  if(U.section==='world')worldUrl(); // the old address named the other child's set
   if(activePageKey()==='trace')trBuildScene();
   save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);sightAuto();worldAuto();break;
  case 'defhand':{
@@ -3351,7 +3355,7 @@ ownLoad().then(list=>{OWN=list;OWN_READY=true;pruneBoards();if(list.length&&['sh
 worldLoad().then(list=>{WPH=list;if(list.length&&['world','parent'].includes(activePageKey()))go();}).catch(()=>{});
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
-else if(initRoute.section==='world'){U.section='world';U.world=initRoute.sub;}
+else if(initRoute.section==='world'){U.section='world';U.world=initRoute.sub;worldRoute(initRoute.set,initRoute.card);}
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}
 SW.all=initRoute.view==='all';
 go();
