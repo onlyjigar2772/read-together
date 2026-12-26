@@ -48,6 +48,30 @@ const WW={mode:'look',i:0,card:'',shown:false,ready:false,hi:false,played:false,
 const WORLD_RATE=0.85; // of the parent's voice speed, never faster
 const WORLD_ROUND=5,WORLD_SHOW_MS=2000,WORLD_STEP_MAX_MS=9000,WORLD_TAP_GAP_MS=600;
 let WORLD_NEXT_AT=-Infinity;
+/* Saved per child: page -> {seen:{item key:1}, rounds: Find it rounds played} */
+function normWorld(k){
+ const w=normObj(k.world),out={};
+ for(const p of WORLD_PAGES){
+  if(!w[p.id])continue;
+  const v=normObj(w[p.id]),seen={};
+  Object.keys(normObj(v.seen)).filter(key=>p.words.some(x=>x.w===key)||WORLD_EXTRA_ID.test(key)).slice(0,60).forEach(key=>seen[key]=1);
+  out[p.id]={seen,rounds:toInt(v.rounds,0,100000,0)};
+ }
+ k.world=out;
+}
+/* What is on screen, for the one-coin-per-attempt guard */
+const worldView=()=>`${U.world}:${WW.mode}:${WW.mode==='find'&&WW.find?WW.find.id+':'+WW.find.q:WW.i}`;
+function worldMarkSeen(x){
+ const k=kid(),d=worldPageData(k,U.world);
+ if(d.seen[x.key])return;
+ d.seen[x.key]=1;recordPractice('world:'+U.world+':'+x.key);save();
+}
+function worldProgressHtml(k){
+ return `<div class="panel"><h3>My world</h3>${WORLD_PAGES.map(p=>{
+  const items=p.words.map(x=>[x.w,worldSeen(k,p.id)[x.w]]).concat(worldExtras(p.id).filter(x=>!x.only||x.only===k.wid).map(x=>[x.name,worldSeen(k,p.id)[x.id]]));
+  return `<p class="note">${p.name}: ${items.filter(x=>x[1]).length} of ${items.length} cards seen. Find it rounds played: ${worldRounds(k,p.id)}.</p>${chipList(items)}`;
+ }).join('')}</div>`;
+}
 /* Every item on a page for the current child: the built-in words, with the parent's photo where
    there is one (one made only for this child wins), then the items the parent added */
 function worldItems(pageId){
@@ -95,6 +119,9 @@ function worldSettle(){
 function worldFinished(){
  WW.played=true;
  worldSettle();
+ if(activePageKey()!=='world'||WW.mode!=='look'||!hasKid())return;
+ worldMarkSeen(worldCur());
+ go(); // the dot fills in, and Find it may open
 }
 /* Called by stopSpeech: a tap stops the talking */
 function worldStopped(){
@@ -132,7 +159,10 @@ function worldAuto(){
  else if(WW.mode==='find')worldAsk(true);
 }
 function worldMove(){
- const items=worldItems(U.world);
+ const items=worldItems(U.world),x=worldCur();
+ worldMarkSeen(x);
+ // Only a card that was heard to the end pays
+ if(WW.played)payItem('worldCard','card:'+x.key);
  WW.i=(WW.i+1)%items.length;WW.card='';WW.run++;
  go();
  if(WW.i===0)toast('You saw them all! 🎉',false);
@@ -162,7 +192,7 @@ function worldPick(i){
  f.answered=right?'right':'shown';
  go();
  let line=q.ans.tell;
- if(right){line=pick(PRAISE);toast('🌟 '+line,false);}
+ if(right){line=pick(PRAISE);toast('🌟 '+line,false);payItem('worldFind','find:'+q.ans.key);}
  else announce(line);
  const step=++WW.run;
  let moved=false;
@@ -215,7 +245,7 @@ function worldLookHtml(){
  const x=worldCur(),card=`${P.cur}:${U.world}:${x.key}`;
  // A new card starts with its sentence and buttons hidden, unless nothing will play by itself
  if(WW.card!==card){
-  WW.card=card;WW.hi=false;WW.playing=false;WW.played=false;
+  WW.card=card;WW.hi=false;WW.playing=false;WW.played=!SS;
   WW.shown=WW.ready=!SS||!VS.auto;
  }
  return `<div class="wd-card" data-a="wcard">${worldArt(x)}<div class="wd-word${WW.hi?' hl':''}" id="wdWord">${esc(x.w)}</div>
