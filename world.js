@@ -282,7 +282,7 @@ function worldClick(a,d){
  switch(a){
  case 'wmenu':worldMenuSet(!WORLD_MENU);break;
  case 'wmode':worldSetMode(d.v);break;
- case 'wcard':break; // the tap has already stopped the talking
+ case 'wcard':if(!WW.ready&&!WW.playing)worldPlay();break; // otherwise the tap has already stopped the talking
  case 'wagain':worldPlay();break;
  case 'wnext':{
   // The second tap of a double tap must not skip the next card
