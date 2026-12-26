@@ -1,5 +1,5 @@
 /* Read Together offline service worker (works on HTTPS / localhost, skipped on file://) */
-const CACHE = 'read-together-v9';
+const CACHE = 'read-together-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './app.js',
   './board.js',
   './sight.js',
+  './world.js',
   './manifest.json',
   './icon.svg',
   './data/phonics.js',
@@ -15,7 +16,8 @@ const ASSETS = [
   './data/daytime.js',
   './data/math.js',
   './data/coins.js',
-  './data/tracing.js'
+  './data/tracing.js',
+  './data/world.js'
 ];
 
 self.addEventListener('install', event => {

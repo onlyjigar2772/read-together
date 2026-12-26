@@ -13,7 +13,9 @@ const COIN_RULES={
  mathRound:{coins:1,why:'You solved it.',label:'Finish a maths round'},
  soundItem:{coins:1,why:'You practised a sound.',label:'Practise a letter sound: Got it or I said it (every time)',repeat:true},
  sightItem:{coins:1,why:'You read a sight word.',label:'Read a sight word: I can read it (every time)',repeat:true},
- trickyItem:{coins:1,why:'You read a word.',label:'Know a Tricky or Common word: I know it (every time)',repeat:true}
+ trickyItem:{coins:1,why:'You read a word.',label:'Know a Tricky or Common word: I know it (every time)',repeat:true},
+ worldCard:{coins:1,why:'You finished a card.',label:'Finish a My world card: hear it, then Next (every time)',repeat:true},
+ worldFind:{coins:1,why:'You found it.',label:'Find the right picture in My world (every time)',repeat:true}
 };
 const COIN_DAILY_CAP=300;            // default per child; a parent can change it. High so repeated tracing keeps paying
 const COIN_OLD_DAILY_CAPS=[20,100];  // saves still on an earlier default (20, then 100) move to the new one

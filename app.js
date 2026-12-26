@@ -66,6 +66,7 @@ function mk(n,a,h){
   patience:'relaxed',
   numbers:{},
   math:{},
+  world:{},
   history:{},
   starLog:{},
   stars:0,
@@ -109,6 +110,8 @@ function normKid(k){
  normBoards(k);
  normCopies(k);
  normSight(k);
+ normWorld(k);
+ if(k.wid!==undefined&&!(typeof k.wid==='string'&&WORLD_KID_ID.test(k.wid)))delete k.wid;
  const l=normObj(k.listen),n=v=>toInt(v,0,1000000,0);
  k.listen={allowed:l.allowed===true,on:l.on===true,check:l.check===true,sentences:n(l.sentences),words:n(l.words),right:n(l.right),wrong:n(l.wrong)};
  return k;
@@ -333,7 +336,7 @@ function payTracing(){
    An attempt is one view of a card: go() starts a new one when another card or page is shown. */
 const ATT={view:'',paid:new Set()};
 function attemptSync(){
- const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:'';
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='world'?worldView():'';
  const view=`${P.cur}|${pk}|${card}`;
  if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
 }
@@ -364,7 +367,7 @@ function coinFeedback(n,why,balance){
  COIN_POP.timer=setTimeout(()=>{COIN_POP.n=0;d.remove();},2800);
  try{if(ACTX){tone(ACTX.destination,987.77,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,1318.5,ACTX.currentTime+0.09,0.28,0.09);}}catch(e){}
  // Optional spoken message, queued after the praise that is already being said
- if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH&&!SW.playing)say1(msg);},1600);}
+ if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH&&!SW.playing&&!WW.playing)say1(msg);},1600);}
 }
 function streakDays(k,itemKey){
  const h=k&&k.history&&k.history[itemKey];
@@ -543,6 +546,7 @@ function stopSpeech(){
  if(NUM_LOCK.on){const id=NUM_LOCK.id;setTimeout(()=>numUnlock(id),0);}
  document.querySelectorAll('.wchip.hl,.hl-bed,.sw-l.hl,.sw-word.hl').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
  SW.hi=null;SW.playing=false;
+ worldStopped();
 }
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 /* ---- Strict patience mode: wait for the instruction to finish ----
@@ -551,7 +555,7 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
 /* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
 const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
- 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic'];
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard'];
 const LOCK_MAX_MS=15000;
 function strictOn(){return hasKid()&&kid().patience==='strict';}
 /* The one place the setting changes. A read-only save refuses, so nothing looks saved when it is not. */
@@ -842,7 +846,9 @@ function openBackupPreview(rawText){
   return;
  }
  const pics=normOwn(parsed.ownStickers);
- const skipped=(Array.isArray(parsed.ownStickers)?parsed.ownStickers.length:0)-pics.length;
+ const photos=normWorldPhotos(parsed.worldPhotos);
+ const count=a=>Array.isArray(a)?a.length:0;
+ const skipped=count(parsed.ownStickers)-pics.length+count(parsed.worldPhotos)-photos.length;
  const listHtml=m.kids.length
   ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${coinDeco} ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.sight} sight words · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
@@ -853,6 +859,7 @@ function openBackupPreview(rawText){
    <p style="margin:0 0 4px"><b>Profiles (${m.kids.length}):</b></p>${listHtml}
    ${m.rewards.length?`<p style="margin:6px 0 0"><b>Real rewards:</b> ${esc(m.rewards.join(', '))}</p>`:''}
    ${pics.length?`<p style="margin:6px 0 0"><b>My own pictures:</b> ${esc(pics.map(x=>x.name).join(', '))}</p>`:''}
+   ${photos.length?`<p style="margin:6px 0 0"><b>My world photos:</b> ${photos.length}</p>`:''}
    ${skipped>0?`<p style="margin:6px 0 0">${skipped} picture(s) skipped: not a small PNG or JPEG.</p>`:''}
   </div>
   <p class="warn-note">Restoring replaces the current data on this device. Your current save will be backed up locally first so you can undo if needed.</p>`,
@@ -869,6 +876,7 @@ function openBackupPreview(rawText){
    go();
    const msg=$('#bkmsg');if(msg)msg.textContent='Backup restored. Previous save kept for Undo.';
    if(pics.length)restoreOwnStickers(pics);else pruneBoards();
+   if(photos.length)restoreWorldPhotos(photos);
   }
  });
 }
@@ -911,6 +919,7 @@ const SECTIONS=[
  ['writing','Writing','✏️'],
  ['maths','Maths','🔢'],
  ['stories','Stories','📚'],
+ ['world','My world','🌍'],
  ['board','Sticker board','🖼️']
 ];
 const SUB_TABS={
@@ -920,9 +929,9 @@ const SUB_TABS={
  stories:[['day','Daytime stories','☀️'],['bedtime','Bedtime stories','🌙']]
 };
 const U={
- section:'today',sub:'letters',parentTab:'guide',parentUnlocked:false,gateAns:0,
+ section:'today',sub:'letters',world:'school',parentTab:'guide',parentUnlocked:false,gateAns:0,
  grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,
- stheme:'heroes',bkPics:false,
+ stheme:'heroes',bkPics:false,wpPage:'school',wpOnly:false,
  glv:0,gsel:null,daysel:null,btlv:0,btsel:null,btFull:false,btDim:0,
  story:null,storyOrder:{},turn:false,slow:false,gm:null,G:null,bk:'',
  trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:'right',trLhBar:false,trInk:'guided',trSize:1,
@@ -941,6 +950,7 @@ function activePageKey(){
  return U.section;
 }
 function routeHash(){
+ if(U.section==='world')return `#world/${U.world}`;
  if(SUB_TABS[U.section])return `#${U.section}/${U.sub}${U.sub==='sight'&&SW.all?'/all':''}`;
  if(U.section==='writing')return '#writing/trace';
  return `#${U.section}`;
@@ -955,6 +965,7 @@ function parseHash(h){
  if(sec==='writing')return {section:'writing',sub:'trace'};
  if(sec==='stories')return {section:'stories',sub:SUB_TABS.stories.some(x=>x[0]===sub)?sub:'day'};
  if(sec==='bedtime')return {section:'stories',sub:'bedtime'}; // old bookmark
+ if(sec==='world')return {section:'world',sub:worldPage(sub).id};
  if(sec==='parent')return {section:'parent',sub:''};
  if(sec==='shop')return {section:'shop',sub:''};
  if(sec==='today')return {section:'today',sub:''};
@@ -970,9 +981,11 @@ function applyRoute(sec,sub,opts){
  opts=opts||{};
  if(sec==='parent'&&!U.parentUnlocked){openParentGate();return;}
  stopSpeech();trStopDemo();trStopPulse();
+ worldMenuSet(false);
  const leavingNight=activePageKey()==='bedtime';
  U.section=sec;
- if(sub)U.sub=sub;
+ if(sec==='world'){if(sub)U.world=sub;worldReset();}
+ else if(sub)U.sub=sub;
  else if(SUB_TABS[sec]&&!SUB_TABS[sec].some(x=>x[0]===U.sub))U.sub=SUB_TABS[sec][0][0];
  if(leavingNight&&activePageKey()!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
  U.story=null;U.turn=false;
@@ -992,6 +1005,7 @@ function applyRoute(sec,sub,opts){
  if(activePageKey()==='trace'&&hasKid())gate(trIntroSpeech(),true);
  if(activePageKey()==='math'&&U.mathProb&&hasKid())gate([U.mathProb.spoken],true);
  if(activePageKey()==='sight')sightAuto();
+ worldAuto();
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
 function redirectOldHash(){
@@ -1019,7 +1033,7 @@ function hdr(){
  const k=kid();
  kidsEl.innerHTML=P.kids.map((c,i)=>`<button type="button" data-a="kid" data-i="${i}" class="${i===P.cur?'on':''}" aria-pressed="${i===P.cur}" aria-label="Switch to ${esc(c.name)}"><span aria-hidden="true">${esc(c.av)}</span>${esc(c.name)}</button>`).join('')+
   `<span class="stars" aria-label="${k.stars} stars">⭐ ${k.stars}</span><button type="button" class="coins${Date.now()-COIN_BUMP<1200?' bump':''}" data-a="shop" aria-label="${k.coins} coins. Open the coin shop">${coinDeco} ${k.coins}</button><button type="button" data-a="gear" aria-label="Parent area" title="Parent area">⚙️</button>`;
- tabsEl.innerHTML=SECTIONS.map(t=>`<button type="button" data-a="sec" data-s="${t[0]}" ${U.section===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`).join('');
+ tabsEl.innerHTML=SECTIONS.map(t=>t[0]==='world'?worldTabHtml(t):`<button type="button" data-a="sec" data-s="${t[0]}" ${U.section===t[0]?'aria-current="page"':''}><span class="ti" aria-hidden="true">${t[2]}</span>${t[1]}</button>`).join('');
 }
 function subnavHtml(sec){
  const list=SUB_TABS[sec];if(!list)return '';
@@ -2490,14 +2504,14 @@ function normOwn(list){
  }
  return out;
 }
-function ownRequest(mode,run){
+function ownRequest(mode,run,dbName='readtogether.pictures',store='stickers'){
  return new Promise((res,rej)=>{
   if(typeof indexedDB==='undefined'){rej(new Error('no storage'));return;}
-  const open=indexedDB.open('readtogether.pictures',1);
-  open.onupgradeneeded=()=>open.result.createObjectStore('stickers',{keyPath:'id'});
+  const open=indexedDB.open(dbName,1);
+  open.onupgradeneeded=()=>open.result.createObjectStore(store,{keyPath:'id'});
   open.onerror=()=>rej(open.error);
   open.onsuccess=()=>{
-   const db=open.result,tx=db.transaction('stickers',mode),req=run(tx.objectStore('stickers'));
+   const db=open.result,tx=db.transaction(store,mode),req=run(tx.objectStore(store));
    tx.oncomplete=()=>{db.close();res(req&&req.result);};
    tx.onerror=tx.onabort=()=>{db.close();rej(tx.error);};
   };
@@ -2560,10 +2574,11 @@ async function restoreOwnStickers(list){
  pruneBoards();go();
  if(failed)toast(`${failed} of your pictures could not be restored.`,true);
 }
-const ownKb=()=>Math.ceil(OWN.reduce((n,x)=>n+x.data.length,0)/1024);
+const ownKb=()=>Math.ceil(OWN.concat(WPH).reduce((n,x)=>n+x.data.length,0)/1024);
 function backupText(indent){
  const out=Object.assign({exportedAt:todayStr()},P);
  if(U.bkPics&&OWN.length)out.ownStickers=OWN;
+ if(U.bkPics&&WPH.length)out.worldPhotos=WPH;
  return JSON.stringify(out,null,indent);
 }
 function ownPanelHtml(){
@@ -2640,7 +2655,7 @@ function rCoinsTab(){
   <p><label for="rwPrice">Price in coins</label><br><input class="nm" id="rwPrice" type="number" inputmode="numeric" min="1" max="100000" placeholder="30"></p>
   <button type="button" class="go" data-a="rwadd">+ Add reward</button></div>
  ${ownPanelHtml()}
- <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing, letter sounds and single words pay every time, once for each card shown. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
+ <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing, letter sounds, single words and My world cards and answers pay every time, once for each card shown. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
  ${coinSummaryHtml(k)}`;
 }
 
@@ -2661,7 +2676,7 @@ function listenSettingsHtml(){
 /* ---- Parent area (Guide, Progress & What to teach next, Profiles, Voice, Backup & Reset) ---- */
 function rParent(){
  const k=kid(),pt=U.parentTab;
- const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['voice','Voice & reading'],['backup','Backup & reset']];
+ const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['world','My world photos'],['voice','Voice & reading'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
  ${loadNoticeHtml()}${handAskHtml()}${patienceHtml()}
  <div class="subnav" role="tablist" aria-label="Parent area sections">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${pt===t[0]}" class="${pt===t[0]?'on':''}" data-a="ptab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
@@ -2675,6 +2690,7 @@ function rParent(){
   <div class="panel"><h3>A gentle note</h3><p>Many children start reading between 5 and 7. Every child is different. If you have ongoing worries, talk with their teacher or pediatrician.</p></div>`;
  }
  if(pt==='coins')return head+rCoinsTab();
+ if(pt==='world')return head+worldPhotosHtml();
  if(pt==='profiles'){
   return `${head}<h2>Child profiles</h2>
   <div class="panel">${P.kids.map((c,i)=>`<div class="child-card ${i===P.cur?'cur':''}">
@@ -2724,7 +2740,7 @@ function rParent(){
   <div class="warn-note"><b>Important (Safari):</b> Progress is stored only in this browser on this device. Safari may delete stored site data after <b>7 days without a visit</b>. Download a dated backup file regularly.</div>
   <div class="panel">
    <h3>1. Save a backup</h3>
-   ${OWN.length?`<p><label><input type="checkbox" id="bkPics" ${U.bkPics?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Include my own pictures (${OWN.length}, about ${ownKb()} KB)</label></p>`:''}
+   ${OWN.length+WPH.length?`<p><label><input type="checkbox" id="bkPics" ${U.bkPics?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Include my own pictures (${OWN.length+WPH.length}, about ${ownKb()} KB)</label></p>`:''}
    <div class="row" style="justify-content:flex-start">
     <button type="button" class="big go" data-a="bkdl">⬇️ Download dated backup file</button>
     <button type="button" data-a="bkshow">Show backup text</button>
@@ -2754,6 +2770,7 @@ function rParent(){
  const upList='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),loList='abcdefghijklmnopqrstuvwxyz'.split('');
  const upDone=upList.filter(c=>k.tracing['U:'+c]).length,loDone=loList.filter(c=>k.tracing['L:'+c]).length;
  const swDone=SIGHT_ALL.filter(x=>k.tracing['W:'+x.w]).length,numTrDone=NUM_TRACE_ALL.filter(x=>k.tracing['N:'+x.w]).length;
+ const worldPanel=worldProgressHtml(k);
  const nmCDone=Array.from({length:21},(_,i)=>k.numbers['c:'+i]).filter(Boolean).length;
  const nmTDone=TENS_DATA.filter(x=>k.numbers['t:'+x.v]).length;
  const mathSolved=[1,2,3,4,5].reduce((s,lv)=>s+(k.math['L'+lv]||0),0);
@@ -2788,11 +2805,12 @@ function rParent(){
   <p class="note">Counting (0–20): ${nmCDone}/21</p>${chipList(Array.from({length:21},(_,i)=>[String(i),k.numbers['c:'+i]]))}
   <p class="note">Count by 10s: ${nmTDone}/10</p>${chipList(TENS_DATA.map(x=>[String(x.v),k.numbers['t:'+x.v]]))}
   <p class="note">Add &amp; Subtract solved: ${mathSolved}</p>${chipList([1,2,3,4,5].map(lv=>{const n=k.math['L'+lv]||0,goal=MATH_LV_INFO[lv].goal;return [`Level ${lv}`,n>=goal,`${n}/${goal}`];}))}</div>
+ ${worldPanel}
  <div class="panel"><h3>Star chart: ${k.stars} stars</h3><p class="note">Limited to 1 star per item per day to keep progress meaningful.</p><div>${Array.from({length:Math.max(30,Math.ceil(k.stars/10)*10)},(_,i)=>`<span class="star ${i<k.stars?'on':''}" aria-hidden="true">⭐</span>`).join('')}</div><h3>Stickers</h3><div style="font-size:2.4rem">${Math.floor(k.stars/3)?STK.slice(0,Math.min(STK.length,Math.floor(k.stars/3))).join(' '):'<span class="note">Every 3 stars earns a sticker.</span>'}</div></div>`;
 }
 
 /* ---- Render & focus preservation ---- */
-const PAGE_RENDERERS={board:rBoard,shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,sight:rSight,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,parent:rParent};
+const PAGE_RENDERERS={board:rBoard,shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,sight:rSight,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,world:rWorld,parent:rParent};
 function focusSelectorOf(el){
  if(!el||el===document.body||el===document.documentElement)return '';
  if(el.id)return `#${el.id}`;
@@ -3013,9 +3031,9 @@ document.addEventListener('click',async e=>{
  case 'parentlock':U.parentUnlocked=false;U.editingKid=-1;navigate('today');break;
  case 'kid':
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
-  kidChanged();
+  kidChanged();worldReset();
   if(activePageKey()==='trace')trBuildScene();
-  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);sightAuto();break;
+  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);sightAuto();worldAuto();break;
  case 'defhand':{
   const target=d.i!==undefined?P.kids[+d.i]:kid();
   target.hand=d.v==='left'?'left':'right';target.handSet=true;
@@ -3251,11 +3269,11 @@ document.addEventListener('click',async e=>{
  case 'reset':{
   const k=kid();
   openConfirm({title:`Reset ${k.name}?`,message:`Reset all progress for ${k.name}? A backup snapshot is saved locally before resetting.`,confirmLabel:'Reset progress',danger:true,onConfirm:()=>{
-   saveSnapshot(JSON.stringify(P));P.kids[P.cur]=mk(k.name,k.av,k.hand);save();toast(`Reset ${k.name}`,true);go();
+   saveSnapshot(JSON.stringify(P));P.kids[P.cur]=Object.assign(mk(k.name,k.av,k.hand),k.wid?{wid:k.wid}:{});save();toast(`Reset ${k.name}`,true);go();
   }});
   break;
  }
- default:if(!boardClick(a,d))sightClick(a,d);
+ default:if(!boardClick(a,d)&&!worldClick(a,d))sightClick(a,d);
  }
 });
 
@@ -3313,7 +3331,7 @@ if(bootBtn)bootBtn.addEventListener('click',()=>{
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
  if(SS){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
  const b=$('#boot');if(b)b.remove();
- sightAuto(); // the app may have been opened straight on a sight word card
+ sightAuto();worldAuto(); // the app may have been opened straight on a card
 });
 
 /* ---- Service worker registration (HTTPS / localhost only — never throws on file://) ---- */
@@ -3326,8 +3344,10 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location
 /* ---- Initial route from hash ---- */
 redirectOldHash();
 ownLoad().then(list=>{OWN=list;OWN_READY=true;pruneBoards();if(list.length&&['shop','parent','board'].includes(activePageKey()))go();}).catch(()=>{});
+worldLoad().then(list=>{WPH=list;if(list.length&&['world','parent'].includes(activePageKey()))go();}).catch(()=>{});
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
+else if(initRoute.section==='world'){U.section='world';U.world=initRoute.sub;}
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}
 SW.all=initRoute.view==='all';
 go();

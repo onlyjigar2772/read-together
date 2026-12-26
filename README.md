@@ -59,6 +59,8 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A letter sound: *Got it* or *I said it today* (every time) | 1 |
 | A sight word: *I can read it* (every time) | 1 |
 | A Tricky or Common word: *I know it* (every time) | 1 |
+| A My world card: heard to the end, then *Next* (every time) | 1 |
+| A right picture in My world *Find it* (every time) | 1 |
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
 - **Single items pay every time** too: a letter sound, a sight word, a Tricky word or a Common word. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
@@ -77,6 +79,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
 - **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings.
+- **My world:** My school, My home, My family, My friends and My toys (see below).
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.
 - **Patience mode** (per child). It is the first thing in the **Parent area**, above the tabs, for the current child. On the tracing screen, the **Patience** badge does the same: tap it and pass the parent check to switch between Relaxed and Strict (in Strict the badge waits, like other buttons, while the voice is talking). If the saved progress is read-only, the setting cannot be changed.
   - **Relaxed** (default): a touch is taken at once and stops the voice.
@@ -98,6 +101,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | `data/daytime.js` | Daytime stories and their talk-about-it questions |
 | `data/coins.js` | Coin earning rules, sticker themes and shop items |
 | `data/math.js` | Number words, tens, comparison emojis, maths stories, level descriptions |
+| `world.js`, `data/world.js` | The My world menu, pages and parent photos; the words for each page |
 | `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
 | `manifest.json` | Web App Manifest for home-screen install |
 | `icon.svg` | App icon |
@@ -133,3 +137,14 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 - Reading every word of a set on the same day pays like a game round (1 coin), once a day for each set.
 - With **Interactive reading** on for the child, each card also has a microphone. The same privacy note applies: the voice goes to the browser maker's speech service.
 - Progress shows **Sight words known: X of 40**, and the words are part of the backup file.
+
+## My world
+
+The **My world** tab opens a menu with five pages: **My school, My home, My family, My friends, My toys** (`#world/school`, `#world/home`, `#world/family`, `#world/friends`, `#world/toys`). Each has 10 very common words, each with one picture and a sentence of 3 to 5 words, in [data/world.js](data/world.js). It is meant to be slow and simple: big pictures, one thing at a time, no timer and no wrong answers.
+
+- **Look and listen:** one big card. It says the word, pauses, says it again, pauses, then shows the sentence and reads it once. Then **Again** and **Next** appear. The voice is a little slower here (0.85 of the voice speed setting). With auto-speak off nothing plays by itself; **Hear it** plays the same sequence. In **Relaxed** mode a tap on the card stops the talking and shows the buttons; in **Strict** mode the child waits.
+- **Find it:** opens after all 10 built-in cards of the page have been seen. "Where is the bag?" with two big pictures, 5 questions a round. A wrong tap is never called wrong: the right picture glows, the app says "Here is the bag." and moves on.
+- **All pictures:** tap a picture to hear the word and the sentence. No marking and no coins.
+- **Coins:** 1 for a card heard to the end and then **Next** (stopping the voice early pays nothing; **Again** plays it through), and 1 for each right picture. The daily limit applies.
+- **My world photos** (Parent area): add your own photo for any word, or add up to 20 new items per page with a photo, a word or name, and an optional sentence. Start a name with a capital letter so the app does not say "the" before it. Photos are shrunk to at most 256 px and **stored only on this device**. They are shared by all children unless **only for this child** is ticked. A backup includes them only if *Include my own pictures* is ticked.
+- Cards seen and *Find it* rounds per page are in **Parent area → Progress & next**.
