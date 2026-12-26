@@ -148,8 +148,17 @@ The **My world** tab opens a menu with six pages: **My school, My home, My famil
 - **Find it:** asks about the chosen set. It opens once every card in that set has been seen, or for every set once all 10 built-in cards of the page have been. "Where is the bag?" with two big pictures, up to 5 questions a round. A wrong tap is never called wrong: the right picture glows, the app says "Here is the bag." and moves on.
 - **All pictures:** every card, grouped by set. Tap a picture to hear the word and the sentence. No marking and no coins.
 - **Coins:** 1 for a card heard to the end and then **Next** (stopping the voice early pays nothing; **Again** plays it through), and 1 for each right picture. The daily limit applies.
-- **My world photos** (Parent area): add your own photo for any word, or add up to 40 new items per page with a photo, a word or name, and an optional sentence (items can also come from a details file, see below). Start a name with a capital letter so the app does not say "the" before it. Photos are shrunk to at most 256 px and **stored only on this device**. They are shared by all children unless **only for this child** is ticked. A backup includes photos only if *Include my own pictures* is ticked; added items that have no photo are always included.
+- **My world photos** (Parent area): edit the items you have added (see below), add your own photo for any word, or add up to 40 new items per page with a photo, a word or name, and an optional sentence (items can also come from a details file, see below). Start a name with a capital letter so the app does not say "the" before it. Photos are shrunk to at most 256 px and **stored only on this device**. They are shared by all children unless **only for this child** is ticked. A backup includes photos only if *Include my own pictures* is ticked; added items that have no photo are always included.
 - Cards seen, sets done and *Find it* rounds per page are in **Parent area → Progress & next**.
+
+### Editing added items
+
+**Parent area → My world photos → Added by you** lists your added items page by page, in the order the sets use, each marked *imported* or *added*. **Search** filters by word or sentence.
+
+- **Edit** changes the word, sentence (**Hear it** previews it), emoji, page, who it is for, parent note and photo. The item stays the same one, so its photo and the cards already seen stay with it. **Cancel** changes nothing.
+- **Move up** and **Move down** change the order within a page, and so the sets. They skip over items made only for the other child, and are off while searching.
+- **Delete** asks first, then offers **Undo** for 8 seconds.
+- **Edit all as text** shows every added item in the details file format below. **Check** lists what would be added, changed, removed and left unchanged; **Save changes** applies exactly that, asking first if anything is removed. Keep each `"id"` line: it is how an item is recognised after a rename. Curly quotes from the iPad keyboard are accepted, and a mistake is reported with its line number.
 
 ### My world details file
 
@@ -170,6 +179,7 @@ In **Parent area → My world photos → My world details**, choose a `.json` fi
 
 | Field | Rule |
 | --- | --- |
+| `id` | Optional. Written by export. An id already on this device updates that item; any other is ignored |
 | `page` | Required: `school`, `home`, `family`, `friends`, `toys` or `activities` |
 | `word` | Required, 1 to 40 characters |
 | `sentence` | Optional, up to 140 characters. A new item without one gets "This is <word>." |
@@ -177,6 +187,6 @@ In **Parent area → My world photos → My world details**, choose a `.json` fi
 | `for` | Optional: `"all"` (default) or a child's name as typed in the app (capitals do not matter). For a name that matches no single child, the preview asks you to choose |
 | `note` | Optional, for the parent. Never shown to the child; up to 500 characters are kept |
 
-- An item with the same page, word and child as one already added is not added twice: its sentence (and emoji or note, if given) is updated.
+- An entry whose `id` is already on this device updates that item, including its word, page and child. Without one, an item with the same page, word and child as one already added is not added twice: its sentence (and emoji or note, if given) is updated.
 - Items over the limit of 40 added items per page are listed in the preview and not added. Entries that break a rule above are skipped and listed.
-- **Export My world details** downloads your added items in the same format, without photos, so you can edit the file and import it again. An item made for a child who has since been removed is left out. Importing does not delete or rename items: to change a word, delete the old item first.
+- **Export My world details** downloads your added items in the same format, without photos, so you can edit the file and import it again. An item made for a child who has since been removed is left out. Importing a file never deletes items; to remove some, use **Delete** or **Edit all as text**.
