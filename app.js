@@ -75,6 +75,7 @@ function mk(n,a,h){
   coinDay:{},
   coinLog:[],
   owned:[],
+  copies:{},
   boards:[],
   boardAt:0,
   listen:defListen()
@@ -106,6 +107,7 @@ function normKid(k){
  k.handSet=!!k.hand;
  normCoins(k);
  normBoards(k);
+ normCopies(k);
  normSight(k);
  const l=normObj(k.listen),n=v=>toInt(v,0,1000000,0);
  k.listen={allowed:l.allowed===true,on:l.on===true,check:l.check===true,sentences:n(l.sentences),words:n(l.words),right:n(l.right),wrong:n(l.wrong)};
@@ -342,6 +344,8 @@ function payItem(rule,key){
 /* "I know it" moves straight to the next card, so the second tap of a double tap must not mark that one */
 const MARK_GAP_MS=600;
 let MARKED_AT=-Infinity;
+const BUY_GAP_MS=1000;
+let BOUGHT_AT=-Infinity;
 /* The gold coin picture. coinIco is read as "coins"; coinDeco is for places whose text already says it. */
 const coinIco='<span class="gcoin" role="img" aria-label="coins"></span>';
 const coinDeco='<span class="gcoin" aria-hidden="true"></span>';
@@ -2542,7 +2546,7 @@ function deleteOwnSticker(id){
  const it=OWN.find(x=>x.id===id);if(!it)return;
  openConfirm({title:`Delete ${it.name}?`,message:'It leaves the shop and every sticker book. Coins already spent stay in the history.',confirmLabel:'Delete',danger:true,onConfirm:async()=>{
   try{await ownRemove(id);}catch(e){toast('This browser could not delete the picture.',true);return;}
-  OWN=OWN.filter(x=>x.id!==id);P.kids.forEach(k=>{k.owned=k.owned.filter(x=>x!==id);});pruneBoards();save();go();
+  OWN=OWN.filter(x=>x.id!==id);P.kids.forEach(k=>{k.owned=k.owned.filter(x=>x!==id);if(k.copies)delete k.copies[id];});pruneBoards();save();go();
  }});
 }
 async function restoreOwnStickers(list){
@@ -2584,16 +2588,18 @@ function rShop(){
  const need=p=>k.coins<p?`<span class="note">${p-k.coins} more to go</span>`:'';
  const card=it=>{
   const own=has(it.id),using=k.av===it.e,label=esc(it.e||it.name),special=it.kind==='sticker'&&it.theme!=='own'&&it.price>=60;
-  const action=!own?`data-a="buy" data-id="${it.id}" ${k.coins<it.price?'disabled':''} aria-label="Buy ${esc(it.name||it.e)} for ${it.price} coins"`
-   :it.kind==='avatar'?`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${label} as my picture"`:`disabled aria-label="${esc(it.name||it.e)} is in your sticker book"`;
-  return `<button type="button" class="vcard ${own?'done':''}${special?' special':''}" ${action}><span class="ve" aria-hidden="true">${stickerArt(it)}</span>${it.theme==='own'?`<span class="vw">${esc(it.name)}</span>`:''}${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`${special?'<span class="note">Special</span>':''}<span class="vw">${coinIco} ${it.price}</span>${need(it.price)}`}</button>`;
+  // A picture is bought once. A sticker can be bought again: each purchase is one more copy.
+  const sticker=it.kind==='sticker',n=sticker?ownedCopies(k,it.id):0,buying=sticker||!own;
+  const action=buying?`data-a="buy" data-id="${it.id}" ${k.coins<it.price||n>=COPIES_MAX?'disabled':''} aria-label="Buy ${esc(it.name||it.e)} for ${it.price} coins${n?`. You have ${n}`:''}"`
+   :`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${label} as my picture"`;
+  return `<button type="button" class="vcard ${own?'done':''}${special?' special':''}" ${action}><span class="ve" aria-hidden="true">${stickerArt(it)}</span>${it.theme==='own'?`<span class="vw">${esc(it.name)}</span>`:''}${n?`<span class="vw">You have ${n}</span>`:''}${buying?`${special?'<span class="note">Special</span>':''}<span class="vw">${coinIco} ${it.price}</span>${need(it.price)}`:`<span class="vw">${using?'My picture':'Use it'}</span>`}</button>`;
  };
  const all=stickerItems(),mine=all.filter(i=>has(i.id));
  const themes=STICKER_THEMES.map(t=>[t.id,t.name]).concat(OWN.length?[['own','My own']]:[]);
  const theme=themes.find(t=>t[0]===U.stheme)||themes[0];
  return `<h2>Coin shop</h2>
  <p class="today-stats"><span class="streak-pill solid">${coinDeco} ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button><button type="button" data-a="sec" data-s="board">🖼️ Play on the Sticker board</button></p>
- <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>`<span role="img" aria-label="${esc(i.name)}">${stickerArt(i)}</span>`).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
+ <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>{const n=ownedCopies(k,i.id);return `<span role="img" aria-label="${esc(i.name)}${n>1?`, ${n}`:''}">${stickerArt(i)}${n>1?`<small>x${n}</small>`:''}</span>`;}).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
  <h3>Stickers</h3>
  <div class="chips" role="group" aria-label="Sticker themes">${themes.map(([id,name])=>`<button type="button" class="chip ${id===theme[0]?'on':''}" data-a="stheme" data-k="${id}" aria-pressed="${id===theme[0]}">${esc(name)}</button>`).join('')}</div>
  <h4>${esc(theme[1])}</h4><div class="grid">${all.filter(i=>i.theme===theme[0]).map(card).join('')}</div>
@@ -2961,10 +2967,16 @@ document.addEventListener('click',async e=>{
  case 'shop':navigate('shop');break;
  case 'buy':{
   const it=findItem(d.id),k=kid();
-  if(!it||k.owned.includes(it.id)||k.coins<it.price)break;
+  const full=()=>it.kind==='sticker'?ownedCopies(k,it.id)>=COPIES_MAX:k.owned.includes(it.id);
+  // The second tap of a double tap must not start another purchase
+  if(!it||full()||k.coins<it.price||Date.now()-BOUGHT_AT<BUY_GAP_MS)break;
   const what=it.e||it.name;
+  let paid=false;
   openConfirm({title:`Buy ${what}?`,message:`It costs ${it.price} coins. You have ${k.coins}.`,confirmLabel:'Buy',onConfirm:()=>{
-   if(!k.owned.includes(it.id)&&spendCoins(k,it.price,`Shop: ${what}`)){k.owned.push(it.id);save();go();toast(`${what} is yours!`);}
+   if(paid||full()||!spendCoins(k,it.price,`Shop: ${what}`))return;
+   paid=true;BOUGHT_AT=Date.now();
+   if(it.kind==='sticker')addCopy(k,it.id);else k.owned.push(it.id);
+   save();go();toast(`${what} is yours!`);
   }});
   break;
  }

@@ -381,6 +381,9 @@ button:disabled{opacity:.55;cursor:default}
 .bd-tools button{font-weight:800}
 .bd-tray{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:76px;justify-content:start;gap:8px;overflow-x:auto;padding:10px;background:#fff;border:3px solid var(--line);border-radius:22px}
 .bd-tray button{min-width:0;min-height:76px;padding:2px;font-size:2.6rem;line-height:1;touch-action:pan-x;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.bd-tray button{position:relative}
+.bd-tray button.used{opacity:.4;filter:grayscale(1)}
+.bd-count{position:absolute;right:4px;bottom:2px;font-size:.95rem;font-weight:800;background:#fff;border-radius:10px;padding:2px 5px}
 .bd-ghost{position:fixed;z-index:130;pointer-events:none;font-size:4.5rem;line-height:1;transform:translate(-50%,-50%)}
 
 /* ---- Sight word cards ---- */

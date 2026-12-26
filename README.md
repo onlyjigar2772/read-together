@@ -115,7 +115,8 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 
 The **Sticker board** tab (also a button in the Coin shop) lets a child play with the stickers they own, including a parent's own stickers, on a background: park, beach, space, under the sea, farm, city, jungle, snowy night or a plain colour. The scenes are original drawings in [board.js](board.js).
 
-- Drag a sticker from the tray onto the picture (or tap it), drag to move, pinch or use **Smaller** / **Bigger**, **Turn**, **Bin**, and **Clear board** (asks first). An owned sticker can be placed as often as you like, up to 60 on one board.
+- Drag a sticker from the tray onto the picture (or tap it), drag to move, pinch or use **Smaller** / **Bigger**, **Turn**, **Bin**, and **Clear board** (asks first). Up to 60 stickers fit on one board.
+- **One purchase is one sticker** (shop and own pictures alike): a sticker on any board uses one copy, **Bin** and **Clear board** give it back to the tray, and it can be bought again for another copy (up to 99). Older saves keep every sticker already placed.
 - Keyboard: focus a placed sticker, then arrow keys move (Shift for bigger steps), `+` / `-` resize, `R` turns, Delete removes.
 - Each child has 6 boards. They save as you play, positions are kept as fractions of the board so they fit any screen, and they are part of the backup file. Stickers that no longer exist are dropped.
 - **Save picture** downloads the board as a PNG image.

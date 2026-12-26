@@ -54,16 +54,43 @@ Object.assign(BOARD_SCENES,{white:bdPlain('#ffffff'),sky:bdPlain('#d0ebff'),pink
 const BOARD_BGS=[['park','Park'],['beach','Beach'],['space','Space'],['sea','Under the sea'],['farm','Farm'],['city','City'],['jungle','Jungle'],['snow','Snowy night'],['white','Plain white'],['sky','Plain blue'],['pink','Plain pink'],['mint','Plain green'],['lemon','Plain yellow']];
 function bdScene(id,w,h){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="none"${w?` width="${w}" height="${h}"`:''} aria-hidden="true">${(BOARD_SCENES[id]||BOARD_SCENES.park)()}</svg>`;}
 
+/* ---- Copies: one purchase is one sticker ----
+   k.copies[id] is how many the child bought. A sticker on any board uses one; taking it off gives it back. */
+const COPIES_MAX=99;
+const isStickerId=id=>OWN_ID.test(id)||SHOP_ITEMS.some(i=>i.id===id&&i.kind==='sticker');
+const ownedCopies=(k,id)=>k.owned.includes(id)?(k.copies&&k.copies[id])||1:0;
+const placedCopies=(k,id)=>(k.boards||[]).reduce((n,b)=>n+b.items.filter(i=>i.s===id).length,0);
+const copiesLeft=(k,id)=>Math.max(0,ownedCopies(k,id)-placedCopies(k,id));
+const ALL_USED='All used. Buy another in the Coin shop.';
+function addCopy(k,id){
+ const n=ownedCopies(k,id);
+ if(!k.owned.includes(id))k.owned.push(id);
+ k.copies=normObj(k.copies);k.copies[id]=Math.min(COPIES_MAX,n+1);
+}
+/* Called by normKid after normBoards. An older save has no counts: each owned sticker becomes one copy,
+   or as many as are already on the boards. A placed sticker is never removed to fit a count. */
+function normCopies(k){
+ const saved=normObj(k.copies),placed={},out={};
+ for(const b of k.boards)for(const i of b.items)placed[i.s]=(placed[i.s]||0)+1;
+ for(const id of new Set([...k.owned,...Object.keys(saved),...Object.keys(placed)].filter(isStickerId))){
+  const n=Math.max(toInt(saved[id],0,COPIES_MAX,k.owned.includes(id)?1:0),placed[id]||0);
+  if(!n)continue;
+  out[id]=n;if(!k.owned.includes(id))k.owned.push(id);
+ }
+ k.copies=out;
+ k.owned=k.owned.filter(id=>!isStickerId(id)||out[id]);
+}
+
 /* ---- Saved data ---- */
 const bdClamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const bdRound=v=>Math.round(v*10000)/10000;
 function bdItem(s,x,y,sc,r){
  return {s,x:bdRound(bdClamp(x,0,1)),y:bdRound(bdClamp(y,0,1)),sc:bdRound(bdClamp(Number.isFinite(sc)?sc:1,BOARD_SC_MIN,BOARD_SC_MAX)),r:((Math.round(r)||0)%360+360)%360};
 }
-/* Called by normKid for every save that is loaded or restored. Unknown or unowned stickers are dropped.
+/* Called by normKid for every save that is loaded or restored. Unknown stickers are dropped; normCopies then counts the rest.
    Own pictures are checked later (pruneBoards), because they load after the save does. */
 function normBoards(k){
- const ok=id=>typeof id==='string'&&k.owned.includes(id)&&(OWN_ID.test(id)||SHOP_ITEMS.some(i=>i.id===id&&i.kind==='sticker'));
+ const ok=id=>typeof id==='string'&&isStickerId(id);
  k.boards=(Array.isArray(k.boards)?k.boards:[]).slice(0,BOARD_SLOTS).map(b=>{
   b=normObj(b);
   return {bg:BOARD_BGS.some(x=>x[0]===b.bg)?b.bg:'park',
@@ -109,7 +136,8 @@ function rBoard(){
  <div class="chips" role="group" aria-label="My boards">${Array.from({length:BOARD_SLOTS},(_,n)=>{const c=k.boards[n]?k.boards[n].items.length:0;return `<button type="button" class="chip ${n===k.boardAt?'on':''}" data-a="bdslot" data-n="${n}" aria-pressed="${n===k.boardAt}" aria-label="Board ${n+1}, ${c} stickers">Board ${n+1}${c?' ⭐':''}</button>`;}).join('')}</div>
  <div class="bd-wrap"><div class="bd-board" id="bdBoard" role="group" aria-label="Board ${k.boardAt+1}, ${b.items.length} stickers" tabindex="-1">${bdScene(b.bg)}${b.items.map((it,i)=>bdItemHtml(it,i,b.items.length)).join('')}</div></div>
  <div class="row bd-tools" role="group" aria-label="Sticker tools">${tool('bdsmaller','➖','Smaller',1)}${tool('bdbigger','➕','Bigger',1)}${tool('bdturn','🔄','Turn',1)}${tool('bddel','🗑️','Bin',1)}${tool('bdclear','🧹','Clear board')}${tool('bdpng','💾','Save picture')}</div>
- <div class="bd-tray" id="bdTray" role="group" aria-label="My stickers">${owned.map(i=>`<button type="button" data-a="bdadd" data-id="${i.id}" aria-label="Put ${esc(i.name)} on the board">${stickerArt(i)}</button>`).join('')}</div>
+ <div class="bd-tray" id="bdTray" role="group" aria-label="My stickers">${owned.map(i=>{const n=copiesLeft(k,i.id);return `<button type="button" data-a="bdadd" data-id="${i.id}" ${n?'':'class="used" aria-disabled="true" '}aria-label="${n?`Put ${esc(i.name)} on the board, ${n} left`:`${esc(i.name)}: ${ALL_USED}`}">${stickerArt(i)}<span class="bd-count" aria-hidden="true">x${n}</span></button>`;}).join('')}</div>
+ ${owned.some(i=>!copiesLeft(k,i.id))?`<p class="note">A grey sticker is on your boards already. ${ALL_USED}</p>`:''}
  <p class="note" id="bdHelp">Drag a sticker up onto the picture, or tap it. Drag to move, pinch with two fingers to resize. Keyboard: arrow keys move, plus and minus resize, R turns, Delete removes.</p>
  <h3>Background</h3>
  <div class="chips" role="group" aria-label="Backgrounds">${BOARD_BGS.map(([id,name])=>`<button type="button" class="chip ${id===b.bg?'on':''}" data-a="bdbg" data-k="${id}" aria-pressed="${id===b.bg}">${name}</button>`).join('')}</div>`;
@@ -128,6 +156,7 @@ function bdPaint(){
 const bdSelected=()=>BD.sel<0?null:getBoard().items[BD.sel]||null;
 function bdPlace(id,x,y){
  if(!bdOwned().some(i=>i.id===id))return false;
+ if(!copiesLeft(kid(),id)){toast(ALL_USED,true);return false;}
  const b=getBoard();
  if(b.items.length>=BOARD_CAP){toast(`This board is full (${BOARD_CAP} stickers).`,true);return false;}
  b.items.push(bdItem(id,x,y,1,0));BD.sel=b.items.length-1;save();go();
@@ -173,7 +202,7 @@ function boardClick(a,d){
  case 'bddel':bdRemove();break;
  case 'bdclear':{
   const b=getBoard();if(!b.items.length)break;
-  openConfirm({title:'Clear board?',message:'All stickers come off this board. You keep your stickers.',confirmLabel:'Clear board',danger:true,onConfirm:()=>{b.items=[];BD.sel=-1;save();go();}});
+  openConfirm({title:'Clear board?',message:'All stickers come off this board and go back to your sticker tray.',confirmLabel:'Clear board',danger:true,onConfirm:()=>{b.items=[];BD.sel=-1;save();go();}});
   break;
  }
  case 'bdpng':bdSavePicture().catch(()=>toast('The picture could not be saved on this device.',true));break;
@@ -191,7 +220,8 @@ const bdSpread=()=>{const [a,b]=[...BD.ptrs.values()];return Math.hypot(a[0]-b[0
 function bdDown(e){
  if(!e.target.closest||activePageKey()!=='board'||e.button>0)return;
  const tray=e.target.closest('#bdTray [data-id]');
- if(tray){BD.drag={type:'tray',id:tray.dataset.id,pid:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false,ghost:null};return;}
+ if(tray){if(!copiesLeft(kid(),tray.dataset.id))return; // none left: the click says so
+  BD.drag={type:'tray',id:tray.dataset.id,pid:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false,ghost:null};return;}
  if(!e.target.closest('#bdBoard'))return;
  e.preventDefault();
  if(BD.ptrs.size>=2)return;
