@@ -1,6 +1,6 @@
 /* ===== COINS: earning rules and the coin shop. Change the numbers here. ===== */
-/* Coins reward finishing something. Each item pays once a day, except rules marked
-   repeat, which pay every time. All earning stops at the child's daily cap,
+/* Coins reward finishing something, single items included. Each item pays once a day, except rules
+   marked repeat, which pay every time (single items: once for each attempt). All earning stops at the child's daily cap,
    and the child is told kindly when that happens. */
 const COIN_RULES={
  todayStep:{coins:1,why:'You finished a Today step.',label:'Finish a Today step'},
@@ -10,7 +10,10 @@ const COIN_RULES={
  readAloud:{coins:2,why:'You read the story aloud.',label:'Read a whole story aloud (Interactive reading)'},
  gameRound:{coins:1,why:'You finished a game round.',label:'Finish a game round'},
  tracing:{coins:1,why:'You finished your tracing.',label:'Finish a tracing item (every time)',repeat:true},
- mathRound:{coins:1,why:'You solved it.',label:'Finish a maths round'}
+ mathRound:{coins:1,why:'You solved it.',label:'Finish a maths round'},
+ soundItem:{coins:1,why:'You practised a sound.',label:'Practise a letter sound: Got it or I said it (every time)',repeat:true},
+ sightItem:{coins:1,why:'You read a sight word.',label:'Read a sight word: I can read it (every time)',repeat:true},
+ trickyItem:{coins:1,why:'You read a word.',label:'Know a Tricky or Common word: I know it (every time)',repeat:true}
 };
 const COIN_DAILY_CAP=300;            // default per child; a parent can change it. High so repeated tracing keeps paying
 const COIN_OLD_DAILY_CAPS=[20,100];  // saves still on an earlier default (20, then 100) move to the new one

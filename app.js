@@ -75,6 +75,7 @@ function mk(n,a,h){
   coinDay:{},
   coinLog:[],
   owned:[],
+  copies:{},
   boards:[],
   boardAt:0,
   listen:defListen()
@@ -106,6 +107,7 @@ function normKid(k){
  k.handSet=!!k.hand;
  normCoins(k);
  normBoards(k);
+ normCopies(k);
  normSight(k);
  const l=normObj(k.listen),n=v=>toInt(v,0,1000000,0);
  k.listen={allowed:l.allowed===true,on:l.on===true,check:l.check===true,sentences:n(l.sentences),words:n(l.words),right:n(l.right),wrong:n(l.wrong)};
@@ -327,6 +329,23 @@ function payTracing(){
  if(TR.paid)return;
  TR.paid=true;earnCoins('tracing',TR.key);
 }
+/* Single items (a sound, a sight word, a tricky or common word) also pay one coin for each attempt.
+   An attempt is one view of a card: go() starts a new one when another card or page is shown. */
+const ATT={view:'',paid:new Set()};
+function attemptSync(){
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:'';
+ const view=`${P.cur}|${pk}|${card}`;
+ if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
+}
+function payItem(rule,key){
+ if(ATT.paid.has(key))return;
+ ATT.paid.add(key);earnCoins(rule,key);
+}
+/* "I know it" moves straight to the next card, so the second tap of a double tap must not mark that one */
+const MARK_GAP_MS=600;
+let MARKED_AT=-Infinity;
+const BUY_GAP_MS=1000;
+let BOUGHT_AT=-Infinity;
 /* The gold coin picture. coinIco is read as "coins"; coinDeco is for places whose text already says it. */
 const coinIco='<span class="gcoin" role="img" aria-label="coins"></span>';
 const coinDeco='<span class="gcoin" aria-hidden="true"></span>';
@@ -345,7 +364,7 @@ function coinFeedback(n,why,balance){
  COIN_POP.timer=setTimeout(()=>{COIN_POP.n=0;d.remove();},2800);
  try{if(ACTX){tone(ACTX.destination,987.77,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,1318.5,ACTX.currentTime+0.09,0.28,0.09);}}catch(e){}
  // Optional spoken message, queued after the praise that is already being said
- if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH)say1(msg);},1600);}
+ if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH&&!SW.playing)say1(msg);},1600);}
 }
 function streakDays(k,itemKey){
  const h=k&&k.history&&k.history[itemKey];
@@ -505,6 +524,7 @@ async function speakSeq(parts){
  for(const p of parts){
   if(my!==TOK)return false;
   if(typeof p==='number'){await sleep(p);continue;}
+  if(typeof p==='function'){p();continue;} // moves the screen along with the voice
   const o=typeof p==='string'?{t:p}:p;
   await say1(o.t,o.r?VS.rate*o.r:VS.rate,o.p||undefined);
  }
@@ -521,7 +541,8 @@ function stopSpeech(){
  if(SS)speechSynthesis.cancel();
  if(LOCK.on){const id=LOCK.id;setTimeout(()=>unlock(id),0);}
  if(NUM_LOCK.on){const id=NUM_LOCK.id;setTimeout(()=>numUnlock(id),0);}
- document.querySelectorAll('.wchip.hl,.hl-bed').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
+ document.querySelectorAll('.wchip.hl,.hl-bed,.sw-l.hl,.sw-word.hl').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
+ SW.hi=null;SW.playing=false;
 }
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 /* ---- Strict patience mode: wait for the instruction to finish ----
@@ -530,7 +551,7 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
 /* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
 const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
- 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge'];
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic'];
 const LOCK_MAX_MS=15000;
 function strictOn(){return hasKid()&&kid().patience==='strict';}
 /* The one place the setting changes. A read-only save refuses, so nothing looks saved when it is not. */
@@ -566,12 +587,16 @@ function gate(parts,auto,anim){
  const speaking=SS&&parts&&parts.length&&(!auto||VS.auto)&&!(activePageKey()==='trace'&&trTips()==='off');
  const said=auto&&!VS.auto?null:speakSeq(parts);
  if(!strictOn()||(!speaking&&!anim)){releaseLock();return;}
- const ms=Math.min(LOCK_MAX_MS,Math.max(speaking?speechMs(parts):0,anim?TR_DEMO_MS:0)+2000);
+ lockFor(Math.max(speaking?speechMs(parts):0,anim?TR_DEMO_MS:0)+2000,Promise.all([speaking?said:null,anim]));
+}
+/* Locks until done settles, or after ms (at most LOCK_MAX_MS), whichever is first */
+function lockFor(ms,done){
+ ms=Math.min(LOCK_MAX_MS,ms);
  const id=++LOCK.id;
  clearTimeout(LOCK.timer);
  Object.assign(LOCK,{on:true,page:activePageKey(),ms});
  LOCK.timer=setTimeout(()=>unlock(id),ms);
- Promise.all([speaking?said:null,anim]).then(()=>unlock(id),()=>unlock(id));
+ done.then(()=>unlock(id),()=>unlock(id));
  lockUI();announce('Listen first');
 }
 /* The wait is over: say so */
@@ -966,6 +991,7 @@ function applyRoute(sec,sub,opts){
  if(typeof window!=='undefined'&&window.scrollTo)window.scrollTo(0,0);
  if(activePageKey()==='trace'&&hasKid())gate(trIntroSpeech(),true);
  if(activePageKey()==='math'&&U.mathProb&&hasKid())gate([U.mathProb.spoken],true);
+ if(activePageKey()==='sight')sightAuto();
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
 function redirectOldHash(){
@@ -1007,7 +1033,7 @@ const tip=(k,extra)=>`<div class="tip"><b>Parent tip.</b> ${esc(TIPS[k])} ${extr
 function known(id){return !!kid().sounds[id];}
 function practisedToday(k,itemKey){const h=k.history[itemKey];return !!(h&&h.last===todayStr());}
 function practisedBtn(k,id,cls,label){
- const done=practisedToday(k,'sound:'+id);
+ const done=ATT.paid.has('sound:'+id); // this view's coin is taken; the next view can be practised again
  return `<button type="button" class="${cls}" data-a="practised" data-id="${id}" ${done?'disabled':''}>${done?'✓ Practised today':'👏 '+label}</button>`;
 }
 function knownSinglesFor(k){const s=new Set();LETTERS.forEach(l=>{if(l.g.length===1&&k.sounds[l.id])s.add(l.g);});return s;}
@@ -2520,7 +2546,7 @@ function deleteOwnSticker(id){
  const it=OWN.find(x=>x.id===id);if(!it)return;
  openConfirm({title:`Delete ${it.name}?`,message:'It leaves the shop and every sticker book. Coins already spent stay in the history.',confirmLabel:'Delete',danger:true,onConfirm:async()=>{
   try{await ownRemove(id);}catch(e){toast('This browser could not delete the picture.',true);return;}
-  OWN=OWN.filter(x=>x.id!==id);P.kids.forEach(k=>{k.owned=k.owned.filter(x=>x!==id);});pruneBoards();save();go();
+  OWN=OWN.filter(x=>x.id!==id);P.kids.forEach(k=>{k.owned=k.owned.filter(x=>x!==id);if(k.copies)delete k.copies[id];});pruneBoards();save();go();
  }});
 }
 async function restoreOwnStickers(list){
@@ -2562,16 +2588,18 @@ function rShop(){
  const need=p=>k.coins<p?`<span class="note">${p-k.coins} more to go</span>`:'';
  const card=it=>{
   const own=has(it.id),using=k.av===it.e,label=esc(it.e||it.name),special=it.kind==='sticker'&&it.theme!=='own'&&it.price>=60;
-  const action=!own?`data-a="buy" data-id="${it.id}" ${k.coins<it.price?'disabled':''} aria-label="Buy ${esc(it.name||it.e)} for ${it.price} coins"`
-   :it.kind==='avatar'?`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${label} as my picture"`:`disabled aria-label="${esc(it.name||it.e)} is in your sticker book"`;
-  return `<button type="button" class="vcard ${own?'done':''}${special?' special':''}" ${action}><span class="ve" aria-hidden="true">${stickerArt(it)}</span>${it.theme==='own'?`<span class="vw">${esc(it.name)}</span>`:''}${own?`<span class="vw">${it.kind==='avatar'?(using?'My picture':'Use it'):'Mine!'}</span>`:`${special?'<span class="note">Special</span>':''}<span class="vw">${coinIco} ${it.price}</span>${need(it.price)}`}</button>`;
+  // A picture is bought once. A sticker can be bought again: each purchase is one more copy.
+  const sticker=it.kind==='sticker',n=sticker?ownedCopies(k,it.id):0,buying=sticker||!own;
+  const action=buying?`data-a="buy" data-id="${it.id}" ${k.coins<it.price||n>=COPIES_MAX?'disabled':''} aria-label="Buy ${esc(it.name||it.e)} for ${it.price} coins${n?`. You have ${n}`:''}"`
+   :`data-a="useav" data-id="${it.id}" ${using?'disabled':''} aria-label="Use ${label} as my picture"`;
+  return `<button type="button" class="vcard ${own?'done':''}${special?' special':''}" ${action}><span class="ve" aria-hidden="true">${stickerArt(it)}</span>${it.theme==='own'?`<span class="vw">${esc(it.name)}</span>`:''}${n?`<span class="vw">You have ${n}</span>`:''}${buying?`${special?'<span class="note">Special</span>':''}<span class="vw">${coinIco} ${it.price}</span>${need(it.price)}`:`<span class="vw">${using?'My picture':'Use it'}</span>`}</button>`;
  };
  const all=stickerItems(),mine=all.filter(i=>has(i.id));
  const themes=STICKER_THEMES.map(t=>[t.id,t.name]).concat(OWN.length?[['own','My own']]:[]);
  const theme=themes.find(t=>t[0]===U.stheme)||themes[0];
  return `<h2>Coin shop</h2>
  <p class="today-stats"><span class="streak-pill solid">${coinDeco} ${k.coins} coins</span><button type="button" data-a="sec" data-s="today">◀ Back to Today</button><button type="button" data-a="sec" data-s="board">🖼️ Play on the Sticker board</button></p>
- <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>`<span role="img" aria-label="${esc(i.name)}">${stickerArt(i)}</span>`).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
+ <div class="panel"><h3>My sticker book</h3><p class="stickers">${mine.length?mine.map(i=>{const n=ownedCopies(k,i.id);return `<span role="img" aria-label="${esc(i.name)}${n>1?`, ${n}`:''}">${stickerArt(i)}${n>1?`<small>x${n}</small>`:''}</span>`;}).join(' '):'<span class="note">Buy a sticker and it will appear here.</span>'}</p></div>
  <h3>Stickers</h3>
  <div class="chips" role="group" aria-label="Sticker themes">${themes.map(([id,name])=>`<button type="button" class="chip ${id===theme[0]?'on':''}" data-a="stheme" data-k="${id}" aria-pressed="${id===theme[0]}">${esc(name)}</button>`).join('')}</div>
  <h4>${esc(theme[1])}</h4><div class="grid">${all.filter(i=>i.theme===theme[0]).map(card).join('')}</div>
@@ -2612,7 +2640,7 @@ function rCoinsTab(){
   <p><label for="rwPrice">Price in coins</label><br><input class="nm" id="rwPrice" type="number" inputmode="numeric" min="1" max="100000" placeholder="30"></p>
   <button type="button" class="go" data-a="rwadd">+ Add reward</button></div>
  ${ownPanelHtml()}
- <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing pays every time one is finished. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
+ <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing, letter sounds and single words pay every time, once for each card shown. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
  ${coinSummaryHtml(k)}`;
 }
 
@@ -2788,6 +2816,7 @@ function go(opts){
  const pk=activePageKey();
  const sn=SUB_TABS[U.section]?subnavHtml(U.section):'';
  const fn=PAGE_RENDERERS[pk]||rToday;
+ attemptSync();
  main.innerHTML=sn+fn();
  if(LOCK.on&&(LOCK.page!==pk||!strictOn()))releaseLock();
  if(pk==='trace')trMountCanvas();
@@ -2893,6 +2922,7 @@ document.addEventListener('click',async e=>{
  if(LOCK.on&&GATED.includes(a)){lockNudge();return;}
  // Numbers: Next and the other tracing buttons wait until the number has been said (Relaxed and Strict)
  if(NUM_LOCK.on&&NUM_GATED.includes(a)){lockNudge();return;}
+ if((a==='tknow'||a==='swknow')&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
  // A tap stops the talking. Buttons that speak start their own speech below.
  // While the microphone is on nothing is being said, and stopping would drop what was heard.
  if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
@@ -2937,10 +2967,16 @@ document.addEventListener('click',async e=>{
  case 'shop':navigate('shop');break;
  case 'buy':{
   const it=findItem(d.id),k=kid();
-  if(!it||k.owned.includes(it.id)||k.coins<it.price)break;
+  const full=()=>it.kind==='sticker'?ownedCopies(k,it.id)>=COPIES_MAX:k.owned.includes(it.id);
+  // The second tap of a double tap must not start another purchase
+  if(!it||full()||k.coins<it.price||Date.now()-BOUGHT_AT<BUY_GAP_MS)break;
   const what=it.e||it.name;
+  let paid=false;
   openConfirm({title:`Buy ${what}?`,message:`It costs ${it.price} coins. You have ${k.coins}.`,confirmLabel:'Buy',onConfirm:()=>{
-   if(!k.owned.includes(it.id)&&spendCoins(k,it.price,`Shop: ${what}`)){k.owned.push(it.id);save();go();toast(`${what} is yours!`);}
+   if(paid||full()||!spendCoins(k,it.price,`Shop: ${what}`))return;
+   paid=true;BOUGHT_AT=Date.now();
+   if(it.kind==='sticker')addCopy(k,it.id);else k.owned.push(it.id);
+   save();go();toast(`${what} is yours!`);
   }});
   break;
  }
@@ -2979,7 +3015,7 @@ document.addEventListener('click',async e=>{
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
   kidChanged();
   if(activePageKey()==='trace')trBuildScene();
-  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);break;
+  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);sightAuto();break;
  case 'defhand':{
   const target=d.i!==undefined?P.kids[+d.i]:kid();
   target.hand=d.v==='left'?'left':'right';target.handSet=true;
@@ -3015,14 +3051,14 @@ document.addEventListener('click',async e=>{
  case 'got':{
   const k=kid(),id=d.id;
   if(!k.sounds[id]){
-   k.sounds[id]=true;recordPractice('sound:'+id,'sound');const earned=awardStar('sound:'+id);save();cheer('',earned);go();
+   k.sounds[id]=true;recordPractice('sound:'+id,'sound');payItem('soundItem','sound:'+id);const earned=awardStar('sound:'+id);save();cheer('',earned);go();
   }
   break;
  }
  case 'practised':{
   const k=kid(),key='sound:'+d.id;
-  if(!k.sounds[d.id]||practisedToday(k,key))break;
-  recordPractice(key,'review');const earned=awardStar(key);save();cheer('',earned);go();
+  if(!k.sounds[d.id]||ATT.paid.has(key))break;
+  recordPractice(key,'review');payItem('soundItem',key);const earned=awardStar(key);save();cheer('',earned);go();
   break;
  }
  case 'unmark':{
@@ -3046,7 +3082,7 @@ document.addEventListener('click',async e=>{
  /* tricky */
  case 'tl':U.tl=+d.n;U.ti=0;go();autoSpeak([deck()[0].w]);break;
  case 'tnext':case 'tprev':{U.ti+=a==='tnext'?1:-1;go();autoSpeak([deck()[U.ti].w]);break;}
- case 'tknow':{const t=deck()[U.ti];kid().tricky[t.w]='k';recordPractice('tricky:'+t.w,'review');const earned=awardStar('tricky:'+t.w);save();cheer('',earned);U.ti++;go();break;}
+ case 'tknow':{const t=deck()[U.ti];MARKED_AT=Date.now();kid().tricky[t.w]='k';recordPractice('tricky:'+t.w,'review');payItem('trickyItem','tricky:'+t.w);const earned=awardStar('tricky:'+t.w);save();cheer('',earned);U.ti++;go();break;}
  case 'tagain':{const t=deck()[U.ti];kid().tricky[t.w]='a';recordPractice('tricky:'+t.w,'review');save();U.ti++;go();autoSpeak([deck()[U.ti].w]);break;}
  /* vocab */
  case 'theme':U.theme=+d.i;U.vcard=null;go();break;
@@ -3277,6 +3313,7 @@ if(bootBtn)bootBtn.addEventListener('click',()=>{
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
  if(SS){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
  const b=$('#boot');if(b)b.remove();
+ sightAuto(); // the app may have been opened straight on a sight word card
 });
 
 /* ---- Service worker registration (HTTPS / localhost only — never throws on file://) ---- */

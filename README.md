@@ -56,8 +56,12 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A game round | 1 |
 | A tracing item (every time) | 1 |
 | A maths round | 1 |
+| A letter sound: *Got it* or *I said it today* (every time) | 1 |
+| A sight word: *I can read it* (every time) | 1 |
+| A Tricky or Common word: *I know it* (every time) | 1 |
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
+- **Single items pay every time** too: a letter sound, a sight word, a Tricky word or a Common word. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
 - Everything else pays once a day for the same item.
 - Each child can earn up to 300 coins a day, so repeated tracing runs keep paying (A to Z, a to z and 1 to 20 is 72 coins a run). Change this in the Parent area (0 to 1000). A save still on an earlier default (20 or 100) moves to 300 once; any other limit is kept.
 - When the limit is reached the child sees "You have earned all your coins for today. Great practice!", and the Parent area coins tab shows today's total and a note that the limit was reached. Nothing pays 0 in silence.
@@ -111,7 +115,8 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 
 The **Sticker board** tab (also a button in the Coin shop) lets a child play with the stickers they own, including a parent's own stickers, on a background: park, beach, space, under the sea, farm, city, jungle, snowy night or a plain colour. The scenes are original drawings in [board.js](board.js).
 
-- Drag a sticker from the tray onto the picture (or tap it), drag to move, pinch or use **Smaller** / **Bigger**, **Turn**, **Bin**, and **Clear board** (asks first). An owned sticker can be placed as often as you like, up to 60 on one board.
+- Drag a sticker from the tray onto the picture (or tap it), drag to move, pinch or use **Smaller** / **Bigger**, **Turn**, **Bin**, and **Clear board** (asks first). Up to 60 stickers fit on one board.
+- **One purchase is one sticker** (shop and own pictures alike): a sticker on any board uses one copy, **Bin** and **Clear board** give it back to the tray, and it can be bought again for another copy (up to 99). Older saves keep every sticker already placed.
 - Keyboard: focus a placed sticker, then arrow keys move (Shift for bigger steps), `+` / `-` resize, `R` turns, Delete removes.
 - Each child has 6 boards. They save as you play, positions are kept as fractions of the board so they fit any screen, and they are part of the backup file. Stickers that no longer exist are dropped.
 - **Save picture** downloads the board as a PNG image.
@@ -121,7 +126,9 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 **Reading → Sight words** (after Tricky words) has flash cards for the 40 Dolch Pre-K words that are also traced, in 5 sets of 8. The words and sentences come from `data/tracing.js`; the page is in [sight.js](sight.js).
 
 - **All words** (next to Set 5, or `#reading/sight/all`) shows all 40 words in set order; tap one to hear it. It is for listening only: no marking, coins or progress changes.
-- The speaker says the word, then the word in a short sentence. **Read it in a sentence** shows the sentence with the word highlighted.
+- **Each card reads itself** when it is opened (a set, the next card, or a Today review word): the word is spelled by letter names with each letter lit ("why, oh, you"), the word is said twice, then the sentence appears with the word highlighted and is read once. **Hear it again** replays it all; the speaker by the sentence replays just the sentence.
+- With auto-speak off (Parent area → Voice & reading) nothing plays by itself; **Hear it again** runs the same sequence. A device with no voice shows the sentence at once.
+- In **Strict** patience mode *I can read it*, *Again* and the microphone wait for the card to be read (at most 15 seconds). In **Relaxed** mode they work at once, and a tap stops the voice.
 - **I can read it** marks the word as known; **Again** marks it for practice. Both count towards the Today review step, and words come back in review on the same spacing as tricky words.
 - Reading every word of a set on the same day pays like a game round (1 coin), once a day for each set.
 - With **Interactive reading** on for the child, each card also has a microphone. The same privacy note applies: the voice goes to the browser maker's speech service.
