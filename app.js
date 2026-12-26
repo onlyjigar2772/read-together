@@ -364,7 +364,7 @@ function coinFeedback(n,why,balance){
  COIN_POP.timer=setTimeout(()=>{COIN_POP.n=0;d.remove();},2800);
  try{if(ACTX){tone(ACTX.destination,987.77,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,1318.5,ACTX.currentTime+0.09,0.28,0.09);}}catch(e){}
  // Optional spoken message, queued after the praise that is already being said
- if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH&&!SW.playing)say1(msg);},1600);}
+ if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH&&!SW.playing&&!WW.playing)say1(msg);},1600);}
 }
 function streakDays(k,itemKey){
  const h=k&&k.history&&k.history[itemKey];
@@ -543,6 +543,7 @@ function stopSpeech(){
  if(NUM_LOCK.on){const id=NUM_LOCK.id;setTimeout(()=>numUnlock(id),0);}
  document.querySelectorAll('.wchip.hl,.hl-bed,.sw-l.hl,.sw-word.hl').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
  SW.hi=null;SW.playing=false;
+ worldStopped();
 }
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 /* ---- Strict patience mode: wait for the instruction to finish ----
@@ -551,7 +552,7 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
 /* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
 const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
- 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic'];
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard'];
 const LOCK_MAX_MS=15000;
 function strictOn(){return hasKid()&&kid().patience==='strict';}
 /* The one place the setting changes. A read-only save refuses, so nothing looks saved when it is not. */
@@ -997,6 +998,7 @@ function applyRoute(sec,sub,opts){
  if(activePageKey()==='trace'&&hasKid())gate(trIntroSpeech(),true);
  if(activePageKey()==='math'&&U.mathProb&&hasKid())gate([U.mathProb.spoken],true);
  if(activePageKey()==='sight')sightAuto();
+ worldAuto();
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
 function redirectOldHash(){
@@ -3018,9 +3020,9 @@ document.addEventListener('click',async e=>{
  case 'parentlock':U.parentUnlocked=false;U.editingKid=-1;navigate('today');break;
  case 'kid':
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
-  kidChanged();
+  kidChanged();worldReset();
   if(activePageKey()==='trace')trBuildScene();
-  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);sightAuto();break;
+  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);sightAuto();worldAuto();break;
  case 'defhand':{
   const target=d.i!==undefined?P.kids[+d.i]:kid();
   target.hand=d.v==='left'?'left':'right';target.handSet=true;
@@ -3318,7 +3320,7 @@ if(bootBtn)bootBtn.addEventListener('click',()=>{
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
  if(SS){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
  const b=$('#boot');if(b)b.remove();
- sightAuto(); // the app may have been opened straight on a sight word card
+ sightAuto();worldAuto(); // the app may have been opened straight on a card
 });
 
 /* ---- Service worker registration (HTTPS / localhost only — never throws on file://) ---- */
