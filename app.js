@@ -109,6 +109,7 @@ function normKid(k){
  normBoards(k);
  normCopies(k);
  normSight(k);
+ if(k.wid!==undefined&&!(typeof k.wid==='string'&&WORLD_KID_ID.test(k.wid)))delete k.wid;
  const l=normObj(k.listen),n=v=>toInt(v,0,1000000,0);
  k.listen={allowed:l.allowed===true,on:l.on===true,check:l.check===true,sentences:n(l.sentences),words:n(l.words),right:n(l.right),wrong:n(l.wrong)};
  return k;
@@ -843,7 +844,9 @@ function openBackupPreview(rawText){
   return;
  }
  const pics=normOwn(parsed.ownStickers);
- const skipped=(Array.isArray(parsed.ownStickers)?parsed.ownStickers.length:0)-pics.length;
+ const photos=normWorldPhotos(parsed.worldPhotos);
+ const count=a=>Array.isArray(a)?a.length:0;
+ const skipped=count(parsed.ownStickers)-pics.length+count(parsed.worldPhotos)-photos.length;
  const listHtml=m.kids.length
   ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${coinDeco} ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.sight} sight words · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
@@ -854,6 +857,7 @@ function openBackupPreview(rawText){
    <p style="margin:0 0 4px"><b>Profiles (${m.kids.length}):</b></p>${listHtml}
    ${m.rewards.length?`<p style="margin:6px 0 0"><b>Real rewards:</b> ${esc(m.rewards.join(', '))}</p>`:''}
    ${pics.length?`<p style="margin:6px 0 0"><b>My own pictures:</b> ${esc(pics.map(x=>x.name).join(', '))}</p>`:''}
+   ${photos.length?`<p style="margin:6px 0 0"><b>My world photos:</b> ${photos.length}</p>`:''}
    ${skipped>0?`<p style="margin:6px 0 0">${skipped} picture(s) skipped: not a small PNG or JPEG.</p>`:''}
   </div>
   <p class="warn-note">Restoring replaces the current data on this device. Your current save will be backed up locally first so you can undo if needed.</p>`,
@@ -870,6 +874,7 @@ function openBackupPreview(rawText){
    go();
    const msg=$('#bkmsg');if(msg)msg.textContent='Backup restored. Previous save kept for Undo.';
    if(pics.length)restoreOwnStickers(pics);else pruneBoards();
+   if(photos.length)restoreWorldPhotos(photos);
   }
  });
 }
@@ -924,7 +929,7 @@ const SUB_TABS={
 const U={
  section:'today',sub:'letters',world:'school',parentTab:'guide',parentUnlocked:false,gateAns:0,
  grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,
- stheme:'heroes',bkPics:false,
+ stheme:'heroes',bkPics:false,wpPage:'school',wpOnly:false,
  glv:0,gsel:null,daysel:null,btlv:0,btsel:null,btFull:false,btDim:0,
  story:null,storyOrder:{},turn:false,slow:false,gm:null,G:null,bk:'',
  trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:'right',trLhBar:false,trInk:'guided',trSize:1,
@@ -2497,14 +2502,14 @@ function normOwn(list){
  }
  return out;
 }
-function ownRequest(mode,run){
+function ownRequest(mode,run,dbName='readtogether.pictures',store='stickers'){
  return new Promise((res,rej)=>{
   if(typeof indexedDB==='undefined'){rej(new Error('no storage'));return;}
-  const open=indexedDB.open('readtogether.pictures',1);
-  open.onupgradeneeded=()=>open.result.createObjectStore('stickers',{keyPath:'id'});
+  const open=indexedDB.open(dbName,1);
+  open.onupgradeneeded=()=>open.result.createObjectStore(store,{keyPath:'id'});
   open.onerror=()=>rej(open.error);
   open.onsuccess=()=>{
-   const db=open.result,tx=db.transaction('stickers',mode),req=run(tx.objectStore('stickers'));
+   const db=open.result,tx=db.transaction(store,mode),req=run(tx.objectStore(store));
    tx.oncomplete=()=>{db.close();res(req&&req.result);};
    tx.onerror=tx.onabort=()=>{db.close();rej(tx.error);};
   };
@@ -2567,10 +2572,11 @@ async function restoreOwnStickers(list){
  pruneBoards();go();
  if(failed)toast(`${failed} of your pictures could not be restored.`,true);
 }
-const ownKb=()=>Math.ceil(OWN.reduce((n,x)=>n+x.data.length,0)/1024);
+const ownKb=()=>Math.ceil(OWN.concat(WPH).reduce((n,x)=>n+x.data.length,0)/1024);
 function backupText(indent){
  const out=Object.assign({exportedAt:todayStr()},P);
  if(U.bkPics&&OWN.length)out.ownStickers=OWN;
+ if(U.bkPics&&WPH.length)out.worldPhotos=WPH;
  return JSON.stringify(out,null,indent);
 }
 function ownPanelHtml(){
@@ -2668,7 +2674,7 @@ function listenSettingsHtml(){
 /* ---- Parent area (Guide, Progress & What to teach next, Profiles, Voice, Backup & Reset) ---- */
 function rParent(){
  const k=kid(),pt=U.parentTab;
- const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['voice','Voice & reading'],['backup','Backup & reset']];
+ const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['world','My world photos'],['voice','Voice & reading'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
  ${loadNoticeHtml()}${handAskHtml()}${patienceHtml()}
  <div class="subnav" role="tablist" aria-label="Parent area sections">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${pt===t[0]}" class="${pt===t[0]?'on':''}" data-a="ptab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
@@ -2682,6 +2688,7 @@ function rParent(){
   <div class="panel"><h3>A gentle note</h3><p>Many children start reading between 5 and 7. Every child is different. If you have ongoing worries, talk with their teacher or pediatrician.</p></div>`;
  }
  if(pt==='coins')return head+rCoinsTab();
+ if(pt==='world')return head+worldPhotosHtml();
  if(pt==='profiles'){
   return `${head}<h2>Child profiles</h2>
   <div class="panel">${P.kids.map((c,i)=>`<div class="child-card ${i===P.cur?'cur':''}">
@@ -2731,7 +2738,7 @@ function rParent(){
   <div class="warn-note"><b>Important (Safari):</b> Progress is stored only in this browser on this device. Safari may delete stored site data after <b>7 days without a visit</b>. Download a dated backup file regularly.</div>
   <div class="panel">
    <h3>1. Save a backup</h3>
-   ${OWN.length?`<p><label><input type="checkbox" id="bkPics" ${U.bkPics?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Include my own pictures (${OWN.length}, about ${ownKb()} KB)</label></p>`:''}
+   ${OWN.length+WPH.length?`<p><label><input type="checkbox" id="bkPics" ${U.bkPics?'checked':''} style="width:28px;height:28px;vertical-align:middle"> Include my own pictures (${OWN.length+WPH.length}, about ${ownKb()} KB)</label></p>`:''}
    <div class="row" style="justify-content:flex-start">
     <button type="button" class="big go" data-a="bkdl">⬇️ Download dated backup file</button>
     <button type="button" data-a="bkshow">Show backup text</button>
@@ -3258,7 +3265,7 @@ document.addEventListener('click',async e=>{
  case 'reset':{
   const k=kid();
   openConfirm({title:`Reset ${k.name}?`,message:`Reset all progress for ${k.name}? A backup snapshot is saved locally before resetting.`,confirmLabel:'Reset progress',danger:true,onConfirm:()=>{
-   saveSnapshot(JSON.stringify(P));P.kids[P.cur]=mk(k.name,k.av,k.hand);save();toast(`Reset ${k.name}`,true);go();
+   saveSnapshot(JSON.stringify(P));P.kids[P.cur]=Object.assign(mk(k.name,k.av,k.hand),k.wid?{wid:k.wid}:{});save();toast(`Reset ${k.name}`,true);go();
   }});
   break;
  }
@@ -3333,6 +3340,7 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location
 /* ---- Initial route from hash ---- */
 redirectOldHash();
 ownLoad().then(list=>{OWN=list;OWN_READY=true;pruneBoards();if(list.length&&['shop','parent','board'].includes(activePageKey()))go();}).catch(()=>{});
+worldLoad().then(list=>{WPH=list;if(list.length&&['world','parent'].includes(activePageKey()))go();}).catch(()=>{});
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else if(initRoute.section==='world'){U.section='world';U.world=initRoute.sub;}

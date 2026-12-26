@@ -48,9 +48,15 @@ const WW={mode:'look',i:0,card:'',shown:false,ready:false,hi:false,played:false,
 const WORLD_RATE=0.85; // of the parent's voice speed, never faster
 const WORLD_ROUND=5,WORLD_SHOW_MS=2000,WORLD_STEP_MAX_MS=9000,WORLD_TAP_GAP_MS=600;
 let WORLD_NEXT_AT=-Infinity;
-/* Every item on a page: the built-in words */
+/* Every item on a page for the current child: the built-in words, with the parent's photo where
+   there is one (one made only for this child wins), then the items the parent added */
 function worldItems(pageId){
- return worldPage(pageId).words.map(x=>Object.assign({key:x.w},x));
+ const me=hasKid()&&kid().wid||'',mine=WPH.filter(p=>p.page===pageId&&(!p.only||p.only===me));
+ const photo=w=>{const l=mine.filter(p=>p.w===w),p=l.find(p=>p.only)||l[0];return p?p.data:'';};
+ return worldPage(pageId).words.map(x=>Object.assign({key:x.w,photo:photo(x.w)},x)).concat(mine.filter(p=>!p.w).map(p=>{
+  const n=worldNoun(p.name);
+  return {key:p.id,w:p.name,e:'🖼️',s:p.sentence,photo:p.data,ask:`Where is ${n}?`,tell:`Here is ${n}.`};
+ }));
 }
 const worldCur=()=>{const items=worldItems(U.world);if(WW.i>=items.length)WW.i=0;return items[WW.i];};
 const worldSeen=(k,pageId)=>(k.world&&k.world[pageId]&&k.world[pageId].seen)||{};
@@ -258,7 +264,143 @@ function worldClick(a,d){
  case 'wask':worldAsk();break;
  case 'wpick':worldPick(+d.i);break;
  case 'wtile':worldTile(+d.n);break;
+ case 'wppage':U.wpPage=worldPage(d.v).id;go();break;
+ case 'wpadd':worldAddItem();break;
+ case 'wpdel':worldDeletePhoto(d.id);break;
  default:return false;
  }
  return true;
 }
+
+/* ---- Parent photos: stored in IndexedDB on this device only ----
+   A record is either a photo for a built-in word (w is the word) or a new item (w is '', with a name).
+   only is '' (both children) or one child's wid. */
+const WORLD_DB=['readtogether.world','photos'];
+const WORLD_EXTRA_MAX=20,WORLD_NAME_MAX=30,WORLD_SENT_MAX=80;
+const WORLD_KID_ID=/^k[a-z0-9]{1,24}$/,WORLD_EXTRA_ID=/^wx-[a-z0-9]{1,24}$/;
+let WPH=[];
+const worldPhotoId=(page,w,only)=>`wp-${page}-${w}${only?'-'+only:''}`;
+/* A name with a capital letter, or already starting with "the" or "my", is said as typed */
+const worldNoun=n=>/^(the|a|an|my)\s/i.test(n)||n.charAt(0)!==n.charAt(0).toLowerCase()?n:'the '+n;
+function normWorldPhotos(list){
+ const seen=new Set(),count={},out=[];
+ for(const raw of Array.isArray(list)?list:[]){
+  const x=normObj(raw),page=WORLD_PAGES.find(p=>p.id===x.page);
+  if(!page||typeof x.data!=='string'||x.data.length>OWN_DATA_MAX||!OWN_DATA.test(x.data))continue;
+  const only=typeof x.only==='string'&&WORLD_KID_ID.test(x.only)?x.only:'';
+  if(x.only&&!only)continue;
+  let it;
+  if(x.w){
+   if(!page.words.some(b=>b.w===x.w))continue;
+   it={id:worldPhotoId(page.id,x.w,only),page:page.id,w:x.w,name:'',sentence:'',data:x.data,only};
+  }else{
+   const name=shortStr(x.name,WORLD_NAME_MAX).trim();
+   if(!WORLD_EXTRA_ID.test(x.id)||!name||(count[page.id]||0)>=WORLD_EXTRA_MAX)continue;
+   it={id:x.id,page:page.id,w:'',name,sentence:shortStr(x.sentence,WORLD_SENT_MAX).trim(),data:x.data,only};
+  }
+  if(seen.has(it.id))continue;
+  seen.add(it.id);out.push(it);
+  if(!it.w)count[page.id]=(count[page.id]||0)+1;
+ }
+ return out;
+}
+const worldRequest=(mode,run)=>ownRequest(mode,run,...WORLD_DB);
+const worldLoad=()=>worldRequest('readonly',st=>st.getAll()).then(normWorldPhotos);
+/* Saves one record and keeps the list in step. Returns false, with a message, when it cannot. */
+async function worldStore(it){
+ try{await worldRequest('readwrite',st=>st.put(it));}catch(e){toast('This browser could not store the photo.',true);return false;}
+ const at=WPH.findIndex(x=>x.id===it.id);
+ if(at<0)WPH.push(it);else WPH[at]=it;
+ return true;
+}
+async function worldRead(file){
+ try{return await ownResize(file);}catch(e){toast('That picture could not be read. Try a PNG or JPEG.',true);return '';}
+}
+/* A child's id is made the first time a photo is kept only for them */
+function worldScope(){
+ if(!U.wpOnly||!hasKid())return '';
+ const k=kid();
+ if(!k.wid){k.wid='k'+Date.now().toString(36)+Math.floor(Math.random()*1000);save();}
+ return k.wid;
+}
+async function worldSetPhoto(page,w,file){
+ const data=await worldRead(file);
+ if(!data)return;
+ const only=worldScope(),[it]=normWorldPhotos([{page,w,data,only}]);
+ if(!it){toast('That picture is too big. Try another one.',true);return;}
+ if(await worldStore(it)){go();toast(`Photo saved for ${w}.`);}
+}
+async function worldSwapPhoto(id,file){
+ const old=WPH.find(x=>x.id===id),data=old&&await worldRead(file);
+ if(!data)return;
+ const [it]=normWorldPhotos([Object.assign({},old,{data})]);
+ if(!it){toast('That picture is too big. Try another one.',true);return;}
+ if(await worldStore(it)){go();toast(`Photo replaced for ${it.name}.`);}
+}
+const worldExtras=page=>WPH.filter(x=>x.page===page&&!x.w);
+async function worldAddItem(){
+ const file=$('#wpFile')&&$('#wpFile').files&&$('#wpFile').files[0];
+ const page=worldPage(U.wpPage).id,name=($('#wpName').value||'').trim(),sentence=($('#wpSent').value||'').trim();
+ if(!file||!name){toast('Choose a photo and type a word or name.',true);return;}
+ if(worldExtras(page).length>=WORLD_EXTRA_MAX){toast(`That is the most you can add to this page (${WORLD_EXTRA_MAX}).`,true);return;}
+ const data=await worldRead(file);
+ if(!data)return;
+ const [it]=normWorldPhotos([{id:'wx-'+Date.now().toString(36)+Math.floor(Math.random()*1000),page,w:'',name,sentence,data,only:worldScope()}]);
+ if(!it){toast('That picture is too big. Try another one.',true);return;}
+ if(await worldStore(it)){go();toast(`${it.name} was added.`);}
+}
+function worldDeletePhoto(id){
+ const it=WPH.find(x=>x.id===id);if(!it)return;
+ openConfirm({title:it.w?`Delete the photo for ${it.w}?`:`Delete ${it.name}?`,message:it.w?'The picture symbol is shown again.':'It leaves the page.',confirmLabel:'Delete',danger:true,onConfirm:async()=>{
+  try{await worldRequest('readwrite',st=>st.delete(id));}catch(e){toast('This browser could not delete the photo.',true);return;}
+  WPH=WPH.filter(x=>x.id!==id);go();
+ }});
+}
+async function restoreWorldPhotos(list){
+ let failed=0;
+ for(const it of list){
+  const isNew=!WPH.some(x=>x.id===it.id);
+  if(isNew&&!it.w&&worldExtras(it.page).length>=WORLD_EXTRA_MAX){failed++;continue;}
+  try{await worldRequest('readwrite',st=>st.put(it));}catch(e){failed++;continue;}
+  const at=WPH.findIndex(x=>x.id===it.id);
+  if(at<0)WPH.push(it);else WPH[at]=it;
+ }
+ go();
+ if(failed)toast(`${failed} of your photos could not be restored.`,true);
+}
+function worldScopeLabel(only){
+ if(!only)return 'Both children';
+ const c=P.kids.find(k=>k.wid===only);
+ return c?`Only ${c.name}`:'Only a removed child';
+}
+/* The Parent area tab */
+function worldPhotosHtml(){
+ const head='<h2>My world photos</h2>';
+ if(typeof indexedDB==='undefined')return head+'<div class="panel"><p class="note"><b>Not available in this browser.</b></p></div>';
+ const page=worldPage(U.wpPage),only=U.wpOnly?(kid().wid||'-'):'';
+ const thumb=p=>`<span class="wp-has"><img class="wp-thumb" src="${p.data}" alt=""> ${esc(worldScopeLabel(p.only))} <button type="button" class="danger" data-a="wpdel" data-id="${p.id}" aria-label="Delete photo of ${esc(p.w||p.name)}, ${esc(worldScopeLabel(p.only))}">Delete</button></span>`;
+ const file=(attr,label,name)=>`<label class="file-btn">${label}<input type="file" accept="image/*" ${attr} aria-label="${esc(label)} of ${esc(name)}"></label>`;
+ const extras=worldExtras(page.id);
+ return `${head}
+ <p class="note">Real photos of your own teacher, family, friends and toys help most. A photo is shrunk and stored on this device only.</p>
+ <div class="chips" role="group" aria-label="Page">${WORLD_PAGES.map(p=>`<button type="button" class="chip ${p.id===page.id?'on':''}" data-a="wppage" data-v="${p.id}" aria-pressed="${p.id===page.id}">${p.icon} ${p.name}</button>`).join('')}</div>
+ <p><label><input type="checkbox" id="wpOnly" ${U.wpOnly?'checked':''} style="width:28px;height:28px;vertical-align:middle"> New photos are only for ${esc(kid().name)}</label></p>
+ <div class="panel"><h3>Words on ${page.name}</h3>${page.words.map(x=>{
+  const has=WPH.filter(p=>p.page===page.id&&p.w===x.w);
+  return `<div class="next-item"><span><span aria-hidden="true">${x.e}</span> <b>${esc(x.w)}</b></span>${has.map(thumb).join('')}${file(`data-wpword="${x.w}"`,has.some(p=>p.only===only)?'Replace photo':'Add photo',x.w)}</div>`;
+ }).join('')}</div>
+ <div class="panel"><h3>Added by you: ${extras.length} of ${WORLD_EXTRA_MAX}</h3>
+  ${extras.map(p=>`<div class="next-item"><span><b>${esc(p.name)}</b>${p.sentence?' · '+esc(p.sentence):''}</span>${thumb(p)}${file(`data-wpx="${p.id}"`,'Replace photo',p.name)}</div>`).join('')||'<p class="note">None yet.</p>'}
+  <p><label for="wpFile">Photo</label><br><input id="wpFile" type="file" accept="image/*"></p>
+  <p><label for="wpName">Word or name (start a name with a capital letter)</label><br><input class="nm" id="wpName" maxlength="${WORLD_NAME_MAX}"></p>
+  <p><label for="wpSent">Sentence (optional, 3 to 5 words)</label><br><input class="nm" id="wpSent" maxlength="${WORLD_SENT_MAX}" style="width:100%"></p>
+  <button type="button" class="go" data-a="wpadd">+ Add to ${page.name}</button></div>`;
+}
+document.addEventListener('change',e=>{
+ const t=e.target;if(!t)return;
+ if(t.id==='wpOnly'){U.wpOnly=t.checked;go();return;}
+ const d=t.dataset;
+ if(!d||!(d.wpword||d.wpx)||!t.files||!t.files[0])return;
+ if(d.wpword)worldSetPhoto(worldPage(U.wpPage).id,d.wpword,t.files[0]);
+ else worldSwapPhoto(d.wpx,t.files[0]);
+});
