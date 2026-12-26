@@ -56,8 +56,12 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A game round | 1 |
 | A tracing item (every time) | 1 |
 | A maths round | 1 |
+| A letter sound: *Got it* or *I said it today* (every time) | 1 |
+| A sight word: *I can read it* (every time) | 1 |
+| A Tricky or Common word: *I know it* (every time) | 1 |
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
+- **Single items pay every time** too: a letter sound, a sight word, a Tricky word or a Common word. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
 - Everything else pays once a day for the same item.
 - Each child can earn up to 300 coins a day, so repeated tracing runs keep paying (A to Z, a to z and 1 to 20 is 72 coins a run). Change this in the Parent area (0 to 1000). A save still on an earlier default (20 or 100) moves to 300 once; any other limit is kept.
 - When the limit is reached the child sees "You have earned all your coins for today. Great practice!", and the Parent area coins tab shows today's total and a note that the limit was reached. Nothing pays 0 in silence.

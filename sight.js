@@ -97,6 +97,7 @@ function sightMark(status){
  const x=sightCard(),cards=SIGHT_GROUPS[SW.set],was=sightSetDone(cards);
  kid().sight[x.w]=status;
  recordPractice('sight:'+x.w,'review');
+ if(status==='k'){MARKED_AT=Date.now();payItem('sightItem','sight:'+x.w);}
  const earned=status==='k'&&awardStar('sight:'+x.w);
  save();
  if(status==='k'){

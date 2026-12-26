@@ -327,6 +327,21 @@ function payTracing(){
  if(TR.paid)return;
  TR.paid=true;earnCoins('tracing',TR.key);
 }
+/* Single items (a sound, a sight word, a tricky or common word) also pay one coin for each attempt.
+   An attempt is one view of a card: go() starts a new one when another card or page is shown. */
+const ATT={view:'',paid:new Set()};
+function attemptSync(){
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:'';
+ const view=`${P.cur}|${pk}|${card}`;
+ if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
+}
+function payItem(rule,key){
+ if(ATT.paid.has(key))return;
+ ATT.paid.add(key);earnCoins(rule,key);
+}
+/* "I know it" moves straight to the next card, so the second tap of a double tap must not mark that one */
+const MARK_GAP_MS=600;
+let MARKED_AT=-Infinity;
 /* The gold coin picture. coinIco is read as "coins"; coinDeco is for places whose text already says it. */
 const coinIco='<span class="gcoin" role="img" aria-label="coins"></span>';
 const coinDeco='<span class="gcoin" aria-hidden="true"></span>';
@@ -1007,7 +1022,7 @@ const tip=(k,extra)=>`<div class="tip"><b>Parent tip.</b> ${esc(TIPS[k])} ${extr
 function known(id){return !!kid().sounds[id];}
 function practisedToday(k,itemKey){const h=k.history[itemKey];return !!(h&&h.last===todayStr());}
 function practisedBtn(k,id,cls,label){
- const done=practisedToday(k,'sound:'+id);
+ const done=ATT.paid.has('sound:'+id); // this view's coin is taken; the next view can be practised again
  return `<button type="button" class="${cls}" data-a="practised" data-id="${id}" ${done?'disabled':''}>${done?'✓ Practised today':'👏 '+label}</button>`;
 }
 function knownSinglesFor(k){const s=new Set();LETTERS.forEach(l=>{if(l.g.length===1&&k.sounds[l.id])s.add(l.g);});return s;}
@@ -2612,7 +2627,7 @@ function rCoinsTab(){
   <p><label for="rwPrice">Price in coins</label><br><input class="nm" id="rwPrice" type="number" inputmode="numeric" min="1" max="100000" placeholder="30"></p>
   <button type="button" class="go" data-a="rwadd">+ Add reward</button></div>
  ${ownPanelHtml()}
- <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing pays every time one is finished. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
+ <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing, letter sounds and single words pay every time, once for each card shown. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
  ${coinSummaryHtml(k)}`;
 }
 
@@ -2788,6 +2803,7 @@ function go(opts){
  const pk=activePageKey();
  const sn=SUB_TABS[U.section]?subnavHtml(U.section):'';
  const fn=PAGE_RENDERERS[pk]||rToday;
+ attemptSync();
  main.innerHTML=sn+fn();
  if(LOCK.on&&(LOCK.page!==pk||!strictOn()))releaseLock();
  if(pk==='trace')trMountCanvas();
@@ -2893,6 +2909,7 @@ document.addEventListener('click',async e=>{
  if(LOCK.on&&GATED.includes(a)){lockNudge();return;}
  // Numbers: Next and the other tracing buttons wait until the number has been said (Relaxed and Strict)
  if(NUM_LOCK.on&&NUM_GATED.includes(a)){lockNudge();return;}
+ if((a==='tknow'||a==='swknow')&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
  // A tap stops the talking. Buttons that speak start their own speech below.
  // While the microphone is on nothing is being said, and stopping would drop what was heard.
  if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
@@ -3015,14 +3032,14 @@ document.addEventListener('click',async e=>{
  case 'got':{
   const k=kid(),id=d.id;
   if(!k.sounds[id]){
-   k.sounds[id]=true;recordPractice('sound:'+id,'sound');const earned=awardStar('sound:'+id);save();cheer('',earned);go();
+   k.sounds[id]=true;recordPractice('sound:'+id,'sound');payItem('soundItem','sound:'+id);const earned=awardStar('sound:'+id);save();cheer('',earned);go();
   }
   break;
  }
  case 'practised':{
   const k=kid(),key='sound:'+d.id;
-  if(!k.sounds[d.id]||practisedToday(k,key))break;
-  recordPractice(key,'review');const earned=awardStar(key);save();cheer('',earned);go();
+  if(!k.sounds[d.id]||ATT.paid.has(key))break;
+  recordPractice(key,'review');payItem('soundItem',key);const earned=awardStar(key);save();cheer('',earned);go();
   break;
  }
  case 'unmark':{
@@ -3046,7 +3063,7 @@ document.addEventListener('click',async e=>{
  /* tricky */
  case 'tl':U.tl=+d.n;U.ti=0;go();autoSpeak([deck()[0].w]);break;
  case 'tnext':case 'tprev':{U.ti+=a==='tnext'?1:-1;go();autoSpeak([deck()[U.ti].w]);break;}
- case 'tknow':{const t=deck()[U.ti];kid().tricky[t.w]='k';recordPractice('tricky:'+t.w,'review');const earned=awardStar('tricky:'+t.w);save();cheer('',earned);U.ti++;go();break;}
+ case 'tknow':{const t=deck()[U.ti];MARKED_AT=Date.now();kid().tricky[t.w]='k';recordPractice('tricky:'+t.w,'review');payItem('trickyItem','tricky:'+t.w);const earned=awardStar('tricky:'+t.w);save();cheer('',earned);U.ti++;go();break;}
  case 'tagain':{const t=deck()[U.ti];kid().tricky[t.w]='a';recordPractice('tricky:'+t.w,'review');save();U.ti++;go();autoSpeak([deck()[U.ti].w]);break;}
  /* vocab */
  case 'theme':U.theme=+d.i;U.vcard=null;go();break;
