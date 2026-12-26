@@ -78,7 +78,7 @@ function worldProgressHtml(k){
 /* Every item on a page for a child (the current one unless given): first the items the parent added,
    then the built-in words, with the parent's photo where there is one (one made only for this child wins) */
 function worldItems(pageId,k){
- const me=k?k.wid||'':hasKid()&&kid().wid||'',mine=WPH.filter(p=>p.page===pageId&&(!p.only||p.only===me));
+ const me=k?k.wid||'':hasKid()&&kid().wid||'',mine=WPH.filter(p=>p.page===pageId&&(!p.only||p.only===me)).sort(worldByOrder);
  const photo=w=>{const l=mine.filter(p=>p.w===w),p=l.find(p=>p.only)||l[0];return p?p.data:'';};
  return mine.filter(p=>!p.w).map(p=>{
   const n=worldNoun(p.name);
@@ -379,6 +379,17 @@ function worldClick(a,d){
  case 'wppage':U.wpPage=worldPage(d.v).id;go();break;
  case 'wpadd':worldAddItem();break;
  case 'wpdel':worldDeletePhoto(d.id);break;
+ case 'wpundo':worldUndo();break;
+ case 'wpedit':worldEditOpen(d.id);break;
+ case 'wpsave':worldEditSave();break;
+ case 'wpmove':worldMoveItem(d.id,d.v==='up'?-1:1);break;
+ case 'wpemoji':{const i=$('#weEmoji');if(i){i.value=d.v;worldEditCheck();worldEditPaint();}break;}
+ case 'wpnophoto':if(WEDIT){WEDIT.data='';WEDIT.changed=true;const f=$('#weFile');if(f)f.value='';worldEditPaint();}break;
+ case 'wphear':{const w=($('#weWord')&&$('#weWord').value||'').trim(),t=($('#weSent')&&$('#weSent').value||'').trim();if(w||t)speakSeq([worldSay(t||worldDefaultSentence(w))]);break;}
+ case 'wptext':worldTextFill();go();{const t=$('#wpText');if(t)t.focus();}break;
+ case 'wptextclose':WTXT=null;go();break;
+ case 'wptextcheck':worldTextCheck();worldTextMsg('');break;
+ case 'wptextsave':worldTextSave();break;
  case 'wdiread':worldOpenImport(($('#wdiText')&&$('#wdiText').value)||'');break;
  case 'wdiadd':worldApplyImport();break;
  case 'wdiexport':worldExportDetails();break;
@@ -393,6 +404,9 @@ function worldClick(a,d){
    only is '' (both children) or one child's wid. */
 const WORLD_DB=['readtogether.world','photos'];
 const WORLD_EXTRA_MAX=40,WORLD_NAME_MAX=40,WORLD_SENT_MAX=140,WORLD_EMOJI_MAX=8,WORLD_NOTE_MAX=500;
+const WORLD_ORDER_MAX=9999;
+/* The order of added items on a page: the parent's order first, the rest as they were added (ids start with a time) */
+const worldByOrder=(a,b)=>(a.order??WORLD_ORDER_MAX+1)-(b.order??WORLD_ORDER_MAX+1)||(a.id<b.id?-1:a.id>b.id?1:0);
 const WORLD_KID_ID=/^k[a-z0-9]{1,24}$/,WORLD_EXTRA_ID=/^wx-[a-z0-9]{1,24}$/;
 let WPH=[];
 const worldPhotoId=(page,w,only)=>`wp-${page}-${w}${only?'-'+only:''}`;
@@ -415,7 +429,11 @@ function normWorldPhotos(list){
   }else{
    const name=shortStr(x.name,WORLD_NAME_MAX).trim();
    if(!WORLD_EXTRA_ID.test(x.id)||!name||(count[page.id]||0)>=WORLD_EXTRA_MAX)continue;
-   it={id:x.id,page:page.id,w:'',name,sentence:shortStr(x.sentence,WORLD_SENT_MAX).trim(),data,only,e:worldEmoji(x.e),note:shortStr(x.note,WORLD_NOTE_MAX)};
+   // Records saved before src existed: an imported id ends in a time and a 4-digit counter
+   const src=x.src==='import'||x.src==='added'?x.src:/^wx-[a-z0-9]{8}\d{4}$/.test(x.id)?'import':'added';
+   it={id:x.id,page:page.id,w:'',name,sentence:shortStr(x.sentence,WORLD_SENT_MAX).trim(),data,only,e:worldEmoji(x.e),note:shortStr(x.note,WORLD_NOTE_MAX),src};
+   // order is only there once a parent has moved something on the page
+   if(Number.isInteger(x.order)&&x.order>=0&&x.order<=WORLD_ORDER_MAX)it.order=x.order;
   }
   if(seen.has(it.id))continue;
   seen.add(it.id);out.push(it);
@@ -452,14 +470,7 @@ async function worldSetPhoto(page,w,file){
  if(!it){toast('That picture is too big. Try another one.',true);return;}
  if(await worldStore(it)){go();toast(`Photo saved for ${w}.`);}
 }
-async function worldSwapPhoto(id,file){
- const old=WPH.find(x=>x.id===id),data=old&&await worldRead(file);
- if(!data)return;
- const [it]=normWorldPhotos([Object.assign({},old,{data})]);
- if(!it){toast('That picture is too big. Try another one.',true);return;}
- if(await worldStore(it)){go();toast(`Photo ${old.data?'replaced':'saved'} for ${it.name}.`);}
-}
-const worldExtras=page=>WPH.filter(x=>x.page===page&&!x.w);
+const worldExtras=page=>WPH.filter(x=>x.page===page&&!x.w).sort(worldByOrder);
 async function worldAddItem(){
  const file=$('#wpFile')&&$('#wpFile').files&&$('#wpFile').files[0];
  const page=worldPage(U.wpPage).id,name=($('#wpName').value||'').trim(),sentence=($('#wpSent').value||'').trim();
@@ -467,7 +478,7 @@ async function worldAddItem(){
  if(worldExtras(page).length>=WORLD_EXTRA_MAX){toast(`That is the most you can add to this page (${WORLD_EXTRA_MAX}).`,true);return;}
  const data=await worldRead(file);
  if(!data)return;
- const [it]=normWorldPhotos([{id:'wx-'+Date.now().toString(36)+Math.floor(Math.random()*1000),page,w:'',name,sentence,data,only:worldScope()}]);
+ const [it]=normWorldPhotos([{id:'wx-'+Date.now().toString(36)+Math.floor(Math.random()*1000),page,w:'',name,sentence,data,only:worldScope(),src:'added'}]);
  if(!it){toast('That picture is too big. Try another one.',true);return;}
  if(await worldStore(it)){go();toast(`${it.name} was added.`);}
 }
@@ -475,7 +486,8 @@ function worldDeletePhoto(id){
  const it=WPH.find(x=>x.id===id);if(!it)return;
  openConfirm({title:it.w?`Delete the photo for ${it.w}?`:`Delete ${it.name}?`,message:it.w?'The picture symbol is shown again.':'It leaves the page.',confirmLabel:'Delete',danger:true,onConfirm:async()=>{
   try{await worldRequest('readwrite',st=>st.delete(id));}catch(e){toast('This browser could not delete the photo.',true);return;}
-  WPH=WPH.filter(x=>x.id!==id);go();
+  WPH=WPH.filter(x=>x.id!==id);worldChanged();
+  worldUndoBar(it);
  }});
 }
 async function restoreWorldPhotos(list){
@@ -510,17 +522,22 @@ function worldForName(only){
  const c=P.kids.find(k=>k.wid===only);
  return c&&worldKey(c.name)!=='all'?c.name:'';
 }
+/* One added item as the details file writes it */
+function worldDetailItem(p,who){
+ const o={id:p.id,page:p.page,word:p.name,sentence:p.sentence||worldDefaultSentence(p.name)};
+ if(p.e)o.emoji=p.e;
+ o.for=who;
+ if(p.note)o.note=p.note;
+ return o;
+}
 function worldDetails(){
- const at=id=>WORLD_PAGES.findIndex(p=>p.id===id),items=[];
+ const items=[];
  let left=0;
- for(const p of WPH.filter(x=>!x.w).sort((a,b)=>at(a.page)-at(b.page)||(a.id<b.id?-1:a.id>b.id?1:0))){
-  const who=worldForName(p.only);
-  if(!who){left++;continue;}
-  const o={page:p.page,word:p.name,sentence:p.sentence||worldDefaultSentence(p.name)};
-  if(p.e)o.emoji=p.e;
-  o.for=who;
-  if(p.note)o.note=p.note;
-  items.push(o);
+ for(const page of WORLD_PAGES){
+  for(const p of worldExtras(page.id)){
+   const who=worldForName(p.only);
+   if(who)items.push(worldDetailItem(p,who));else left++;
+  }
  }
  return {file:{type:WORLD_DETAILS_TYPE,version:1,items},left};
 }
@@ -545,18 +562,56 @@ function worldParseItem(raw){
  if(sentence===null||sentence.length>WORLD_SENT_MAX)return {err:`sentence must be text of up to ${WORLD_SENT_MAX} characters`};
  if(e===null||[...e].length>WORLD_EMOJI_MAX)return {err:`emoji must be up to ${WORLD_EMOJI_MAX} characters`};
  if(who===null)return {err:'for must be "all" or a child\'s name'};
- return {item:{page:page.id,word,sentence,e,who:who||'all',note:shortStr(x.note,WORLD_NOTE_MAX)}};
+ const id=typeof x.id==='string'&&WORLD_EXTRA_ID.test(x.id)?x.id:'';
+ return {item:{id,page:page.id,word,sentence,e,who:who||'all',hasWho:!!who,note:shortStr(x.note,WORLD_NOTE_MAX)}};
 }
-function worldParseDetails(raw){
+/* The iPad keyboard types curly quotes. Single ones are always made straight; double ones only when the
+   text does not read as it stands, so quotes inside a sentence are left alone. Lines do not move. */
+function worldStraightQuotes(raw){
+ const s=String(raw).replace(/^\uFEFF/,'').replace(/[\u2018\u2019\u201A\u201B\u2032]/g,"'");
+ try{JSON.parse(s);return s;}catch(e){}
+ return s.replace(/[\u201C\u201D\u201E\u201F\u2033]/g,'"');
+}
+/* The line of the first JSON mistake. Browsers do not all say where it is (Safari does not). */
+function worldJsonErrorLine(s){
+ let i=0;
+ const fail=()=>{throw i;};
+ const token=re=>{re.lastIndex=i;const m=re.exec(s);if(m)i=re.lastIndex;return !!m;};
+ const space=()=>token(/\s*/y);
+ const string=()=>token(/"(?:[^"\\\u0000-\u001f]|\\(?:["\\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y);
+ const value=depth=>{
+  space();
+  const c=s[i];
+  if((c==='{'||c==='[')&&depth<20){
+   const end=c==='{'?'}':']';
+   i++;space();
+   if(s[i]===end){i++;return;}
+   for(;;){
+    if(c==='{'){space();if(!string())fail();space();if(s[i]!==':')fail();i++;}
+    value(depth+1);space();
+    if(s[i]===','){i++;continue;}
+    if(s[i]!==end)fail();
+    i++;return;
+   }
+  }
+  if(!string()&&!token(/true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y))fail();
+ };
+ try{value(0);space();if(i<s.length)fail();return 0;}catch(at){return s.slice(0,at).split('\n').length;}
+}
+/* opts.empty: a list with no items is allowed (the text editor, where every item was removed) */
+function worldParseDetails(raw,opts){
  const fail=err=>({ok:false,err});
- const s=String(raw).replace(/^\uFEFF/,'').trim();
- if(!s)return fail('Choose a file or paste the details first.');
+ const s=worldStraightQuotes(raw);
+ if(!s.trim())return fail('Choose a file or paste the details first.');
  if(s.length>WORLD_DETAILS_CHARS)return fail('That file is too big to be a My world details file.');
  let j;
- try{j=JSON.parse(s);}catch(e){return fail('That could not be read as JSON. Check for a missing comma, or curly quotes in place of straight ones.');}
+ try{j=JSON.parse(s);}catch(e){
+  const line=worldJsonErrorLine(s);
+  return fail(`That could not be read as JSON.${line?` Look at line ${line}, or just above it.`:''} Check for a missing comma or quote.`);
+ }
  if(!j||typeof j!=='object'||j.type!==WORLD_DETAILS_TYPE)return fail('That is not a My world details file.');
  if(j.version!==1)return fail('This app reads version 1 of My world details only.');
- if(!Array.isArray(j.items)||!j.items.length)return fail('There are no items in that file.');
+ if(!Array.isArray(j.items)||(!j.items.length&&!(opts&&opts.empty)))return fail('There are no items in that file.');
  if(j.items.length>WORLD_DETAILS_MAX)return fail(`That file has more than ${WORLD_DETAILS_MAX} items.`);
  const items=[],bad=[];
  j.items.forEach((x,i)=>{const r=worldParseItem(x);if(r.err)bad.push(`Item ${i+1}: ${r.err}.`);else items.push(r.item);});
@@ -569,30 +624,54 @@ function worldTarget(who,choices){
  const found=P.kids.map((k,i)=>[k,String(i)]).filter(([k])=>worldKey(k.name)===key);
  return found.length===1?found[0][1]:choices.get(key)||'';
 }
-/* What "Add these" would do. Changes nothing. */
+/* Like worldTarget, but an item whose "for" has not changed keeps its child, even if two share a name */
+function worldResolve(x,old,choices){
+ if(old){
+  const name=worldForName(old.only);
+  if(name&&worldKey(x.who)===worldKey(name))return old.only?String(P.kids.findIndex(k=>k.wid===old.only)):'all';
+ }
+ return worldTarget(x.who,choices);
+}
+/* What "Add these" would do. Changes nothing. An id that is known here updates that item;
+   any other entry is matched by page, word and child. */
 function worldPlan(items,choices){
- const add=[],update=[],over=[],wait=[],used=new Set(),count={};
+ const add=[],update=[],over=[],wait=[],used=new Set(),count={},byId=new Map();
+ const total=page=>count[page]===undefined?(count[page]=worldExtras(page).length):count[page];
+ // Ids first, so a renamed item is not taken by another entry's word
  for(const x of items){
-  const to=worldTarget(x.who,choices);
+  const old=x.id&&WPH.find(p=>!p.w&&p.id===x.id&&!used.has(p.id));
+  if(old){used.add(old.id);byId.set(x,old);}
+ }
+ for(const x of items){
+  const mine=byId.get(x);
+  // A file that says nothing about "for" never widens who sees an item
+  const keep=mine&&!x.hasWho&&worldForName(mine.only);
+  const to=worldResolve(keep?Object.assign({},x,{who:keep}):x,mine,choices);
   if(!to){wait.push({x,to});continue;}
+  if(mine){
+   if(mine.page!==x.page){
+    if(total(x.page)>=WORLD_EXTRA_MAX){over.push({x,to});continue;}
+    count[x.page]++;count[mine.page]=total(mine.page)-1;
+   }
+   update.push({x,to,old:mine,byId:true});continue;
+  }
   const only=to==='all'?'':P.kids[+to].wid||'new';
   const old=WPH.find(p=>!p.w&&!used.has(p.id)&&p.page===x.page&&p.only===only&&worldKey(p.name)===worldKey(x.word));
   if(old){used.add(old.id);update.push({x,to,old});continue;}
   // The same item twice in one file is one item: the later text wins
   const twin=add.concat(update,over).find(a=>a.to===to&&a.x.page===x.page&&worldKey(a.x.word)===worldKey(x.word));
   if(twin){twin.x=Object.assign({},twin.x,{sentence:x.sentence||twin.x.sentence,e:x.e||twin.x.e,note:x.note||twin.x.note});continue;}
-  if(count[x.page]===undefined)count[x.page]=worldExtras(x.page).length;
-  if(count[x.page]>=WORLD_EXTRA_MAX){over.push({x,to});continue;}
+  if(total(x.page)>=WORLD_EXTRA_MAX){over.push({x,to});continue;}
   count[x.page]++;add.push({x,to});
  }
  return {add,update,over,wait};
 }
-const worldNewSentence=(x,old)=>x.sentence||(old&&old.sentence)||worldDefaultSentence(old?old.name:x.word);
+const worldNewSentence=(x,old,byId)=>x.sentence||(old&&old.sentence)||worldDefaultSentence(old&&!byId?old.name:x.word);
 function worldPlanHtml(){
  const plan=worldPlan(WIMP.items,WIMP.choices);
  const who=to=>to===''?'child not chosen yet':to==='all'?'all children':`only ${P.kids[+to].name}`;
- const row=(r,state)=>`<li><span aria-hidden="true">${esc(r.x.e||(r.old&&r.old.e)||'🖼️')}</span> <b>${esc(r.x.word)}</b> · ${esc(worldNewSentence(r.x,r.old))} · For ${esc(who(r.to))} · <i>${state}</i></li>`;
- const rows=[[plan.add,'new'],[plan.update,'already there, will update the sentence'],[plan.over,`over the limit of ${WORLD_EXTRA_MAX} on this page, will not be added`],[plan.wait,'choose who this is for']];
+ const row=(r,state)=>`<li><span aria-hidden="true">${esc(r.x.e||(r.old&&r.old.e)||'🖼️')}</span> <b>${esc(r.x.word)}</b> · ${esc(worldNewSentence(r.x,r.old,r.byId))} · For ${esc(who(r.to))} · <i>${state}</i></li>`;
+ const rows=[[plan.add,'new'],[plan.update,'already there, will update'],[plan.over,`over the limit of ${WORLD_EXTRA_MAX} on this page, will not be added`],[plan.wait,'choose who this is for']];
  const pages=WORLD_PAGES.map(p=>{
   const list=rows.map(([l,state])=>l.filter(r=>r.x.page===p.id).map(r=>row(r,state)).join('')).join('');
   return list?`<p style="margin:10px 0 0"><b>${p.name}</b></p><ul>${list}</ul>`:'';
@@ -616,27 +695,372 @@ function worldOpenImport(raw){
   buttonsHtml:'<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="wdiadd">Add these</button>'
  });
 }
+let WORLD_NEW_N=0;
+function worldNewId(){
+ let id;
+ do id='wx-'+Date.now().toString(36)+String(WORLD_NEW_N++%10000).padStart(4,'0');while(WPH.some(p=>p.id===id));
+ return id;
+}
+const worldOnly=to=>to==='all'?'':worldKidId(P.kids[+to]);
 async function worldApplyImport(){
  const imp=WIMP;if(!imp)return;
  const plan=worldPlan(imp.items,imp.choices);
  if(plan.wait.length){const m=$('#wdiNeed');if(m)m.textContent='Choose who each name is for first.';return;}
  WIMP=null;closeModal();
- let added=0,updated=0,failed=0,n=0;
- const stamp='wx-'+Date.now().toString(36);
- const newId=()=>{let id;do id=stamp+String(n++).padStart(4,'0');while(WPH.some(p=>p.id===id));return id;};
- const put=async rec=>{const [it]=normWorldPhotos([rec]);const ok=!!it&&await worldStore(it);if(!ok)failed++;return ok;};
- for(const {x,old} of plan.update){
-  if(await put(Object.assign({},old,{sentence:worldNewSentence(x,old),e:x.e||old.e||'',note:x.note||old.note||''})))updated++;
+ let added=0,updated=0,failed=0;
+ for(const {x,to,old,byId} of plan.update){
+  const rec=Object.assign({},old,{sentence:worldNewSentence(x,old,byId),e:x.e||old.e||'',note:x.note||old.note||''});
+  if(byId)Object.assign(rec,{page:x.page,name:x.word,only:worldOnly(to)});
+  if(await worldSaveItem(old,rec))updated++;else failed++;
  }
  for(const {x,to} of plan.add){
-  const only=to==='all'?'':worldKidId(P.kids[+to]);
-  if(await put({id:newId(),page:x.page,w:'',name:x.word,sentence:worldNewSentence(x),data:'',only,e:x.e,note:x.note}))added++;
+  const [it]=normWorldPhotos([{id:worldNewId(),page:x.page,w:'',name:x.word,sentence:worldNewSentence(x),data:'',only:worldOnly(to),e:x.e,note:x.note,src:'import'}]);
+  if(it&&await worldStore(it))added++;else failed++;
  }
  U.wdi='';
  U.wdiMsg=`Added ${added}, updated ${updated}.${plan.over.length?` ${plan.over.length} over the limit were not added.`:''}${failed?` ${failed} could not be stored.`:''}`;
- go();
+ worldChanged();
  toast(U.wdiMsg,!!failed);
 }
+
+/* ---- Editing added items ---- */
+/* The list, a card, a set or a question may show the old item */
+function worldChanged(){
+ WW.find=null;WW.card='';
+ // Text that has not been typed in follows the list
+ if(WTXT&&WTXT.text===WTXT.gen)worldTextFill();
+ go();
+}
+/* Gives the items these places, 0 upwards, saving only those that change */
+async function worldNumber(list){
+ let ok=true;
+ for(let i=0;i<list.length;i++){
+  if(list[i].order!==i&&!await worldStore(Object.assign({},list[i],{order:i})))ok=false;
+ }
+ return ok;
+}
+/* What a child has seen goes with an item to its new page */
+function worldMoveProgress(id,from,to){
+ for(const k of P.kids){
+  const a=k.world&&k.world[from];
+  if(a&&a.seen&&a.seen[id]){worldPageData(k,to).seen[id]=1;delete a.seen[id];}
+  const h=k.history&&k.history[`world:${from}:${id}`];
+  if(h){k.history[`world:${to}:${id}`]=h;delete k.history[`world:${from}:${id}`];}
+ }
+ save();
+}
+/* Writes an edited item under the same id. On a new page it goes to the end. */
+async function worldSaveItem(old,rec){
+ const next=Object.assign({},rec),moved=old.page!==next.page;
+ // Read at the time of writing: an earlier save may have renumbered the page
+ if(!moved){if(old.order===undefined)delete next.order;else next.order=old.order;}
+ if(moved){
+  const there=worldExtras(next.page);
+  if(there.length>=WORLD_EXTRA_MAX){toast(`That page is full (${WORLD_EXTRA_MAX} added items).`,true);return false;}
+  delete next.order;
+  if(!await worldNumber(there))return false;
+  next.order=there.length;
+ }
+ const [it]=normWorldPhotos([next]);
+ if(!it||!await worldStore(it))return false;
+ if(moved)worldMoveProgress(it.id,old.page,it.page);
+ return true;
+}
+/* The nearest item above (-1) or below (1) that shares a child, so that a move always shows in a set */
+function worldNeighbor(it,dir){
+ const list=worldExtras(it.page);
+ for(let i=list.findIndex(x=>x.id===it.id)+dir;i>=0&&i<list.length;i+=dir){
+  if(!it.only||!list[i].only||it.only===list[i].only)return i;
+ }
+ return -1;
+}
+let WORLD_MOVING=false;
+async function worldMoveItem(id,dir){
+ const it=WPH.find(x=>x.id===id&&!x.w);
+ const to=it?worldNeighbor(it,dir):-1;
+ if(to<0||WORLD_MOVING)return;
+ WORLD_MOVING=true;
+ const list=worldExtras(it.page),from=list.findIndex(x=>x.id===id);
+ list.splice(to,0,list.splice(from,1)[0]);
+ await worldNumber(list);
+ WORLD_MOVING=false;
+ worldChanged();
+ const b=$(`[data-a="wpmove"][data-id="${id}"][data-v="${dir<0?'up':'down'}"]`);
+ const other=$(`[data-a="wpmove"][data-id="${id}"][data-v="${dir<0?'down':'up'}"]`);
+ if(b&&!b.disabled)b.focus();else if(other)other.focus();
+ announce(`${it.name} moved ${dir<0?'up':'down'}.`);
+}
+
+/* Undo for 8 seconds after a delete. The toast itself cannot be tapped, so this is its own bar. */
+const WORLD_UNDO_MS=8000;
+let WUNDO=null,WUNDO_TIMER=null;
+function worldUndoClose(){
+ clearTimeout(WUNDO_TIMER);WUNDO=null;
+ const el=$('#wpUndo');if(el)el.remove();
+}
+function worldUndoBar(rec){
+ worldUndoClose();
+ WUNDO=rec;
+ const name=rec.w?`The photo for ${rec.w}`:rec.name;
+ const d=document.createElement('div');
+ d.id='wpUndo';d.className='wp-undo';d.setAttribute('role','status');
+ d.innerHTML=`<span>${esc(name)} was deleted.</span> <button type="button" class="go" data-a="wpundo">Undo</button>`;
+ document.body.appendChild(d);
+ announce(`${name} was deleted. Undo is offered for 8 seconds.`);
+ WUNDO_TIMER=setTimeout(worldUndoClose,WORLD_UNDO_MS);
+}
+async function worldUndo(){
+ const rec=WUNDO;
+ worldUndoClose();
+ if(!rec)return;
+ if(!rec.w&&worldExtras(rec.page).length>=WORLD_EXTRA_MAX){toast('That page is full now.',true);return;}
+ if(await worldStore(rec)){worldChanged();toast(`${rec.w||rec.name} is back.`);}
+}
+
+/* ---- Edit one item ---- */
+const WORLD_EMOJI_PICK=[...'👩👨👧👦👶👵👴🧑🏫🏠🚌🚗🚲📚✏️🎒🖍️🎨⚽🏀🏊💃🎹🎵🧸🧩🎈🐶🐱🐰🐠🌳🌸☀️⭐❤️🍎🍌🍪🎂🛏️'.match(/\p{Extended_Pictographic}\uFE0F?/gu)];
+let WEDIT=null; // the item being edited: nothing is stored until Save
+function worldEditErrors(word,sentence,emoji){
+ const w=word.trim(),s=sentence.trim(),n=[...emoji.trim()].length;
+ return {
+  Word:!w?'Please type a word or name.':w.length>WORLD_NAME_MAX?`That word is too long: ${w.length} of ${WORLD_NAME_MAX} characters.`:'',
+  Sent:s.length>WORLD_SENT_MAX?`That sentence is too long: ${s.length} of ${WORLD_SENT_MAX} characters. Short is best.`:'',
+  Emoji:n>WORLD_EMOJI_MAX?'Use one emoji, or leave this empty.':''
+ };
+}
+function worldEditCheck(){
+ if(!$('#weWord'))return false;
+ const errors=worldEditErrors($('#weWord').value,$('#weSent').value,$('#weEmoji').value);
+ for(const [f,text] of Object.entries(errors)){
+  const input=$('#we'+f),msg=$(`#we${f}Err`);
+  if(msg)msg.textContent=text;
+  if(input&&input.setAttribute)input.setAttribute('aria-invalid',String(!!text));
+ }
+ return !Object.values(errors).some(Boolean);
+}
+const worldEditPhotoHtml=(data,e)=>data?`<img class="wp-preview" src="${data}" alt="Photo of this item">`:`<span class="wp-preview" aria-hidden="true">${esc(e||'🖼️')}</span><span class="note">No photo</span>`;
+function worldEditPaint(){
+ const box=$('#wePhoto'),rm=$('#weRemove');
+ if(box)box.innerHTML=worldEditPhotoHtml(WEDIT.data,$('#weEmoji').value.trim());
+ if(rm)rm.disabled=!WEDIT.data;
+}
+function worldEditOpen(id){
+ const it=WPH.find(x=>x.id===id&&!x.w);if(!it)return;
+ WEDIT={id,data:it.data,changed:false,busy:null};
+ const gone=it.only&&!P.kids.some(k=>k.wid===it.only);
+ const opt=(v,label,on)=>`<option value="${v}"${on?' selected':''}>${esc(label)}</option>`;
+ const field=(f,label,control)=>`<p><label for="we${f}">${label}</label><br>${control}</p><p class="wp-err" id="we${f}Err" role="alert"></p>`;
+ showModal({
+  title:'Edit item',
+  bodyHtml:field('Word',`Word or name (1 to ${WORLD_NAME_MAX})`,`<input class="nm" id="weWord" value="${esc(it.name)}" autocomplete="off">`)+
+   field('Sent',`Sentence (up to ${WORLD_SENT_MAX})`,`<textarea id="weSent" class="wp-sent-in">${esc(it.sentence)}</textarea><br><button type="button" class="spk" data-a="wphear">🔊 Hear it</button>`)+
+   field('Emoji','Emoji (shown when there is no photo)',`<input class="nm" id="weEmoji" value="${esc(it.e||'')}" autocomplete="off">`)+
+   `<div class="wp-emojis" role="group" aria-label="Common emoji">${WORLD_EMOJI_PICK.map(e=>`<button type="button" data-a="wpemoji" data-v="${e}" aria-label="Use ${e}">${e}</button>`).join('')}</div>`+
+   `<p><label for="wePage">Page</label><br><select class="nm" id="wePage">${WORLD_PAGES.map(p=>opt(p.id,p.name,p.id===it.page)).join('')}</select></p>`+
+   `<p><label for="weFor">For</label><br><select class="nm" id="weFor">${opt('all','Both',!it.only)}${P.kids.map((k,i)=>opt(i,k.name,!!it.only&&k.wid===it.only)).join('')}${gone?opt('keep','Only a removed child',true):''}</select></p>`+
+   `<p><label for="weNote">Note (for the parent only)</label><br><textarea id="weNote" class="wp-sent-in" maxlength="${WORLD_NOTE_MAX}">${esc(it.note||'')}</textarea></p>`+
+   `<div id="wePhoto">${worldEditPhotoHtml(it.data,it.e)}</div><p><label for="weFile">Choose a new photo</label><br><input id="weFile" type="file" accept="image/*"></p>`+
+   `<button type="button" id="weRemove" data-a="wpnophoto"${it.data?'':' disabled'}>Remove photo</button>`,
+  buttonsHtml:'<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="wpsave">Save</button>'
+ });
+ const cancel=$('#modal-bg [data-a="mclose"]');if(cancel)cancel.focus();
+}
+async function worldEditPhoto(file){
+ const ed=WEDIT;if(!ed)return;
+ ed.busy=worldRead(file);
+ const data=await ed.busy;
+ if(WEDIT!==ed||!data||!$('#wePhoto'))return;
+ if(data.length>OWN_DATA_MAX||!OWN_DATA.test(data)){toast('That picture is too big. Try another one.',true);return;}
+ ed.data=data;ed.changed=true;worldEditPaint();
+}
+async function worldEditSave(){
+ const ed=WEDIT;if(!ed||!$('#weWord'))return;
+ if(ed.busy)await ed.busy;
+ if(WEDIT!==ed||!$('#weWord'))return;
+ if(!worldEditCheck()){
+  const bad=$('#modal-bg [aria-invalid="true"]');if(bad)bad.focus();
+  return;
+ }
+ const old=WPH.find(x=>x.id===ed.id);
+ if(!old){WEDIT=null;closeModal();return;}
+ const page=worldPage($('#wePage').value).id,who=$('#weFor').value;
+ if(page!==old.page&&worldExtras(page).length>=WORLD_EXTRA_MAX){toast(`That page is full (${WORLD_EXTRA_MAX} added items).`,true);return;}
+ const rec=Object.assign({},old,{page,name:$('#weWord').value.trim(),sentence:$('#weSent').value.trim(),e:$('#weEmoji').value.trim(),note:$('#weNote').value.slice(0,WORLD_NOTE_MAX),
+  only:who==='keep'?old.only:worldOnly(who),data:ed.changed?ed.data:old.data});
+ WEDIT=null;closeModal();
+ if(!await worldSaveItem(old,rec))return;
+ worldChanged();
+ toast(`Saved ${rec.name}.`);
+}
+
+/* ---- Edit all as text ----
+   The same format as export. base = the items the text started from: only those can be removed,
+   and items made for a removed child are not in it. */
+let WTXT=null; // {text, gen, base, hidden, checked, msg, plan}
+function worldTextFill(){
+ const {file,left}=worldDetails();
+ const text=JSON.stringify(file,null,2);
+ WTXT={text,gen:text,base:file.items.map(x=>x.id),hidden:left,checked:'',msg:'',out:''};
+}
+/* What "Save changes" would do. Changes nothing. */
+function worldTextPlan(text){
+ const r=worldParseDetails(text,{empty:true});
+ if(!r.ok)return {ok:false,errors:[r.err]};
+ const errors=r.bad.slice(),base=new Set(WTXT.base),mine=WPH.filter(p=>!p.w&&base.has(p.id)),match=new Map(),used=new Set();
+ const claim=(x,old)=>{if(old&&!match.has(x)&&!used.has(old.id)){match.set(x,old);used.add(old.id);}};
+ const byId=x=>x.id?mine.find(p=>p.id===x.id&&!used.has(p.id)):null;
+ const onlyOf=to=>to===''?null:to==='all'?'':P.kids[+to].wid||'new';
+ const same=(x,p)=>x.page===p.page&&x.word===p.name&&x.sentence===(p.sentence||worldDefaultSentence(p.name))&&x.e===(p.e||'')&&x.note===(p.note||'');
+ // A copied block keeps its id: the untouched one is the item, the edited copy is new
+ for(const x of r.items){const p=byId(x);if(p&&same(x,p))claim(x,p);}
+ for(const x of r.items)claim(x,byId(x));
+ // An entry whose id was deleted or mistyped still finds its item, so its photo stays
+ for(const x of r.items){
+  if(!match.has(x))claim(x,mine.find(p=>!used.has(p.id)&&p.page===x.page&&worldKey(p.name)===worldKey(x.word)&&p.only===onlyOf(worldResolve(x,p,new Map()))));
+ }
+ const add=[],change=[],keep=[],seq={},count={};
+ const whoLabel=only=>!only?'Both':worldScopeLabel(only).replace(/^Only (?!a removed)/,'');
+ r.items.forEach(x=>{
+  const old=match.get(x),to=worldResolve(x,old,new Map());
+  count[x.page]=(count[x.page]||0)+1;
+  if(!to){errors.push(`“${x.word}”: no one child is called “${x.who}”. Use "all"${P.kids.length?' or '+P.kids.map(k=>`"${k.name}"`).join(', '):''}.`);return;}
+  const only=onlyOf(to),list=seq[x.page]=seq[x.page]||[];
+  if(!old){const a={x,to};add.push(a);list.push(a);return;}
+  list.push(old.id);
+  const sentence=!old.sentence&&x.sentence===worldDefaultSentence(old.name)?'':x.sentence||worldDefaultSentence(x.word);
+  const fields=[['page',worldPage(old.page).name,worldPage(x.page).name],['word',old.name,x.word],
+   ['sentence',old.sentence||worldDefaultSentence(old.name),sentence||worldDefaultSentence(old.name)],['emoji',old.e||'',x.e],
+   ['for',whoLabel(old.only),to==='all'?'Both':P.kids[+to].name],['note',old.note||'',x.note]].filter(f=>f[1]!==f[2]);
+  if(!fields.length&&only===old.only)keep.push(old);
+  else change.push({old,to,fields,rec:Object.assign({},old,{page:x.page,name:x.word,sentence,e:x.e,note:x.note})});
+ });
+ const remove=mine.filter(p=>!used.has(p.id));
+ // Items the text does not hold (made for a removed child, or added since it was opened) count towards the limit
+ for(const page of WORLD_PAGES){
+  const n=(count[page.id]||0)+worldExtras(page.id).filter(p=>!base.has(p.id)).length;
+  if(n>WORLD_EXTRA_MAX)errors.push(`${page.name} would have ${n} added items. The limit is ${WORLD_EXTRA_MAX}.`);
+ }
+ const order=WORLD_PAGES.filter(page=>{
+  const now=worldExtras(page.id).map(p=>p.id),wanted=(seq[page.id]||[]).filter(v=>typeof v==='string'&&now.includes(v));
+  const was=now.filter(id=>wanted.includes(id));
+  // New items go to the end unless the text puts them somewhere else
+  const list=seq[page.id]||[],first=list.findIndex(v=>typeof v!=='string');
+  return wanted.join()!==was.join()||(first>=0&&list.slice(first).some(v=>typeof v==='string'&&now.includes(v)));
+ }).map(p=>p.id);
+ return {ok:!errors.length,errors,add,change,remove,same:keep,seq,order};
+}
+const worldItemLabel=p=>`${p.name||p.word} (${worldPage(p.page).name})`;
+function worldTextPlanHtml(plan){
+ if(!plan.ok)return `<p style="margin:0"><b>Please fix this first. Nothing has been changed.</b></p><ul>${plan.errors.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`;
+ const part=(title,rows)=>rows.length?`<p style="margin:10px 0 0"><b>${title}</b></p><ul>${rows.map(t=>`<li>${t}</li>`).join('')}</ul>`:'';
+ return `<p style="margin:0"><b>${plan.add.length}</b> added · <b>${plan.change.length}</b> changed · <b>${plan.remove.length}</b> removed · <b>${plan.same.length}</b> unchanged</p>`+
+  part('Added',plan.add.map(a=>esc(worldItemLabel(a.x))))+
+  part('Changed',plan.change.map(c=>`${esc(worldItemLabel(c.old))}: ${c.fields.map(([f,a,b])=>`${f} “${esc(a)}” → “${esc(b)}”`).join('; ')}`))+
+  part('Removed',plan.remove.map(p=>esc(worldItemLabel(p))))+
+  part('Order changed',plan.order.map(id=>esc(worldPage(id).name)))+
+  part('Unchanged',plan.same.map(p=>esc(worldItemLabel(p))));
+}
+/* What the preview showed, to notice if anything moved since */
+const worldTextSig=plan=>JSON.stringify([plan.add.map(a=>[a.x,a.to]),plan.change.map(c=>[c.rec,c.to]),plan.remove.map(p=>p.id),plan.order]);
+function worldTextCheck(){
+ if(!WTXT)return null;
+ const plan=worldTextPlan(WTXT.text);
+ WTXT.out=worldTextPlanHtml(plan);
+ WTXT.checked=plan.ok?worldTextSig(plan):'';
+ const box=$('#wpTextPlan');if(box){box.innerHTML=WTXT.out;box.hidden=false;}
+ announce(plan.ok?`${plan.add.length} added, ${plan.change.length} changed, ${plan.remove.length} removed, ${plan.same.length} unchanged.`:plan.errors[0]);
+ return plan;
+}
+function worldTextMsg(text){
+ if(WTXT)WTXT.msg=text;
+ const m=$('#wpTextMsg');if(m)m.textContent=text;
+}
+function worldTextSave(){
+ if(!WTXT)return;
+ const seen=WTXT.checked,plan=worldTextCheck();
+ if(!plan.ok){worldTextMsg('Nothing was saved.');return;}
+ if(!plan.add.length&&!plan.change.length&&!plan.remove.length&&!plan.order.length){worldTextMsg('There is nothing to change.');return;}
+ // Save only what has been shown
+ if(seen!==WTXT.checked){worldTextMsg('Look over the changes below, then tap Save changes again.');return;}
+ if(!plan.remove.length){worldTextApply(plan);return;}
+ const n=plan.remove.length;
+ showModal({
+  title:`Remove ${n} item${n===1?'':'s'}?`,
+  bodyHtml:`<p>Saving removes:</p><ul>${plan.remove.map(p=>`<li>${esc(worldItemLabel(p))}${p.data?' and its photo':''}</li>`).join('')}</ul>`,
+  buttonsHtml:'<button type="button" data-a="mclose">Cancel</button><button type="button" class="danger" data-a="mconfirm">Remove and save</button>',
+  onConfirm:()=>worldTextApply(plan)
+ });
+}
+async function worldTextApply(plan){
+ WTXT=null;
+ let failed=0;
+ // Removals first, so that a full page has room
+ for(const p of plan.remove){
+  try{await worldRequest('readwrite',st=>st.delete(p.id));WPH=WPH.filter(x=>x.id!==p.id);}catch(e){failed++;}
+ }
+ // Items leaving a page go before items arriving on it
+ const changes=plan.change.slice().sort((a,b)=>(a.old.page!==a.rec.page?0:1)-(b.old.page!==b.rec.page?0:1));
+ for(const {old,rec,to} of changes){
+  const now=WPH.find(p=>p.id===old.id)||old;
+  if(!await worldSaveItem(now,Object.assign({},rec,{data:now.data,only:worldOnly(to)})))failed++;
+ }
+ for(const a of plan.add){
+  const x=a.x,id=worldNewId();
+  const [it]=normWorldPhotos([{id,page:x.page,w:'',name:x.word,sentence:x.sentence||worldDefaultSentence(x.word),data:'',only:worldOnly(a.to),e:x.e,note:x.note,src:'added'}]);
+  if(it&&await worldStore(it))a.id=id;else failed++;
+ }
+ for(const page of plan.order){
+  const wanted=(plan.seq[page]||[]).map(v=>typeof v==='string'?v:v.id),list=worldExtras(page);
+  const first=wanted.map(id=>list.find(p=>p.id===id)).filter(Boolean);
+  if(!await worldNumber(first.concat(list.filter(p=>!wanted.includes(p.id)))))failed++;
+ }
+ // New items on a page with a set order join at its end
+ for(const page of WORLD_PAGES){
+  const list=worldExtras(page.id);
+  if(list.some(p=>p.order!==undefined)&&!await worldNumber(list))failed++;
+ }
+ const msg=`Saved: ${plan.add.length} added, ${plan.change.length} changed, ${plan.remove.length} removed.${failed?` ${failed} could not be stored.`:''}`;
+ U.wdiMsg=msg;
+ worldChanged();
+ toast(msg,!!failed);
+}
+
+/* ---- The list of added items ---- */
+function worldListHtml(){
+ const q=U.wpq.trim().toLowerCase();
+ return WORLD_PAGES.map(page=>{
+  const all=worldExtras(page.id),list=q?all.filter(p=>p.name.toLowerCase().includes(q)||p.sentence.toLowerCase().includes(q)):all;
+  const rows=list.map(p=>{
+   const who=p.only?worldScopeLabel(p.only).replace(/^Only (?!a removed)/,''):'Both';
+   const move=(v,dir,label)=>`<button type="button" data-a="wpmove" data-id="${p.id}" data-v="${v}" aria-label="Move ${label.toLowerCase()}: ${esc(p.name)}"${q||worldNeighbor(p,dir)<0?' disabled':''}>${label==='Up'?'▲':'▼'} Move ${label.toLowerCase()}</button>`;
+   return `<li class="next-item wp-row"><span class="wp-item">${p.data?`<img class="wp-thumb" src="${p.data}" alt="">`:`<span class="wp-thumb" aria-hidden="true">${esc(p.e||'🖼️')}</span>`} <b>${esc(p.name)}</b>${p.sentence?' · '+esc(p.sentence):''} · For ${esc(who)} <span class="streak-pill">${p.src==='import'?'imported':'added'}</span></span>`+
+    `<span class="wp-acts"><button type="button" data-a="wpedit" data-id="${p.id}" aria-label="Edit ${esc(p.name)}">Edit</button>${move('up',-1,'Up')}${move('down',1,'Down')}<button type="button" class="danger" data-a="wpdel" data-id="${p.id}" aria-label="Delete ${esc(p.name)}">Delete</button></span></li>`;
+  }).join('');
+  return `<h4>${page.icon} ${page.name}: ${all.length} of ${WORLD_EXTRA_MAX}${q?` (${list.length} match)`:''}</h4>${rows?`<ul class="wp-list">${rows}</ul>`:`<p class="note">${q&&all.length?'No matches.':'None yet.'}</p>`}`;
+ }).join('');
+}
+function worldTextHtml(){
+ if(!WTXT)return '<button type="button" data-a="wptext">✏️ Edit all as text</button>';
+ return `<p><label for="wpText">All added items as text. Change, add or delete entries, then Check.</label><br><textarea id="wpText" class="wp-text" spellcheck="false" autocapitalize="off" autocorrect="off">${esc(WTXT.text)}</textarea></p>
+  ${WTXT.hidden?`<p class="note">${WTXT.hidden} item(s) made for a removed child are not in this text and stay as they are.</p>`:''}
+  <div class="row" style="justify-content:flex-start"><button type="button" data-a="wptextclose">Close</button><button type="button" data-a="wptextcheck">Check</button><button type="button" class="go" data-a="wptextsave">Save changes</button></div>
+  <p class="note" id="wpTextMsg" role="status">${esc(WTXT.msg)}</p>
+  <div class="preview-box" id="wpTextPlan"${WTXT.out?'':' hidden'}>${WTXT.out}</div>`;
+}
+document.addEventListener('input',e=>{
+ const t=e.target;if(!t)return;
+ if(t.id==='wpSearch'){U.wpq=t.value;const list=$('#wpList');if(list)list.innerHTML=worldListHtml();return;}
+ if(t.id==='wpText'&&WTXT){
+  WTXT.text=t.value;WTXT.checked='';WTXT.out='';
+  const box=$('#wpTextPlan');if(box){box.innerHTML='';box.hidden=true;}
+  worldTextMsg('');return;
+ }
+ if(t.id==='weWord'||t.id==='weSent'||t.id==='weEmoji'){worldEditCheck();if(t.id==='weEmoji'&&WEDIT)worldEditPaint();}
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t&&t.id==='weFile'&&t.files&&t.files[0])worldEditPhoto(t.files[0]);
+});
 function worldDetailsHtml(){
  return `<div class="panel"><h3>My world details</h3>
   <p class="note">Add words and sentences from a file you keep on your own device. You see a preview first, and nothing changes until you tap <b>Add these</b>. Photos can be added afterwards.</p>
@@ -651,19 +1075,21 @@ function worldPhotosHtml(){
  const head='<h2>My world photos</h2>';
  if(typeof indexedDB==='undefined')return head+'<div class="panel"><p class="note"><b>Not available in this browser.</b></p></div>';
  const page=worldPage(U.wpPage),only=U.wpOnly?(kid().wid||'-'):'';
- const thumb=p=>`<span class="wp-has">${p.data?`<img class="wp-thumb" src="${p.data}" alt="">`:`<span aria-hidden="true">${esc(p.e||'🖼️')}</span>`} ${esc(worldScopeLabel(p.only))} <button type="button" class="danger" data-a="wpdel" data-id="${p.id}" aria-label="${p.w?'Delete photo of':'Delete'} ${esc(p.w||p.name)}, ${esc(worldScopeLabel(p.only))}">Delete</button></span>`;
+ const thumb=p=>`<span class="wp-has">${p.data?`<img class="wp-thumb" src="${p.data}" alt="">`:`<span aria-hidden="true">${esc(p.e||'🖼️')}</span>`} ${esc(worldScopeLabel(p.only))} <button type="button" class="danger" data-a="wpdel" data-id="${p.id}" aria-label="Delete photo of ${esc(p.w)}, ${esc(worldScopeLabel(p.only))}">Delete</button></span>`;
  const file=(attr,label,name)=>`<label class="file-btn">${label}<input type="file" accept="image/*" ${attr} aria-label="${esc(label)} of ${esc(name)}"></label>`;
- const extras=worldExtras(page.id);
  return `${head}
  <p class="note">Real photos of your own teacher, family, friends and toys help most. A photo is shrunk and stored on this device only.</p>
+ <div class="panel"><h3>Added by you</h3>
+  <p><label for="wpSearch">Search words and sentences</label><br><input class="nm" id="wpSearch" type="search" value="${esc(U.wpq)}"></p>
+  ${worldTextHtml()}
+  <div id="wpList">${worldListHtml()}</div></div>
  <div class="chips" role="group" aria-label="Page">${WORLD_PAGES.map(p=>`<button type="button" class="chip ${p.id===page.id?'on':''}" data-a="wppage" data-v="${p.id}" aria-pressed="${p.id===page.id}">${p.icon} ${p.name}</button>`).join('')}</div>
  <p><label><input type="checkbox" id="wpOnly" ${U.wpOnly?'checked':''} style="width:28px;height:28px;vertical-align:middle"> New photos are only for ${esc(kid().name)}</label></p>
  <div class="panel"><h3>Words on ${page.name}</h3>${page.words.map(x=>{
   const has=WPH.filter(p=>p.page===page.id&&p.w===x.w);
   return `<div class="next-item"><span><span aria-hidden="true">${x.e}</span> <b>${esc(x.w)}</b></span>${has.map(thumb).join('')}${file(`data-wpword="${x.w}"`,has.some(p=>p.only===only)?'Replace photo':'Add photo',x.w)}</div>`;
  }).join('')}</div>
- <div class="panel"><h3>Added by you: ${extras.length} of ${WORLD_EXTRA_MAX}</h3>
-  ${extras.map(p=>`<div class="next-item"><span><b>${esc(p.name)}</b>${p.sentence?' · '+esc(p.sentence):''}</span>${thumb(p)}${file(`data-wpx="${p.id}"`,p.data?'Replace photo':'Add photo',p.name)}</div>`).join('')||'<p class="note">None yet.</p>'}
+ <div class="panel"><h3>Add to ${page.name}</h3>
   <p><label for="wpFile">Photo</label><br><input id="wpFile" type="file" accept="image/*"></p>
   <p><label for="wpName">Word or name (start a name with a capital letter)</label><br><input class="nm" id="wpName" maxlength="${WORLD_NAME_MAX}"></p>
   <p><label for="wpSent">Sentence (optional, short is best)</label><br><input class="nm" id="wpSent" maxlength="${WORLD_SENT_MAX}" style="width:100%"></p>
@@ -685,9 +1111,8 @@ document.addEventListener('change',e=>{
   return;
  }
  const d=t.dataset;
- if(!d||!(d.wpword||d.wpx)||!t.files||!t.files[0])return;
- if(d.wpword)worldSetPhoto(worldPage(U.wpPage).id,d.wpword,t.files[0]);
- else worldSwapPhoto(d.wpx,t.files[0]);
+ if(!d||!d.wpword||!t.files||!t.files[0])return;
+ worldSetPhoto(worldPage(U.wpPage).id,d.wpword,t.files[0]);
 });
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='wdiText')U.wdi=e.target.value;});
 /* A child chosen for an unknown name: the preview is worked out again */

@@ -931,7 +931,7 @@ const SUB_TABS={
 const U={
  section:'today',sub:'letters',world:'school',parentTab:'guide',parentUnlocked:false,gateAns:0,
  grp:1,letter:null,bgrp:1,word:null,fam:0,famres:null,tl:0,ti:0,theme:0,vcard:null,
- stheme:'heroes',bkPics:false,wpPage:'school',wpOnly:false,wdi:'',wdiMsg:'',
+ stheme:'heroes',bkPics:false,wpPage:'school',wpOnly:false,wpq:'',wdi:'',wdiMsg:'',
  glv:0,gsel:null,daysel:null,btlv:0,btsel:null,btFull:false,btDim:0,
  story:null,storyOrder:{},turn:false,slow:false,gm:null,G:null,bk:'',
  trLv:1,trGrp:1,trSel:'A',trMode:'guided',trGhost:true,trHand:'right',trLhBar:false,trInk:'guided',trSize:1,
