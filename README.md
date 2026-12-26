@@ -79,7 +79,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
 - **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings.
-- **My world:** My school, My home, My family, My friends and My toys (see below).
+- **My world:** My school, My home, My family, My friends, My toys and My activities (see below).
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.
 - **Patience mode** (per child). It is the first thing in the **Parent area**, above the tabs, for the current child. On the tracing screen, the **Patience** badge does the same: tap it and pass the parent check to switch between Relaxed and Strict (in Strict the badge waits, like other buttons, while the voice is talking). If the saved progress is read-only, the setting cannot be changed.
   - **Relaxed** (default): a touch is taken at once and stops the voice.
@@ -140,11 +140,41 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 
 ## My world
 
-The **My world** tab opens a menu with five pages: **My school, My home, My family, My friends, My toys** (`#world/school`, `#world/home`, `#world/family`, `#world/friends`, `#world/toys`). Each has 10 very common words, each with one picture and a sentence of 3 to 5 words, in [data/world.js](data/world.js). It is meant to be slow and simple: big pictures, one thing at a time, no timer and no wrong answers.
+The **My world** tab opens a menu with six pages: **My school, My home, My family, My friends, My toys, My activities** (`#world/school`, `#world/home`, `#world/family`, `#world/friends`, `#world/toys`, `#world/activities`). Each has 10 very common words, each with one picture and a sentence of 3 to 5 words, in [data/world.js](data/world.js). It is meant to be slow and simple: big pictures, one thing at a time, no timer and no wrong answers.
 
 - **Look and listen:** one big card. It says the word, pauses, says it again, pauses, then shows the sentence and reads it once. Then **Again** and **Next** appear. The voice is a little slower here (0.85 of the voice speed setting). With auto-speak off nothing plays by itself; **Hear it** plays the same sequence. In **Relaxed** mode a tap on the card stops the talking and shows the buttons; in **Strict** mode the child waits.
 - **Find it:** opens after all 10 built-in cards of the page have been seen. "Where is the bag?" with two big pictures, 5 questions a round. A wrong tap is never called wrong: the right picture glows, the app says "Here is the bag." and moves on.
 - **All pictures:** tap a picture to hear the word and the sentence. No marking and no coins.
 - **Coins:** 1 for a card heard to the end and then **Next** (stopping the voice early pays nothing; **Again** plays it through), and 1 for each right picture. The daily limit applies.
-- **My world photos** (Parent area): add your own photo for any word, or add up to 20 new items per page with a photo, a word or name, and an optional sentence. Start a name with a capital letter so the app does not say "the" before it. Photos are shrunk to at most 256 px and **stored only on this device**. They are shared by all children unless **only for this child** is ticked. A backup includes them only if *Include my own pictures* is ticked.
+- **My world photos** (Parent area): add your own photo for any word, or add up to 40 new items per page with a photo, a word or name, and an optional sentence (items can also come from a details file, see below). Start a name with a capital letter so the app does not say "the" before it. Photos are shrunk to at most 256 px and **stored only on this device**. They are shared by all children unless **only for this child** is ticked. A backup includes photos only if *Include my own pictures* is ticked; added items that have no photo are always included.
 - Cards seen and *Find it* rounds per page are in **Parent area → Progress & next**.
+
+### My world details file
+
+**Personal details belong in this file, kept on your own device and off GitHub. Never put them in this repository**, which is public: no names of real people or places, no addresses or phone numbers. The same care applies to downloaded backup and export files.
+
+In **Parent area → My world photos → My world details**, choose a `.json` file or paste its text. A preview lists what will be added to each page and for which child. Nothing changes until you tap **Add these**.
+
+```json
+{
+  "type": "read-together-my-world",
+  "version": 1,
+  "items": [
+    {"page": "school", "word": "Ms. Example", "sentence": "Ms. Example is my teacher.", "emoji": "🧑‍🏫", "for": "all"},
+    {"page": "activities", "word": "Sunny School", "for": "Child A", "note": "For the parent only"}
+  ]
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `page` | Required: `school`, `home`, `family`, `friends`, `toys` or `activities` |
+| `word` | Required, 1 to 40 characters |
+| `sentence` | Optional, up to 140 characters. A new item without one gets "This is <word>." |
+| `emoji` | Optional, up to 8 characters. Shown until you add a photo |
+| `for` | Optional: `"all"` (default) or a child's name as typed in the app (capitals do not matter). For a name that matches no single child, the preview asks you to choose |
+| `note` | Optional, for the parent. Never shown to the child; up to 500 characters are kept |
+
+- An item with the same page, word and child as one already added is not added twice: its sentence (and emoji or note, if given) is updated.
+- Items over the limit of 40 added items per page are listed in the preview and not added. Entries that break a rule above are skipped and listed.
+- **Export My world details** downloads your added items in the same format, without photos, so you can edit the file and import it again. An item made for a child who has since been removed is left out. Importing does not delete or rename items: to change a word, delete the old item first.
