@@ -507,6 +507,7 @@ let RD={id:null,rec:null,timer:null}; // interactive reading, see below
 function say1(text,rate,pitch){
  return new Promise(res=>{
   if(!SS||!text||RD.rec){res();return;}
+  if(text==='I')text='I.'; // alone, the word I is read as "capital I"
   const u=new SpeechSynthesisUtterance(text);
   u.lang='en-US';if(VOICE){u.voice=VOICE;u.lang=VOICE.lang;}
   u.rate=Math.min(2,Math.max(.1,rate||VS.rate));u.pitch=pitch||1.05;
@@ -3273,7 +3274,7 @@ document.addEventListener('click',async e=>{
   else if(U.trLv===4)gate(numCountParts(trNumObj(U.trSel).n));
   else{const gl=TRACE_GLYPHS[U.trSel];gate([{t:gl.kw,r:.65},450,gl.kw]);}
   break;
- case 'trspell':if(U.trLv===3)gate([U.trSel.split('').map(c=>c.toUpperCase()).join(', '),500,U.trSel]);break;
+ case 'trspell':if(U.trLv===3)gate(U.trSel.split('').flatMap((c,i)=>[i?SIGHT_GAP.letter:0,letterName(c)]).concat(500,U.trSel));break;
  case 'trjump':{const ci=+d.ci,idx=TR.strokes.findIndex(s=>s.ci===ci);if(idx>=0){trStopDemo();TR.done=false;TR.step=idx;TR.curIdx=0;TR.trail=[];TR.hintMsg='';delete TR.letterDone[ci];trUpdateBannerDOM();trRenderCanvas();gate(trStepSpeech(idx),true);}break;}
  case 'trundo':
   trStopDemo();
