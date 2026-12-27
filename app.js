@@ -79,6 +79,7 @@ function mk(n,a,h){
   copies:{},
   boards:[],
   boardAt:0,
+  bgV:BOARD_BG_V,
   listen:defListen()
  };
 }
