@@ -5,8 +5,9 @@ const SIGHT_SET_SIZE=8;
 const SIGHT_GROUPS=Array.from({length:Math.ceil(SIGHT_ALL.length/SIGHT_SET_SIZE)},(_,i)=>SIGHT_ALL.slice(i*SIGHT_SET_SIZE,(i+1)*SIGHT_SET_SIZE));
 // all = the All words listening grid. shown = the sentence is on screen. hi = letter index or 'word' being said. run = the current card sequence
 const SW={set:0,i:0,msg:'',all:false,card:'',shown:false,hi:null,run:0,playing:false};
-/* Letter names as the voice should say them: a lone letter is not always read as its name. The screen keeps the letter. */
-const SIGHT_LETTER_NAMES={a:'ay',b:'bee',c:'see',d:'dee',e:'ee',f:'eff',g:'jee',h:'aitch',i:'eye',j:'jay',k:'kay',l:'el',m:'em',n:'en',o:'oh',p:'pee',q:'cue',r:'ar',s:'ess',t:'tee',u:'you',v:'vee',w:'double you',x:'ex',y:'why',z:'zee'};
+/* A letter name as the voice should say it: the capital with a full stop. Spellings like 'ay' are read as other
+   sounds, and a capital alone is read as "capital A". The screen keeps the letter. */
+const letterName=c=>c.toUpperCase()+'.';
 const SIGHT_GAP={letter:400,word:700,again:500,sentence:600};
 /* Saved as word -> 'k' (can read it) or 'a' (practise again) */
 function normSight(k){
@@ -20,7 +21,7 @@ const sightCard=()=>SIGHT_GROUPS[SW.set][SW.i];
    step(hi, shown, say) moves the screen with the voice; the functions run between the utterances in speakSeq. */
 function sightParts(x,step){
  const parts=[];
- x.w.split('').forEach((c,i)=>parts.push(i?SIGHT_GAP.letter:0,()=>step(i,false),SIGHT_LETTER_NAMES[c.toLowerCase()]||c));
+ x.w.split('').forEach((c,i)=>parts.push(i?SIGHT_GAP.letter:0,()=>step(i,false),letterName(c)));
  parts.push(SIGHT_GAP.word,()=>step('word',false,x.w),{t:x.w,r:.8},SIGHT_GAP.again,x.w,SIGHT_GAP.sentence,()=>step(null,true,x.s),x.s);
  return parts;
 }
