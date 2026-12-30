@@ -2902,7 +2902,7 @@ function rParentTab(){
   </div>
   <div class="panel">
    <h3>3. Reset ${esc(k.name)}</h3>
-   <p class="note">A local backup snapshot is saved automatically before resetting.</p>
+   <p class="note">The sticker boards are kept, with the stickers on them. A local backup snapshot is saved automatically before resetting.</p>
    <button type="button" class="danger" data-a="reset">Reset progress for ${esc(k.name)}</button>
   </div>`;
  }
@@ -3417,8 +3417,11 @@ document.addEventListener('click',async e=>{
  case 'copyhide':hideCopyNotices();go();break;
  case 'reset':{
   const k=kid();
-  openConfirm({title:`Reset ${k.name}?`,message:`Reset all progress for ${k.name}? A backup snapshot is saved locally before resetting.`,confirmLabel:'Reset progress',danger:true,onConfirm:()=>{
-   saveSnapshot(JSON.stringify(P));P.kids[P.cur]=Object.assign(mk(k.name,k.av,k.hand),{ptNames:k.ptNames},k.wid?{wid:k.wid}:{});save();toast(`Reset ${k.name}`,true);go();
+  openConfirm({title:`Reset ${k.name}?`,message:`Reset all progress for ${k.name}? The sticker boards are kept, with the stickers on them. A backup snapshot is saved locally before resetting.`,confirmLabel:'Reset progress',danger:true,onConfirm:()=>{
+   saveSnapshot(JSON.stringify(P));
+   const fresh=Object.assign(mk(k.name,k.av,k.hand),{ptNames:k.ptNames,boards:k.boards,boardAt:k.boardAt,bgV:k.bgV},k.wid?{wid:k.wid}:{});
+   normCopies(fresh); // the stickers on the boards stay owned, one copy for each one placed
+   P.kids[P.cur]=fresh;save();toast(`Reset ${k.name}`,true);go();
   }});
   break;
  }
