@@ -466,7 +466,9 @@ textarea.wp-text{min-height:320px}
 .pt-face{font-size:2.6rem;line-height:1}
 .pt-who{text-align:center;font-size:1.6rem;font-weight:800;margin:8px 0}
 .pt-line p{margin:12px 0;overflow-wrap:anywhere}
-.pt-cue{text-align:center;font-size:1.8rem;font-weight:800;margin:6px 0}
+.pt-line{cursor:pointer}
+.pt-w{display:inline-block;border-radius:14px;padding:0 4px}
+.pt-w.hl{background:#ffd43b}
 .pt-ask{display:flex;align-items:center;justify-content:center;gap:12px;font-size:2rem;font-weight:800;text-align:center;margin:8px 0}
 .pt-ask p{margin:0;overflow-wrap:anywhere}
 .pt-choice{flex-direction:column;gap:10px;font-size:1.8rem;font-weight:800;overflow-wrap:anywhere}
