@@ -71,7 +71,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A My world card: heard to the end, then *Next* (every time) | 1 |
 | A right picture in My world *Find it* (every time) | 1 |
 | A Pretend play line: *I can read it* (every time) | 1 |
-| A right reply in Pretend play *Act it out* (every time) | 1 |
+| A right reply in Pretend play *Act it out* or *Who is it?* (every time) | 1 |
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
 - **Single items pay every time** too: a letter sound, a sight word, a Tricky word or a Common word. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
@@ -158,9 +158,10 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 
 - **Look and listen:** one full sentence on each card, with who says it. The voice says who first ("Doctor says," or "You say,"), pauses, then reads the sentence once, each word lit as it is said, and then the card waits for a tap; nothing moves on by itself. A tap on the sentence or **Again** reads both again. On the other person's line, for example "Doctor says:", tap **Next** (it pays nothing). On the child's line, "You say:", tap **I can read it** (pays the line coin and goes on) or **Again** (also marks the line to practise). After the last line, **Set done!** offers *Act it out*, *Play again* and *Next set*.
 - **Act it out:** the other person asks, and two replies are shown and read aloud. Tap one. A wrong tap is never called wrong: the right reply glows, is read, and the next question follows. Reaching **Set done!** marks the set as done and pays like a game round (1 coin), once a day for each set.
-- **Names:** lines use the child's name, a teacher, a music teacher, "Mom" and "Dad". **Parent area → Names for Pretend play** has a box for each of these four, for each child. A typed name wins. An empty box uses an item added in **My world** for this child (one made only for this child comes first): a school item with "my teacher" or "my class teacher" in its sentence, an activities item with "music teacher" or "piano teacher", a family item with "my mom" or "my dad". Otherwise the plain word is used. Typed names are saved with the child's progress, are part of the backup file, and stay when progress is reset. Names from My world are filled in on the device when a line is shown or spoken and are not saved with progress.
+- **Names:** lines use the child's name, a teacher, a music teacher, "Mom" and "Dad". **Parent area → Names for Pretend play** has a box for each of these four, for each child. A typed name wins. An empty box uses an item added in **My world** for this child (one made only for this child comes first): a school item with "my teacher" or "my class teacher" in its sentence, an activities item with "music teacher" or "piano teacher", a family item with "my mom" or "my dad". Otherwise the plain word is used. Typed names are saved with the child's progress, are part of the backup file, and stay when progress is reset. A version 2 My world details file can fill them too (see below). Names from My world are filled in on the device when a line is shown or spoken and are not saved with progress.
 - In **Strict** patience mode the buttons wait until the label and sentence have been read. Auto-speak and **Interactive reading** work as for sight words. With Interactive reading on, the voice goes to the browser maker's speech service, including any name the child says.
-- Routes: `#reading/pretend`, `#reading/pretend/set/2`, `#reading/pretend/set/2/act`.
+- **People I know:** extra sets, after the eight above, made each time from the items added in **My world** for this child on the family, school and friends pages (a school item counts only when its sentence names a person, such as a teacher, principal, librarian, counselor, nurse, coach or friend, and its word does not start with a digit). Each group is split into sets of 6 in My world order. A card shows the photo (or emoji), the name and the item's sentence; the voice says the name, pauses, then reads the sentence. *Who is it?* shows two pictures and asks for one by name: 1 coin for each right tap, and a wrong tap shows the right one. It needs at least two people. Marks are saved by item id, and no names or sentences are saved with progress. With no such items, the page asks the parent to add people in **Parent area → My world photos**. Progress counts **People I know sets done** separately.
+- Routes: `#reading/pretend`, `#reading/pretend/set/2`, `#reading/pretend/set/2/act`, `#reading/pretend/people/family/1`, `#reading/pretend/people/family/1/act`.
 - Lines marked **I can read it** or **Again** come back in Today review. Progress shows **Pretend play sets done: X of 8**, and it is part of the backup file.
 
 ## My world
@@ -178,18 +179,58 @@ The **My world** tab opens a menu with six pages: **My school, My home, My famil
 
 ### Editing added items
 
-**Parent area → My world photos → Added by you** lists your added items page by page, in the order the sets use, each marked *imported* or *added*. **Search** filters by word or sentence.
+**Parent area → My world photos → Added by you** lists your added items page by page, in the order the sets use, each marked *imported* or *added* and with **For: <child>** or **For: both**. **Search** filters by word or sentence.
+
+- **⚠️ child not here** marks an item made for a child who is not on this device; no child sees it. **⚠️ also for both** marks an item for one child whose word is also on that page for both children, so that child sees it twice. Under the list, **Check: who items are for** groups the items for a missing child (with the name that child had, when this device still knows it) with **Give these to** a child or both, and lists anything repaired automatically.
 
 - **Edit** changes the word, sentence (**Hear it** previews it), emoji, page, who it is for, parent note and photo. The item stays the same one, so its photo and the cards already seen stay with it. **Cancel** changes nothing.
 - **Move up** and **Move down** change the order within a page, and so the sets. They skip over items made only for the other child, and are off while searching.
 - **Delete** asks first, then offers **Undo** for 8 seconds.
-- **Edit all as text** shows every added item in the details file format below. **Check** lists what would be added, changed, removed and left unchanged; **Save changes** applies exactly that, asking first if anything is removed. Keep each `"id"` line: it is how an item is recognised after a rename. Curly quotes from the iPad keyboard are accepted, and a mistake is reported with its line number.
+- **Edit all as text** shows every added item, and each child's names for Pretend play, in the version 2 details format below. Move an entry under another child, or under `"shared"`, to change who it is for. **Check** lists what would be added, changed, removed and left unchanged, and names that would change; **Save changes** applies exactly that, asking first if anything is removed. Keep each `"id"` line: it is how an item is recognised after a rename. The order of a child's entries (or of the shared ones) is their order on the page; items for different children keep their places among each other, and new items join the end of the page. Curly quotes from the iPad keyboard are accepted, and a mistake is reported with its line number.
+
+### Which child an item is for
+
+Each child has a fixed id, made when the child is added (or, for a child from before version 21, the first time version 21 opens). An item made only for one child stores that id, so renaming a child keeps their items. The ids are also kept, with each child's name, under their own key in this browser's storage, so that an older copy of the save that lacks them (a second open copy of the app, a backup or **Undo** from before) gets them back by name.
+
+Before version 21 an id was made only when first needed and was kept only in the main save. If an older copy of the save was written over it, the items kept pointing at an id no child had: no child saw them, and both children then saw only the shared items, such as a teacher an earlier import had made for both. When version 21 opens, it gives items back to their child when the old id can still be found in a copy of the save on this device. Otherwise they are shown under **Check: who items are for**. To fix them, import your details file again (items are matched by page and word and given to the child the file names) or use **Give these to**.
 
 ### My world details file
 
 **Personal details belong in this file, kept on your own device and off GitHub. Never put them in this repository**, which is public: no names of real people or places, no addresses or phone numbers. The same care applies to downloaded backup and export files.
 
-In **Parent area → My world photos → My world details**, choose a `.json` file or paste its text. A preview lists what will be added to each page and for which child. Nothing changes until you tap **Add these**.
+In **Parent area → My world photos → My world details**, choose a `.json` file or paste its text. A preview lists, for both children and then for each child, what will be added to or updated on each page, and the names for Pretend play that will be set. Nothing changes until you tap **Add these**.
+
+**Version 2** (written by **Export My world details** and by **Edit all as text**) puts each child first, with everything for that child under their name:
+
+```json
+{
+  "type": "read-together-my-world",
+  "version": 2,
+  "shared": {
+    "school": [ {"word": "Ms. Example", "sentence": "Ms. Example is my principal.", "emoji": "🧑‍🏫"} ],
+    "home": [], "family": [], "friends": [], "toys": [], "activities": []
+  },
+  "children": {
+    "Ari": {
+      "names": {"teacher": "Ms. Sample", "musicTeacher": "", "mom": "Mama", "dad": ""},
+      "school": [ {"word": "Ms. Sample", "sentence": "Ms. Sample is my teacher.", "note": "For the parent only"} ],
+      "home": [], "family": [], "friends": [], "toys": [], "activities": []
+    },
+    "Bo": {
+      "names": {"teacher": "Ms. Other"},
+      "school": [ {"word": "Ms. Other", "sentence": "Ms. Other is my teacher."} ]
+    }
+  }
+}
+```
+
+- Items under `"shared"` are for both children. Items under a child's name are only for that child. A page can be left out.
+- A child's name matches the name in the app whatever the capitals and extra spaces. A name that matches no single child is asked about in the preview (a child, or all children), and **Add these** waits until each one is chosen. Two children with the same name are written as `"Name (1)"` and `"Name (2)"`.
+- `"names"` fills that child's boxes in **Parent area → Names for Pretend play**: `teacher`, `musicTeacher`, `mom`, `dad`, up to 30 characters each. An empty name leaves the box as it is.
+- Each item has the fields in the table below, without `page` and `for` (where it sits says both). Export writes each item's `id`; an imported id that is not on this device yet is kept, so exporting again gives the same file.
+- A small **Export as version 1** link writes the older format, for older copies of this app.
+
+**Version 1** (one list, each item with a `"for"`) is still read as before:
 
 ```json
 {
@@ -212,6 +253,6 @@ In **Parent area → My world photos → My world details**, choose a `.json` fi
 | `for` | Optional: `"all"` (default) or a child's name as typed in the app (capitals do not matter). For a name that matches no single child, the preview asks you to choose |
 | `note` | Optional, for the parent. Never shown to the child; up to 500 characters are kept |
 
-- An entry whose `id` is already on this device updates that item, including its word, page and child. Without one, an item with the same page, word and child as one already added is not added twice: its sentence (and emoji or note, if given) is updated.
+- An entry whose `id` is already on this device updates that item, including its word, page and child. Without one, an item with the same page, word and child as one already added is not added twice: its sentence (and emoji or note, if given) is updated. When that child has no such item, an item with the same page and word made for a child who is not on this device, or one an earlier import made for both children, is given to the child the file names. A shared copy without a photo that an earlier import left next to it is removed, when the file has that word only for children. The preview says which.
 - Items over the limit of 40 added items per page are listed in the preview and not added. Entries that break a rule above are skipped and listed.
-- **Export My world details** downloads your added items in the same format, without photos, so you can edit the file and import it again. An item made for a child who has since been removed is left out. Importing a file never deletes items; to remove some, use **Delete** or **Edit all as text**.
+- **Export My world details** downloads your added items in version 2, without photos, so you can edit the file and import it again. An item made for a child who has since been removed is left out. Importing a file never deletes items; to remove some, use **Delete** or **Edit all as text**.

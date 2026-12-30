@@ -49,6 +49,8 @@ function defListen(){return {allowed:false,on:false,check:false,sentences:0,word
 function mk(n,a,h){
  const hand=(h==='left'||h==='right')?h:'';
  return {
+  // The child's stable id: My world items made only for this child point to it. Made once, never changed.
+  wid:newKidId(),
   name:String(n||'Child').trim().slice(0,20)||'Child',
   av:a||'🦊',
   hand,
@@ -58,6 +60,7 @@ function mk(n,a,h){
   sight:{},
   pretend:{},
   ptNames:ptNoNames(),
+  ptPeople:{read:{},acted:{}},
   stories:{},
   found:{},
   greetings:{},
@@ -226,8 +229,80 @@ function load(){
  }
  return v.data;
 }
+/* ---- Child ids (wid) ----
+   My world items made only for one child store that child's wid. Before version 21 a wid was made only the first
+   time it was needed and lived only in the main save, so any older copy of the save written over it (a second open
+   copy of the app, a restored backup or Undo from before) left the items pointing at an id no child had, and both
+   children then saw only the shared items. Now every child gets a wid when the save is read or the child is made,
+   and every wid is also listed, with the child's name, under its own key so that a lost one can be found again. */
+const KIDIDKEY='readtogether.kidids.v1';
+const KIDID_MAX=60;
+let KIDID_LAST='';
+let KID_REPAIRS=[]; // what was repaired or could not be, shown in Parent area -> My world photos
+function newKidId(){
+ let id,used=[];
+ try{used=P.kids.map(k=>k.wid);}catch(e){} // P is not there yet while the save is read
+ do id='k'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);while(used.includes(id));
+ return id;
+}
+/* [{wid,name}], oldest first */
+function readKidIds(){
+ try{const a=JSON.parse(localStorage.getItem(KIDIDKEY)||'[]');if(Array.isArray(a))return a.filter(x=>x&&typeof x.wid==='string'&&WORLD_KID_ID.test(x.wid)&&typeof x.name==='string');}catch(e){}
+ return [];
+}
+function rememberKidIds(kids){
+ const list=readKidIds();
+ for(const k of kids){
+  if(!k.wid)continue;
+  const at=list.findIndex(x=>x.wid===k.wid);
+  if(at>=0&&list[at].name===k.name)continue;
+  if(at>=0)list.splice(at,1);
+  list.push({wid:k.wid,name:k.name});
+ }
+ const text=JSON.stringify(list.slice(-KIDID_MAX));
+ if(text===KIDID_LAST)return;
+ try{localStorage.setItem(KIDIDKEY,text);KIDID_LAST=text;}catch(e){}
+}
+/* wid -> child name, from the id list and from every kept copy of the save on this device */
+function knownKidIds(){
+ const m=new Map();
+ const add=k=>{if(k&&typeof k.wid==='string'&&WORLD_KID_ID.test(k.wid)&&typeof k.name==='string'&&!m.has(k.wid))m.set(k.wid,k.name);};
+ readKidIds().slice().reverse().forEach(add);
+ for(const key of [PREVKEY,CORRUPTKEY]){
+  for(const c of readCopies(key)){try{const j=JSON.parse(c.raw);if(j&&Array.isArray(j.kids))j.kids.forEach(add);}catch(e){}}
+ }
+ return m;
+}
+const kidKey=s=>String(s||'').replace(/\s+/g,' ').trim().toLowerCase();
+/* Every child gets a wid, and no two share one. A child without one gets back the one last used for that name on
+   this device if there is exactly one such name, else a new one. Returns true when anything changed. */
+function ensureKidIds(kids){
+ let changed=false;
+ const known=knownKidIds(),used=new Set();
+ kids.forEach((k,i)=>{
+  if(k.wid&&used.has(k.wid)){
+   KID_REPAIRS.push(`${k.name} had the same id as another child. Items made for that id now show for ${kids.find(c=>c.wid===k.wid).name} only; check them in the list below.`);
+   delete k.wid;
+  }
+  if(!k.wid){
+   const same=[...known].filter(([wid,name])=>kidKey(name)===kidKey(k.name)&&!used.has(wid)&&!kids.some(c=>c!==k&&c.wid===wid));
+   const sameName=kids.filter(c=>kidKey(c.name)===kidKey(k.name)).length;
+   if(same.length&&sameName===1){k.wid=same[0][0];KID_REPAIRS.push(`${k.name}'s id was missing and was found again from an earlier save on this device.`);}
+   else{
+    let id;do id=newKidId();while(used.has(id)||kids.some(c=>c.wid===id));
+    k.wid=id;
+   }
+   changed=true;
+  }
+  used.add(k.wid);
+ });
+ return changed;
+}
 let P=load();
+if(ensureKidIds(P.kids)&&!SAVE_LOCK){try{localStorage.setItem(PKEY,JSON.stringify(Object.assign(P,{version:SAVE_VERSION})));}catch(e){}}
+rememberKidIds(P.kids);
 function save(){
+ rememberKidIds(P.kids);
  if(SAVE_LOCK)return;
  P.version=SAVE_VERSION;
  try{localStorage.setItem(PKEY,JSON.stringify(P));}catch(e){}
@@ -341,7 +416,7 @@ function payTracing(){
    An attempt is one view of a card: go() starts a new one when another card or page is shown. */
 const ATT={view:'',paid:new Set()};
 function attemptSync(){
- const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='pretend'?`${PT.set}:${PT.mode}:${PT.mode==='act'?PT.act&&PT.act.id+':'+PT.act.q:PT.i}`:pk==='world'?worldView():'';
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='pretend'?`${PT.group}:${PT.set}:${PT.mode}:${PT.mode==='act'?PT.act&&PT.act.id+':'+PT.act.q:PT.i}`:pk==='world'?worldView():'';
  const view=`${P.cur}|${pk}|${card}`;
  if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
 }
@@ -414,6 +489,7 @@ function itemLabel(itemKey){
  if(itemKey.startsWith('sound:')){const id=itemKey.slice(6);const l=LBY[id];return l?`Sound "${l.g}" (${l.word})`:itemKey;}
  if(itemKey.startsWith('tricky:')){const w=itemKey.slice(7);return `${COMMON.some(x=>x.w===w)?'Common word':'Tricky'} "${w}"`;}
  if(itemKey.startsWith('sight:'))return `Sight word "${itemKey.slice(6)}"`;
+ if(itemKey.startsWith('pretend:people:')){const at=ptPersonAt(itemKey.slice(15));return at?`Pretend play "${at.set.lines[at.i].text}"`:'Pretend play: a person';}
  if(itemKey.startsWith('pretend:')){const [,id,i]=itemKey.split(':'),set=PRETEND_SETS.find(x=>x.id===id),l=set&&set.lines[+i];return l?`Pretend play "${ptFill(l.text)}"`:itemKey;}
  if(itemKey.startsWith('story:')){const s=STORIES.find(x=>x.id===itemKey.slice(6));return s?`Story "${s.t}"`:itemKey;}
  if(itemKey.startsWith('greet:')){const g=GBY[itemKey.slice(6)];return g?`Greeting "${g.phrase}"`:itemKey;}
@@ -875,7 +951,8 @@ function openBackupPreview(rawText){
   buttonsHtml:`<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="mconfirm">Restore this backup</button>`,
   onConfirm:()=>{
    saveSnapshot(JSON.stringify(P));
-   P=v.data;
+   // A backup made before a child had an id gets that child's id from this device back, by name
+   P=v.data;ensureKidIds(P.kids);
    // An explicit restore replaces a newer save; its raw text is kept first
    if(LOAD_NOTICE==='newer'&&keepRawCopy(localStorage.getItem(PKEY)||'','newer')){SAVE_LOCK=false;LOAD_NOTICE='';}
    save();
@@ -971,6 +1048,7 @@ function parseHash(h){
  const [sec,sub,view]=raw.split('/');
  if(sec==='reading'&&sub==='pretend'){
   const p=raw.split('/');
+  if(p[2]==='people')return {section:'reading',sub,group:p[3]||'',set:toInt(p[4],0,999,0),view:p[5]==='act'?'act':''};
   return {section:'reading',sub,set:p[2]==='set'?toInt(p[3],0,999,0):0,view:p[4]==='act'?'act':''};
  }
  if(sec==='reading')return {section:'reading',sub:SUB_TABS.reading.some(x=>x[0]===sub)?sub:'letters',view:sub==='sight'&&view==='all'?'all':''};
@@ -1007,7 +1085,7 @@ function applyRoute(sec,sub,opts){
  if(leavingNight&&activePageKey()!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
  U.story=null;U.turn=false;
  if(opts.fromHash&&activePageKey()==='sight')SW.all=opts.view==='all';
- if(activePageKey()==='pretend'){if(opts.fromHash)pretendRoute(opts.set,opts.view);else pretendEnter();}
+ if(activePageKey()==='pretend'){if(opts.fromHash)pretendRoute(opts.set,opts.view,opts.group);else pretendEnter();}
  if(activePageKey()==='trace'&&hasKid()){
   syncHand();trBuildScene();
  }
@@ -1037,7 +1115,7 @@ window.addEventListener&&window.addEventListener('hashchange',()=>{
  redirectOldHash();
  const r=parseHash(location.hash);
  if(r.section==='parent'&&!U.parentUnlocked){navigate('today');openParentGate();return;}
- applyRoute(r.section,r.sub,{fromHash:true,view:r.view,set:r.set,card:r.card});
+ applyRoute(r.section,r.sub,{fromHash:true,view:r.view,set:r.set,card:r.card,group:r.group});
 });
 
 /* ---- Header & helpers ---- */
@@ -3496,12 +3574,12 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location
 /* ---- Initial route from hash ---- */
 redirectOldHash();
 ownLoad().then(list=>{OWN=list;OWN_READY=true;pruneBoards();if(list.length&&['shop','parent','board'].includes(activePageKey()))go();}).catch(()=>{});
-worldLoad().then(list=>{WPH=list;if(list.length&&['world','parent','pretend'].includes(activePageKey()))go();}).catch(()=>{});
+worldLoad().then(async list=>{WPH=list;await worldRepairOrphans();if(list.length&&['world','parent','pretend'].includes(activePageKey()))go();}).catch(()=>{});
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else if(initRoute.section==='world'){U.section='world';U.world=initRoute.sub;worldRoute(initRoute.set,initRoute.card);}
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}
-if(activePageKey()==='pretend')pretendRoute(initRoute.set,initRoute.view);
+if(activePageKey()==='pretend')pretendRoute(initRoute.set,initRoute.view,initRoute.group);
 SW.all=initRoute.view==='all';
 go();
 updateNotice();
