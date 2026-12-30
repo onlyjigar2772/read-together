@@ -339,7 +339,7 @@ function payTracing(){
    An attempt is one view of a card: go() starts a new one when another card or page is shown. */
 const ATT={view:'',paid:new Set()};
 function attemptSync(){
- const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='pretend'?`${PT.set}:${PT.mode}:${PT.i}`:pk==='world'?worldView():'';
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='pretend'?`${PT.set}:${PT.mode}:${PT.mode==='act'?PT.act&&PT.act.q:PT.i}`:pk==='world'?worldView():'';
  const view=`${P.cur}|${pk}|${card}`;
  if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
 }
@@ -560,7 +560,7 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
 /* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
 const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
- 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard','wback','wopen','ptknow','ptagain','ptmic'];
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard','wback','wopen','ptknow','ptagain','ptmic','ptpick'];
 const LOCK_MAX_MS=15000;
 function strictOn(){return hasKid()&&kid().patience==='strict';}
 /* The one place the setting changes. A read-only save refuses, so nothing looks saved when it is not. */

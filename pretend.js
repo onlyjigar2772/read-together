@@ -1,8 +1,9 @@
 /* ===== PRETEND PLAY in the Reading section: short conversations, one line at a time, in the sight word rhythm.
    The sets are PRETEND_SETS from data/pretend.js. Loaded before app.js, so only constants and functions run here at load time. ===== */
 // named = the address names the set. shown = the line is on screen. cue = Your turn / Listen is on screen.
-// hi = letter index or 'word' being said. run = the current card sequence
-const PT={set:0,i:0,mode:'look',named:false,done:false,doneAt:0,card:'',shown:false,cue:false,hi:null,run:0,playing:false,timer:null,msg:''};
+// hi = letter index or 'word' being said. run = the current card sequence or question
+// act = the round being acted out. step = the answer being said back; hl = the reply being read aloud
+const PT={set:0,i:0,mode:'look',named:false,done:false,doneAt:0,card:'',shown:false,cue:false,hi:null,run:0,playing:false,timer:null,msg:'',act:null,step:0,actTimer:null,hl:-1};
 const PT_NEXT_MS=1200,PT_TURN_MS=2000;
 const PT_CHILD='🧒';
 const ptSet=()=>PRETEND_SETS[PT.set];
@@ -43,19 +44,19 @@ const ptData=(k,set)=>(k.pretend[set.id]=k.pretend[set.id]||{read:{},done:0});
 const ptRead=(k,set)=>(k.pretend[set.id]&&k.pretend[set.id].read)||{};
 const ptDone=(k,set)=>!!(k.pretend[set.id]&&k.pretend[set.id].done);
 
-/* ---- Routes: #reading/pretend, #reading/pretend/set/N ---- */
-const pretendHash=()=>'#reading/pretend'+(PT.named?`/set/${PT.set+1}`:'');
+/* ---- Routes: #reading/pretend, #reading/pretend/set/N, #reading/pretend/set/N/act ---- */
+const pretendHash=()=>'#reading/pretend'+(PT.named||PT.mode==='act'?`/set/${PT.set+1}`:'')+(PT.mode==='act'?'/act':'');
 function ptUrl(){try{history.replaceState(null,'',routeHash());}catch(e){}}
 /* The page was opened again: nothing from before is still running */
 function pretendEnter(){
- clearTimeout(PT.timer);
- Object.assign(PT,{card:'',playing:false,msg:''});PT.run++;
+ clearTimeout(PT.timer);clearTimeout(PT.actTimer);
+ Object.assign(PT,{card:'',playing:false,msg:'',act:null,hl:-1});PT.run++;PT.step++;
 }
 /* The set named in the address, counted from 1; 0 means not named */
-function pretendRoute(set){
+function pretendRoute(set,view){
  pretendEnter();
  if(set){PT.set=Math.min(set,PRETEND_SETS.length)-1;PT.i=0;PT.done=false;}
- PT.named=!!set;PT.mode='look';
+ PT.named=!!set;PT.mode=view==='act'?'act':'look';
 }
 
 /* ---- The card: spell the key word, say it twice, then the line ---- */
@@ -111,13 +112,13 @@ function ptPlay(praise){
 function pretendStopped(){
  clearTimeout(PT.timer);
  if(!PT.playing)return;
- PT.run++;PT.playing=false;PT.hi=null;PT.shown=PT.cue=true;
- ptPaint();
+ PT.run++;PT.playing=false;PT.hi=null;PT.hl=-1;PT.shown=PT.cue=true;
+ ptPaint();ptPaintChoices();
 }
 /* A card or the page was opened: it speaks by itself, unless auto-speak is off */
 function pretendAuto(){
  if(activePageKey()!=='pretend'||!VS.auto||!hasKid())return;
- ptPlay();
+ if(PT.mode==='act')ptAsk(true);else ptPlay();
 }
 /* Shows line i of the set; past the last line the conversation is over */
 function ptGo(i,praise){
@@ -189,6 +190,95 @@ function ptListen(){
  go();announce('Listening');
 }
 
+/* ---- Act it out: the other person asks, the child taps a reply. There is never a wrong answer. ---- */
+function ptNewRound(){
+ clearTimeout(PT.actTimer);PT.step++;
+ const qs=ptSet().act.map(a=>({prompt:a.prompt,choices:shuffle([{text:a.right,e:a.rightE,right:true},{text:a.other,e:a.otherE,right:false}])}));
+ PT.act={qs,q:0,answered:'',done:false};
+ PT.hl=-1;
+}
+function ptPaintChoices(){
+ if(activePageKey()!=='pretend'||PT.mode!=='act')return;
+ document.querySelectorAll('.pt-choice').forEach((b,i)=>b.classList.toggle('pt-hl',i===PT.hl));
+}
+/* The question, then both replies, so they can be chosen without reading */
+function ptAsk(auto){
+ const f=PT.act;
+ if(activePageKey()!=='pretend'||PT.mode!=='act'||!f||f.done||f.answered||!hasKid()||(auto&&!VS.auto))return;
+ const q=f.qs[f.q],run=++PT.run;
+ clearTimeout(PT.timer);PT.hl=-1;
+ if(!SS)return;
+ const light=n=>()=>{if(run!==PT.run)return;PT.hl=n;ptPaintChoices();};
+ const parts=[ptFill(q.prompt),700,light(0),ptFill(q.choices[0].text),600,light(1),ptFill(q.choices[1].text),light(-1)];
+ const ms=speechMs(parts)+parts.length*250+2000;
+ const done=()=>{
+  if(run!==PT.run||!PT.playing)return;
+  clearTimeout(PT.timer);PT.playing=false;PT.hl=-1;ptPaintChoices();
+ };
+ PT.playing=true;
+ const said=speakSeq(parts).then(done,done);
+ PT.timer=setTimeout(done,Math.max(LOCK_MAX_MS,ms));
+ if(strictOn())lockFor(ms,said);else releaseLock();
+}
+/* A right reply cheers and the little talk is said once. Otherwise the right reply glows and is said. Both move on. */
+function ptPick(i){
+ const f=PT.act;
+ if(!f||f.done||f.answered)return;
+ const q=f.qs[f.q],c=q.choices[i];
+ if(!c)return;
+ clearTimeout(PT.timer);PT.run++;PT.playing=false;PT.hl=-1;
+ f.answered=c.right?'right':'shown';
+ go();
+ const reply=ptFill(q.choices.find(x=>x.right).text);
+ let parts=[reply];
+ if(c.right){const praise=pick(PRAISE);toast('🌟 '+praise,false);parts=[praise,300,ptFill(q.prompt),500,reply];}
+ else announce(reply);
+ const step=++PT.step;
+ let moved=false;
+ const next=()=>{
+  if(moved||step!==PT.step||activePageKey()!=='pretend'||PT.mode!=='act')return;
+  moved=true;clearTimeout(PT.actTimer);ptActNext();
+ };
+ // At least two seconds to look, and never stuck waiting for the voice
+ Promise.all([speakSeq(parts),sleep(WORLD_SHOW_MS)]).then(next,next);
+ PT.actTimer=setTimeout(next,Math.max(WORLD_STEP_MAX_MS,speechMs(parts)+4000));
+}
+function ptActNext(){
+ const f=PT.act;
+ f.answered='';
+ if(f.q+1<f.qs.length){f.q++;go();ptAsk(true);return;}
+ f.done=true;PT.doneAt=Date.now();
+ const set=ptSet();
+ ptData(kid(),set).done++;
+ recordPractice('pretendset:'+set.id,'play');
+ awardStar('pretendset:'+set.id);
+ save();
+ // Finishing a set pays like a game round (the existing gameRound rule), once a day for each set
+ earnCoins('gameRound','pretend-set-'+(PT.set+1));
+ go();
+ const h=$('#ptDone');if(h&&h.focus)h.focus({preventScroll:true});
+ announce('Set done!');
+ if(VS.auto)speakSeq(['Set done!']);
+}
+function ptSetMode(mode){
+ pretendEnter();
+ Object.assign(PT,{mode:mode==='act'?'act':'look',i:0,done:false});
+ ptUrl();go();pretendAuto();
+}
+function ptActHtml(){
+ if(!PT.act)ptNewRound();
+ const f=PT.act,set=ptSet();
+ if(f.done)return `<div class="wd-card wd-done"><span class="wd-emoji" aria-hidden="true">🎉</span><div class="wd-word" id="ptDone" tabindex="-1">Set done!</div></div>
+ <div class="row wd-btns"><button type="button" class="big spk" data-a="ptround">🔁 Play again</button><button type="button" class="big go" data-a="ptnextset">Next set ▶</button></div>`;
+ const q=f.qs[f.q];
+ return `<div class="pt-ask"><span class="pt-face" aria-hidden="true">${set.re}</span><p>${esc(ptFill(q.prompt))}</p><button type="button" class="spk" data-a="ptask" aria-label="Hear the question and both replies">🔊</button></div>
+ <div class="wd-two">${q.choices.map((c,i)=>{
+  const glow=f.answered&&c.right,text=ptFill(c.text);
+  return `<button type="button" class="wd-choice pt-choice${glow?' glow':''}" data-a="ptpick" data-i="${i}"><span class="wd-emoji" aria-hidden="true">${c.e}</span><span>${esc(text)}</span></button>`;
+ }).join('')}</div>
+ <p class="note" style="text-align:center">Tap your reply. ${f.q+1} of ${f.qs.length}</p>`;
+}
+
 /* Review, on the same spacing as sight words */
 function pretendDue(k){
  const td=todayStr(),out=[];
@@ -220,7 +310,7 @@ function ptPickerHtml(k){
 }
 function ptEndHtml(){
  return `<div class="wd-card wd-done"><span class="wd-emoji" aria-hidden="true">🎉</span><div class="wd-word" id="ptDone" tabindex="-1">Great talking!</div></div>
- <div class="row wd-btns"><button type="button" class="big spk" data-a="ptreplay">🔁 Play again</button><button type="button" class="big go" data-a="ptnextset">Next set ▶</button></div>`;
+ <div class="row wd-btns"><button type="button" class="big alt" data-a="ptmode" data-v="act">🎭 Act it out</button><button type="button" class="big spk" data-a="ptreplay">🔁 Play again</button><button type="button" class="big go" data-a="ptnextset">Next set ▶</button></div>`;
 }
 function ptLookHtml(k){
  if(PT.done)return ptEndHtml();
@@ -244,11 +334,13 @@ function ptLookHtml(k){
 }
 function rPretend(){
  const k=kid(),set=ptSet();
+ const mode=(id,label)=>`<button type="button" class="chip ${PT.mode===id?'on':''}" data-a="ptmode" data-v="${id}" aria-pressed="${PT.mode===id}">${label}</button>`;
  return `<h2>Pretend play</h2>
  <p class="note">Play a little talk together. You can be the other person too.</p>
  ${ptPickerHtml(k)}
  <h3 style="text-align:center"><span aria-hidden="true">${set.e}</span> ${esc(ptFill(set.name))}</h3>
- ${ptLookHtml(k)}`;
+ <div class="chips pt-sets" role="group" aria-label="Ways to play">${mode('look','👀 Look and listen')}${mode('act','🎭 Act it out')}</div>
+ ${PT.mode==='act'?ptActHtml():ptLookHtml(k)}`;
 }
 function pretendClick(a,d){
  switch(a){
@@ -263,6 +355,10 @@ function pretendClick(a,d){
  // The second tap of a double tap must not answer the end screen before anyone has seen it
  case 'ptreplay':if(Date.now()-PT.doneAt>=MARK_GAP_MS)ptOpen(PT.set);break;
  case 'ptnextset':if(Date.now()-PT.doneAt>=MARK_GAP_MS)ptOpen(PT.set+1);break;
+ case 'ptmode':ptSetMode(d.v);break;
+ case 'ptask':ptAsk();break;
+ case 'ptpick':ptPick(+d.i);break;
+ case 'ptround':if(Date.now()-PT.doneAt>=MARK_GAP_MS){ptNewRound();go();pretendAuto();}break;
  default:return false;
  }
  return true;
