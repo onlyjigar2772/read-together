@@ -10,29 +10,66 @@ const ptSet=()=>PRETEND_SETS[PT.set];
 const ptLine=()=>ptSet().lines[PT.i];
 const ptKey=(set,i)=>`pretend:${set.id}:${i}`;
 
-/* ---- Names: taken from My world on this device, only when a line is shown or spoken. Never saved. ---- */
+/* ---- Names: what a parent typed for this child (Parent area), else an item in My world on this device, else a plain word.
+   Looked up only when a line is shown or spoken. Only the typed names are saved. ---- */
+const PT_NAME_MAX=30;
+/* says: the sentence of a My world item on that page that tells who it is (not "my teacher's room") */
+const PT_NAME_FIELDS=[
+ {key:'teacher',label:"Teacher's name",dflt:'teacher',page:'school',says:/\bmy\s+(class\s+)?teacher\b(?!['’])/i},
+ {key:'musicTeacher',label:"Music teacher's name",dflt:'teacher',page:'activities',says:/\b(music|piano)\s+teacher\b(?!['’])/i},
+ {key:'mom',label:'What they call Mom',dflt:'Mom',page:'family',says:/\bmy (mom|mommy|mum|mother)\b(?!['’])/i},
+ {key:'dad',label:'What they call Dad',dflt:'Dad',page:'family',says:/\bmy (dad|daddy|father)\b(?!['’])/i}
+];
+const ptCleanName=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,PT_NAME_MAX).trim():'';
+const ptNoNames=()=>Object.fromEntries(PT_NAME_FIELDS.map(f=>[f.key,'']));
+function normNames(k){
+ const n=normObj(k.ptNames);
+ k.ptNames=Object.fromEntries(PT_NAME_FIELDS.map(f=>[f.key,ptCleanName(n[f.key])]));
+}
 /* The name of this child's added item whose sentence says who it is; one made only for this child wins */
-function ptOwn(page,says){
- const me=(hasKid()&&kid().wid)||'';
+function ptOwn(page,says,k){
+ const me=(k&&k.wid)||'';
  const l=WPH.filter(p=>p.page===page&&!p.w&&(!p.only||p.only===me)&&says.test(p.sentence)).sort(worldByOrder);
  const it=l.find(p=>p.only)||l[0];
  return it?it.name:'';
 }
-const ptNames=()=>({
- childName:kid().name,
- teacher:ptOwn('school',/\bmy teacher\b(?!['’])/i)||'teacher',
- musicTeacher:ptOwn('activities',/\bmy (music|piano) teacher\b(?!['’])/i)||'teacher',
- mom:ptOwn('family',/\bmy (mom|mommy|mum|mother)\b(?!['’])/i)||'Mom',
- dad:ptOwn('family',/\bmy (dad|daddy|father)\b(?!['’])/i)||'Dad'
-});
+/* The name in use for one field and one child, and where it came from */
+function ptName(f,k){
+ const typed=ptCleanName(k.ptNames&&k.ptNames[f.key]);
+ if(typed)return {value:typed,from:'typed here'};
+ const item=ptOwn(f.page,f.says,k);
+ return item?{value:item,from:`from My world: ${item}`}:{value:f.dflt,from:'default'};
+}
+const ptNames=()=>Object.assign({childName:kid().name},Object.fromEntries(PT_NAME_FIELDS.map(f=>[f.key,ptName(f,kid()).value])));
 function ptFill(text){
  const names=ptNames();
  return text.replace(/\{(childName|teacher|musicTeacher|mom|dad)\}/g,(m,key,at)=>at?names[key]:names[key].charAt(0).toUpperCase()+names[key].slice(1));
 }
 
+/* ---- Parent area: Names for Pretend play, for each child ---- */
+const ptUsedText=(f,k)=>{const n=ptName(f,k);return `Used now: ${n.value} (${n.from})`;};
+function ptNamesPanelHtml(){
+ return `<h2>Names for Pretend play</h2>
+ <p class="note">Type a name to use it in Pretend play. Leave a box empty to use the name from My world, or else the plain word. Typed names are saved on this device and are part of the backup file.</p>
+ ${SAVE_LOCK?'<p class="warn-note" role="alert">Names cannot be saved until the save problem is resolved.</p>':''}
+ ${P.kids.map((k,i)=>`<div class="panel"><h3><span aria-hidden="true">${esc(k.av)}</span> ${esc(k.name)}</h3>${PT_NAME_FIELDS.map(f=>`<p><label for="ptn-${i}-${f.key}"><b>${esc(f.label)}</b></label><br><input class="nm" id="ptn-${i}-${f.key}" data-ptn="${f.key}" data-i="${i}" maxlength="${PT_NAME_MAX}" autocomplete="off" value="${esc((k.ptNames&&k.ptNames[f.key])||'')}" aria-describedby="ptnu-${i}-${f.key}"><br><span class="note" id="ptnu-${i}-${f.key}">${esc(ptUsedText(f,k))}</span></p>`).join('')}</div>`).join('')}`;
+}
+/* Saved as it is typed, without redrawing the page, so the cursor stays in the box */
+document.addEventListener('input',e=>{
+ const t=e.target,key=t&&t.dataset&&t.dataset.ptn,f=key&&PT_NAME_FIELDS.find(x=>x.key===key);
+ if(!f||!U.parentUnlocked)return;
+ const i=+t.dataset.i,k=P.kids[i];
+ if(!k)return;
+ k.ptNames=Object.assign(ptNoNames(),k.ptNames,{[key]:ptCleanName(t.value)});
+ save();
+ const used=$(`#ptnu-${i}-${key}`);
+ if(used)used.textContent=ptUsedText(f,k);
+});
+
 /* ---- Saved per child: set id -> {v: lines version, read: line position -> 'k' (can say it) or 'a' (practise again), done: times acted out}.
    Line marks and their review history from older lines are dropped; coins and times done are kept. ---- */
 function normPretend(k){
+ normNames(k);
  const p=normObj(k.pretend),history=normObj(k.history),out={};
  for(const set of PRETEND_SETS){
   if(!p[set.id])continue;
@@ -370,6 +407,7 @@ function rPretend(){
  const mode=(id,label)=>`<button type="button" class="chip ${PT.mode===id?'on':''}" data-a="ptmode" data-v="${id}" aria-pressed="${PT.mode===id}">${label}</button>`;
  return `<h2>Pretend play</h2>
  <p class="note">Play a little talk together. Tap to go on after each line.</p>
+ <p class="note">Names come from Parent area → Names for Pretend play.</p>
  ${ptPickerHtml(k)}
  <h3 style="text-align:center"><span aria-hidden="true">${set.e}</span> ${esc(ptFill(set.name))}</h3>
  <div class="chips pt-sets" role="group" aria-label="Ways to play">${mode('look','👀 Look and listen')}${mode('act','🎭 Act it out')}</div>

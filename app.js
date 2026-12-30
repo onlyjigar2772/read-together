@@ -57,6 +57,7 @@ function mk(n,a,h){
   tricky:{},
   sight:{},
   pretend:{},
+  ptNames:ptNoNames(),
   stories:{},
   found:{},
   greetings:{},
@@ -2817,7 +2818,7 @@ function updateNotice(){
 function rParent(){return rParentTab()+updatePanelHtml();}
 function rParentTab(){
  const k=kid(),pt=U.parentTab;
- const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['world','My world photos'],['voice','Voice & reading'],['backup','Backup & reset']];
+ const tabs=[['guide','Guide'],['progress','Progress & next'],['coins','Coins & rewards'],['profiles','Children'],['world','My world photos'],['names','Names for Pretend play'],['voice','Voice & reading'],['backup','Backup & reset']];
  const head=`<div class="parent-banner"><div><b>⚙️ Parent area</b> — changes here won't be tapped by mistake by your child.</div><button type="button" data-a="parentlock">🔒 Done</button></div>
  ${loadNoticeHtml()}${handAskHtml()}${patienceHtml()}
  <div class="subnav" role="tablist" aria-label="Parent area sections">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${pt===t[0]}" class="${pt===t[0]?'on':''}" data-a="ptab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
@@ -2832,6 +2833,7 @@ function rParentTab(){
  }
  if(pt==='coins')return head+rCoinsTab();
  if(pt==='world')return head+worldPhotosHtml();
+ if(pt==='names')return head+ptNamesPanelHtml();
  if(pt==='profiles'){
   return `${head}<h2>Child profiles</h2>
   <div class="panel">${P.kids.map((c,i)=>`<div class="child-card ${i===P.cur?'cur':''}">
@@ -3416,7 +3418,7 @@ document.addEventListener('click',async e=>{
  case 'reset':{
   const k=kid();
   openConfirm({title:`Reset ${k.name}?`,message:`Reset all progress for ${k.name}? A backup snapshot is saved locally before resetting.`,confirmLabel:'Reset progress',danger:true,onConfirm:()=>{
-   saveSnapshot(JSON.stringify(P));P.kids[P.cur]=Object.assign(mk(k.name,k.av,k.hand),k.wid?{wid:k.wid}:{});save();toast(`Reset ${k.name}`,true);go();
+   saveSnapshot(JSON.stringify(P));P.kids[P.cur]=Object.assign(mk(k.name,k.av,k.hand),{ptNames:k.ptNames},k.wid?{wid:k.wid}:{});save();toast(`Reset ${k.name}`,true);go();
   }});
   break;
  }
