@@ -169,7 +169,7 @@ function rBoard(){
  return `<h2>Sticker board</h2>
  <div class="chips" role="group" aria-label="My boards">${Array.from({length:BOARD_SLOTS},(_,n)=>{const c=k.boards[n]?k.boards[n].items.length:0;return `<button type="button" class="chip bd-pick ${n===k.boardAt?'on':''}" data-a="bdslot" data-n="${n}" aria-pressed="${n===k.boardAt}" aria-label="Board ${n+1}, ${c} stickers">${bdScene(k.boards[n]?k.boards[n].bg:BOARD_FIRST[n])}Board ${n+1}${c?' ⭐':''}</button>`;}).join('')}</div>
  <div class="bd-wrap"><div class="bd-board" id="bdBoard" role="group" aria-label="Board ${k.boardAt+1}, ${b.items.length} stickers" tabindex="-1">${bdScene(b.bg)}${b.items.map((it,i)=>bdItemHtml(it,i,b.items.length)).join('')}</div></div>
- <div class="row bd-tools" role="group" aria-label="Sticker tools">${tool('bdsmaller','➖','Smaller',1)}${tool('bdbigger','➕','Bigger',1)}${tool('bdturn','🔄','Turn',1)}${tool('bddel','🗑️','Bin',1)}${tool('bdclear','🧹','Clear board')}${tool('bdpng','💾','Save picture')}</div>
+ <div class="row bd-tools" role="group" aria-label="Sticker tools">${tool('bdsmaller','➖','Smaller',1)}${tool('bdbigger','➕','Bigger',1)}${tool('bdturn','🔄','Turn',1)}${tool('bddel','🗑️','Bin',1)}${tool('bdpng','💾','Save picture')}</div>
  <div class="bd-tray" id="bdTray" role="group" aria-label="My stickers">${owned.map(i=>{const n=copiesLeft(k,i.id);return `<button type="button" data-a="bdadd" data-id="${i.id}" ${n?'':'class="used" aria-disabled="true" '}aria-label="${n?`Put ${esc(i.name)} on the board, ${n} left`:`${esc(i.name)}: ${ALL_USED}`}">${stickerArt(i)}<span class="bd-count" aria-hidden="true">x${n}</span></button>`;}).join('')}</div>
  ${owned.some(i=>!copiesLeft(k,i.id))?`<p class="note">A grey sticker is on your boards already. ${ALL_USED}</p>`:''}
  <p class="note" id="bdHelp">Drag a sticker up onto the picture, or tap it. Drag to move, pinch with two fingers to resize. Keyboard: arrow keys move, plus and minus resize, R turns, Delete removes.</p>
@@ -234,11 +234,6 @@ function boardClick(a,d){
  case 'bdbigger':bdChange(it=>({sc:it.sc*1.2}));break;
  case 'bdturn':bdChange(it=>({r:it.r+15}));break;
  case 'bddel':bdRemove();break;
- case 'bdclear':{
-  const b=getBoard();if(!b.items.length)break;
-  openConfirm({title:'Clear board?',message:'All stickers come off this board and go back to your sticker tray.',confirmLabel:'Clear board',danger:true,onConfirm:()=>{b.items=[];BD.sel=-1;save();go();}});
-  break;
- }
  case 'bdpng':bdSavePicture().catch(()=>toast('The picture could not be saved on this device.',true));break;
  default:return false;
  }
