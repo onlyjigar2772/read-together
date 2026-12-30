@@ -4,7 +4,7 @@
 // act = the round being acted out. step = the answer being said back; hl = the reply being read aloud
 const PT={set:0,i:0,mode:'look',named:false,done:false,doneAt:0,lab:false,hi:null,run:0,playing:false,timer:null,hlTimer:null,msg:'',act:null,step:0,actTimer:null,hl:-1};
 /* Raise when lines are rewritten: saved line marks point at positions, so older ones are dropped */
-const PT_LINES_V=2;
+const PT_LINES_V=3;
 const PT_CHILD='🧒';
 const ptSet=()=>PRETEND_SETS[PT.set];
 const ptLine=()=>ptSet().lines[PT.i];
@@ -21,12 +21,13 @@ function ptOwn(page,says){
 const ptNames=()=>({
  childName:kid().name,
  teacher:ptOwn('school',/\bmy teacher\b(?!['’])/i)||'teacher',
+ musicTeacher:ptOwn('activities',/\bmy (music|piano) teacher\b(?!['’])/i)||'teacher',
  mom:ptOwn('family',/\bmy (mom|mommy|mum|mother)\b(?!['’])/i)||'Mom',
  dad:ptOwn('family',/\bmy (dad|daddy|father)\b(?!['’])/i)||'Dad'
 });
 function ptFill(text){
  const names=ptNames();
- return text.replace(/\{(childName|teacher|mom|dad)\}/g,(m,key,at)=>at?names[key]:names[key].charAt(0).toUpperCase()+names[key].slice(1));
+ return text.replace(/\{(childName|teacher|musicTeacher|mom|dad)\}/g,(m,key,at)=>at?names[key]:names[key].charAt(0).toUpperCase()+names[key].slice(1));
 }
 
 /* ---- Saved per child: set id -> {v: lines version, read: line position -> 'k' (can say it) or 'a' (practise again), done: times acted out}.
