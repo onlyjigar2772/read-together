@@ -70,8 +70,6 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A Tricky or Common word: *I know it* (every time) | 1 |
 | A My world card: heard to the end, then *Next* (every time) | 1 |
 | A right picture in My world *Find it* (every time) | 1 |
-| A Pretend play line: *I can read it* (every time) | 1 |
-| A right reply in Pretend play *Act it out* or *Who is it?* (every time) | 1 |
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
 - **Single items pay every time** too: a letter sound, a sight word, a Tricky word or a Common word. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
@@ -88,7 +86,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 ## Sections
 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
-- **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Sight words, Pretend play, Read sentences, and Reading games.
+- **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Sight words, Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings.
 - **My world:** My school, My home, My family, My friends, My toys and My activities (see below).
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.
@@ -112,9 +110,8 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | `data/stories.js` | Decodable stories, quiz questions, bedtime stories, lullabies, parent guide |
 | `data/daytime.js` | Daytime stories and their talk-about-it questions |
 | `data/coins.js` | Coin earning rules, sticker themes and shop items |
-| `pretend.js`, `data/pretend.js` | The Pretend play page; its conversations |
 | `data/math.js` | Number words, tens, comparison emojis, maths stories, level descriptions |
-| `world.js`, `data/world.js` | The My world menu, pages and parent photos; the words for each page |
+| `world.js`, `data/world.js` | The My world menu, pages, names and parent photos; the words and phrases for each page |
 | `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
 | `manifest.json` | Web App Manifest for home-screen install |
 | `icon.svg` | App icon |
@@ -152,23 +149,13 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 - With **Interactive reading** on for the child, each card also has a microphone. The same privacy note applies: the voice goes to the browser maker's speech service.
 - Progress shows **Sight words known: X of 40**, and the words are part of the backup file.
 
-## Pretend play in Reading
-
-**Reading → Pretend play** (after Sight words) practises short connected scenes of 4 to 6 lines, where each line answers the one before: hello and bye, home, friends, when someone bothers me, school, the doctor, music class and feelings. The lines are in [data/pretend.js](data/pretend.js); the page is in [pretend.js](pretend.js).
-
-- **Look and listen:** one full sentence on each card, with who says it. The voice says who first ("Doctor says," or "You say,"), pauses, then reads the sentence once, each word lit as it is said, and then the card waits for a tap; nothing moves on by itself. A tap on the sentence or **Again** reads both again. On the other person's line, for example "Doctor says:", tap **Next** (it pays nothing). On the child's line, "You say:", tap **I can read it** (pays the line coin and goes on) or **Again** (also marks the line to practise). After the last line, **Set done!** offers *Act it out*, *Play again* and *Next set*.
-- **Act it out:** the other person asks, and two replies are shown and read aloud. Tap one. A wrong tap is never called wrong: the right reply glows, is read, and the next question follows. Reaching **Set done!** marks the set as done and pays like a game round (1 coin), once a day for each set.
-- **Names:** lines use the child's name, a teacher, a music teacher, "Mom" and "Dad". **Parent area → Names for Pretend play** has a box for each of these four, for each child. A typed name wins. An empty box uses an item added in **My world** for this child (one made only for this child comes first): a school item with "my teacher" or "my class teacher" in its sentence, an activities item with "music teacher" or "piano teacher", a family item with "my mom" or "my dad". Otherwise the plain word is used. Typed names are saved with the child's progress, are part of the backup file, and stay when progress is reset. A version 2 My world details file can fill them too (see below). Names from My world are filled in on the device when a line is shown or spoken and are not saved with progress.
-- In **Strict** patience mode the buttons wait until the label and sentence have been read. Auto-speak and **Interactive reading** work as for sight words. With Interactive reading on, the voice goes to the browser maker's speech service, including any name the child says.
-- **People I know:** extra sets, after the eight above, made each time from the items added in **My world** for this child on the family, school and friends pages (a school item counts only when its sentence names a person, such as a teacher, principal, librarian, counselor, nurse, coach or friend, and its word does not start with a digit). Each group is split into sets of 6 in My world order. A card shows the photo (or emoji), the name and the item's sentence; the voice says the name, pauses, then reads the sentence. *Who is it?* shows two pictures and asks for one by name: 1 coin for each right tap, and a wrong tap shows the right one. It needs at least two people. Marks are saved by item id, and no names or sentences are saved with progress. With no such items, the page asks the parent to add people in **Parent area → My world photos**. Progress counts **People I know sets done** separately.
-- Routes: `#reading/pretend`, `#reading/pretend/set/2`, `#reading/pretend/set/2/act`, `#reading/pretend/people/family/1`, `#reading/pretend/people/family/1/act`.
-- Lines marked **I can read it** or **Again** come back in Today review. Progress shows **Pretend play sets done: X of 8**, and it is part of the backup file.
-
 ## My world
 
-The **My world** tab opens a menu with six pages: **My school, My home, My family, My friends, My toys, My activities** (`#world/school`, `#world/home`, `#world/family`, `#world/friends`, `#world/toys`, `#world/activities`). Each has 10 very common words, each with one picture and a sentence of 3 to 5 words, in [data/world.js](data/world.js). It is meant to be slow and simple: big pictures, one thing at a time, no timer and no wrong answers.
+The **My world** tab opens a menu with six pages: **My school, My home, My family, My friends, My toys, My activities** (`#world/school`, `#world/home`, `#world/family`, `#world/friends`, `#world/toys`, `#world/activities`). Old `#reading/pretend` links, from the removed Pretend play page, open My world. Each has 10 very common words, each with one picture and a sentence of 3 to 5 words, and most also have **Things I can say**, both in [data/world.js](data/world.js). It is meant to be slow and simple: big pictures, one thing at a time, no timer and no wrong answers.
 
-- **Sets:** each page is split into sets of 6 cards (the last may be smaller): the items you added for this child come first, then the built-in words. Each set button shows its first picture and a dot for each card, filled once seen. The set last chosen is remembered for each child and page. `#world/school/set/2` and `#world/school/set/2/card/3` open a set or one card; `#world/school` opens the remembered set.
+- **Sets:** each page is split into sets of 6 cards (the last may be smaller): the items you added for this child come first, then **Things I can say**, then the built-in words. Each set button shows its first picture and a dot for each card, filled once seen. The set last chosen is remembered for each child and page. `#world/school/set/2` and `#world/school/set/2/card/3` open a set or one card; `#world/school` opens the remembered set.
+- **Things I can say:** whole sentences of 4 to 7 words the child can use, such as "I need help, please." or "Can I play with you?", on My school, My home, My family, My friends and My activities. Each card has a key word, a picture symbol and the sentence, is marked *Things I can say*, and works like any other card: the word twice, then the sentence. Cards seen and coins count the same way, and *Find it* can ask for them ("Find help."). **Parent area → My world photos → Names** can hide them for each child and page (shown by default).
+- **Names:** some sentences use the child's name, a teacher, a music teacher, "Mom" and "Dad". **Parent area → My world photos → Names** has a box for **Teacher**, **Music teacher**, **What they call Mom** and **What they call Dad**, for each child. A typed name wins. An empty box uses an item added in **My world** for this child (one made only for this child comes first): a school item with "my teacher" or "my class teacher" in its sentence, an activities item with "music teacher" or "piano teacher", a family item with "my mom" or "my dad". Otherwise the plain word is used ("teacher", "Mom", "Dad"). Names are filled in on the device when a sentence is shown or spoken. Typed names are saved with the child, are part of the backup file, and stay when progress is reset.
 - **Pick one:** under the card is a small picture button for every card in the set. A tap opens just that card.
 - **Look and listen:** one big card. It says the word, pauses, says it again, pauses, then shows the sentence and reads it once. Then **Back**, **Again** and **Next** appear. After the last card of the set, **Set done!** offers *Play this set again*, *Next set* and *Find it*. The voice is a little slower here (0.85 of the voice speed setting). With auto-speak off nothing plays by itself; **Hear it** plays the same sequence. In **Relaxed** mode a tap on the card stops the talking and shows the buttons; in **Strict** mode the child waits.
 - **Find it:** asks about the chosen set. It opens once every card in that set has been seen, or for every set once all 10 built-in cards of the page have been. "Where is the bag?" with two big pictures, up to 5 questions a round. A wrong tap is never called wrong: the right picture glows, the app says "Here is the bag." and moves on.
@@ -186,7 +173,7 @@ The **My world** tab opens a menu with six pages: **My school, My home, My famil
 - **Edit** changes the word, sentence (**Hear it** previews it), emoji, page, who it is for, parent note and photo. The item stays the same one, so its photo and the cards already seen stay with it. **Cancel** changes nothing.
 - **Move up** and **Move down** change the order within a page, and so the sets. They skip over items made only for the other child, and are off while searching.
 - **Delete** asks first, then offers **Undo** for 8 seconds.
-- **Edit all as text** shows every added item, and each child's names for Pretend play, in the version 2 details format below. Move an entry under another child, or under `"shared"`, to change who it is for. **Check** lists what would be added, changed, removed and left unchanged, and names that would change; **Save changes** applies exactly that, asking first if anything is removed. Keep each `"id"` line: it is how an item is recognised after a rename. The order of a child's entries (or of the shared ones) is their order on the page; items for different children keep their places among each other, and new items join the end of the page. Curly quotes from the iPad keyboard are accepted, and a mistake is reported with its line number.
+- **Edit all as text** shows every added item, and each child's names, in the version 2 details format below. Move an entry under another child, or under `"shared"`, to change who it is for. **Check** lists what would be added, changed, removed and left unchanged, and names that would change; **Save changes** applies exactly that, asking first if anything is removed. Keep each `"id"` line: it is how an item is recognised after a rename. The order of a child's entries (or of the shared ones) is their order on the page; items for different children keep their places among each other, and new items join the end of the page. Curly quotes from the iPad keyboard are accepted, and a mistake is reported with its line number.
 
 ### Which child an item is for
 
@@ -198,7 +185,7 @@ Before version 21 an id was made only when first needed and was kept only in the
 
 **Personal details belong in this file, kept on your own device and off GitHub. Never put them in this repository**, which is public: no names of real people or places, no addresses or phone numbers. The same care applies to downloaded backup and export files.
 
-In **Parent area → My world photos → My world details**, choose a `.json` file or paste its text. A preview lists, for both children and then for each child, what will be added to or updated on each page, and the names for Pretend play that will be set. Nothing changes until you tap **Add these**.
+In **Parent area → My world photos → My world details**, choose a `.json` file or paste its text. A preview lists, for both children and then for each child, what will be added to or updated on each page, and the names that will be set. Nothing changes until you tap **Add these**.
 
 **Version 2** (written by **Export My world details** and by **Edit all as text**) puts each child first, with everything for that child under their name:
 
@@ -226,7 +213,7 @@ In **Parent area → My world photos → My world details**, choose a `.json` fi
 
 - Items under `"shared"` are for both children. Items under a child's name are only for that child. A page can be left out.
 - A child's name matches the name in the app whatever the capitals and extra spaces. A name that matches no single child is asked about in the preview (a child, or all children), and **Add these** waits until each one is chosen. Two children with the same name are written as `"Name (1)"` and `"Name (2)"`.
-- `"names"` fills that child's boxes in **Parent area → Names for Pretend play**: `teacher`, `musicTeacher`, `mom`, `dad`, up to 30 characters each. An empty name leaves the box as it is.
+- `"names"` fills that child's boxes in **Parent area → My world photos → Names**: `teacher`, `musicTeacher`, `mom`, `dad`, up to 30 characters each. An empty name leaves the box as it is.
 - Each item has the fields in the table below, without `page` and `for` (where it sits says both). Export writes each item's `id`; an imported id that is not on this device yet is kept, so exporting again gives the same file.
 - A small **Export as version 1** link writes the older format, for older copies of this app.
 
