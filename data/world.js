@@ -78,3 +78,45 @@ const WORLD_PAGES=[
   ['water bottle','🧴','This is my water bottle.']
  ])}
 ];
+
+/* "Things I can say": whole sentences the child can use, shown after the parent's own items and before the words.
+   Each is [key word, emoji, sentence of 4 to 7 words]. {childName}, {teacher}, {musicTeacher}, {mom} and {dad}
+   are filled for each child when shown or spoken, never saved. Progress is saved as say-<key word>, so do not rename one. */
+const WORLD_PHRASES={
+ school:[
+  ['hello','🙋','Hello, good morning, {teacher}.'],
+  ['help','🆘','I need help, please.'],
+  ['go','🚻','May I go to the bathroom?'],
+  ['turn','🔁','Can I have a turn, please?'],
+  ['done','✅','I am all done now.'],
+  ['stop','✋','Stop, I do not like that.'],
+  ['tell','🗣️','I will tell my teacher.']
+ ],
+ home:[
+  ['feel','😊','I feel happy today.'],
+  ['sad','😢','I feel sad, I need a hug.'],
+  ['scared','😨','I feel scared, please help.']
+ ],
+ family:[
+  ['hungry','🍽️','{mom}, I am hungry, please.'],
+  ['water','💧','Can I have water, please?'],
+  ['hurts','🤒','{mom}, my tummy hurts.'],
+  ['love','🥰','I love you, {dad}.'],
+  ['hug','🤗','Can I have a hug?'],
+  ['night','🌙','Good night, {mom} and {dad}.']
+ ],
+ friends:[
+  ['name','📛','My name is {childName}.'],
+  ['play','🪀','Can I play with you?'],
+  ['share','🖐️','I can share with you.'],
+  ['sorry','🙏','I am sorry, are you OK?'],
+  ['stop','✋','Stop, I do not like that.'],
+  ['bye','🚶','Bye, see you tomorrow.']
+ ],
+ activities:[
+  ['ready','🙂','I am ready, {musicTeacher}.'],
+  ['show','👀','Can you show me how?'],
+  ['did','🌟','Look, I did it!']
+ ]
+};
+for(const p of WORLD_PAGES)p.say=(WORLD_PHRASES[p.id]||[]).map(([w,e,s])=>({key:'say-'+w,w,e,s}));
