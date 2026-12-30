@@ -393,6 +393,7 @@ function worldClick(a,d){
  case 'wdiread':worldOpenImport(($('#wdiText')&&$('#wdiText').value)||'');break;
  case 'wdiadd':worldApplyImport();break;
  case 'wdiexport':worldExportDetails();break;
+ case 'wporph':{const sel=$('#wpOrph'+d.n);if(!sel||!sel.value){toast('Choose who these items are for first.',true);break;}worldGiveOrphans(d.v,sel.value);break;}
  default:return false;
  }
  return true;
@@ -509,6 +510,68 @@ function worldScopeLabel(only){
  const c=P.kids.find(k=>k.wid===only);
  return c?`Only ${c.name}`:'Only a removed child';
 }
+/* An item made only for a child who is not on this device (removed, or whose id was lost before version 21) */
+const worldOrphan=p=>!!p.only&&!P.kids.some(k=>k.wid===p.only);
+
+/* ---- Items that point to a child who is not here ----
+   Re-pointed to a child, or to both, by writing each record again. A photo for a built-in word has the child in its
+   id, so it is written under its new id and the old one is removed; if that child already has a photo for the word,
+   the old one is left as it is. Returns how many moved. */
+async function worldRepoint(list,only){
+ let n=0;
+ for(const p of list){
+  const rec=Object.assign({},p,{only});
+  if(p.w){
+   rec.id=worldPhotoId(p.page,p.w,only);
+   if(WPH.some(x=>x.id===rec.id))continue;
+   if(!await worldStore(rec))continue;
+   try{await worldRequest('readwrite',st=>st.delete(p.id));WPH=WPH.filter(x=>x.id!==p.id);}catch(e){}
+  }else if(!await worldStore(rec))continue;
+  n++;
+ }
+ return n;
+}
+/* The orphans, grouped by the id they point to, with the name that id had on this device when that is known */
+function worldOrphanGroups(){
+ const groups=new Map();
+ for(const p of WPH.filter(worldOrphan)){
+  if(!groups.has(p.only))groups.set(p.only,[]);
+  groups.get(p.only).push(p);
+ }
+ const known=knownKidIds();
+ return [...groups].map(([wid,items])=>({wid,items,was:known.get(wid)||''}));
+}
+/* After the items load: a group whose old id is known to belong to a name that one child here has goes back to that child */
+async function worldRepairOrphans(){
+ for(const g of worldOrphanGroups()){
+  if(!g.was)continue;
+  const to=P.kids.filter(k=>kidKey(k.name)===kidKey(g.was));
+  if(to.length!==1)continue;
+  const n=await worldRepoint(g.items,to[0].wid);
+  if(n)KID_REPAIRS.push(`${n} My world item${n===1?' was':'s were'} made for ${g.was} with an id from an earlier save, and now show for ${to[0].name} again.`);
+ }
+}
+/* The parent chose who a group of orphans is for */
+async function worldGiveOrphans(wid,to){
+ const list=WPH.filter(p=>p.only===wid&&worldOrphan(p));
+ if(!list.length||to==='')return;
+ const only=to==='all'?'':worldKidId(P.kids[+to]);
+ const n=await worldRepoint(list,only);
+ worldChanged();
+ const left=list.length-n;
+ toast(`${n} item${n===1?'':'s'} now for ${to==='all'?'both children':P.kids[+to].name}.${left?` ${left} photo${left===1?'':'s'} left as they are: that child already has one for the same word.`:''}`,!!left);
+}
+function worldOrphansHtml(){
+ const groups=worldOrphanGroups(),notes=KID_REPAIRS;
+ if(!groups.length&&!notes.length)return '';
+ const sel=i=>`<select class="nm" id="wpOrph${i}"><option value="">Choose…</option><option value="all">Both children</option>${P.kids.map((k,at)=>`<option value="${at}">Only ${esc(k.name)}</option>`).join('')}</select>`;
+ return `<div class="panel" role="status"><h3>Check: who items are for</h3>
+  ${notes.map(t=>`<p class="note">✅ ${esc(t)}</p>`).join('')}
+  ${groups.map((g,i)=>`<div class="warn-note"><p style="margin:0"><b>⚠️ ${g.items.length} item${g.items.length===1?' is':'s are'} for a child who is not on this device${g.was?` (it was called ${esc(g.was)})`:''}.</b> No child sees ${g.items.length===1?'it':'them'} now: ${esc(g.items.slice(0,6).map(p=>p.name||p.w).join(', '))}${g.items.length>6?', …':''}.</p>
+   <p style="margin:6px 0 0"><label for="wpOrph${i}">Give ${g.items.length===1?'it':'these'} to</label><br>${sel(i)} <button type="button" class="go" data-a="wporph" data-v="${g.wid}" data-n="${i}">Give</button></p>
+   <p class="note" style="margin:6px 0 0">Or import your details file again: items it names are matched by page and word and given to the child it says.</p></div>`).join('')}</div>`;
+}
+
 /* ---- "My world details": a JSON file the parent keeps on their own device ----
    Export writes the same format that import reads, without photos. */
 const WORLD_DETAILS_TYPE='read-together-my-world';
@@ -633,15 +696,20 @@ function worldResolve(x,old,choices){
  return worldTarget(x.who,choices);
 }
 /* What "Add these" would do. Changes nothing. An id that is known here updates that item;
-   any other entry is matched by page, word and child. */
+   any other entry is matched by page, word and child. When that child has no such item, an item with the same
+   page and word that points to a child who is not here, or (for an imported item shared by both) that an earlier
+   import made for both, is taken and given to the child the file names. A shared copy an earlier import left
+   behind, without a photo, is removed (drop) when the file has that word only for children. */
 function worldPlan(items,choices){
- const add=[],update=[],over=[],wait=[],used=new Set(),count={},byId=new Map();
+ const add=[],update=[],over=[],wait=[],drop=[],used=new Set(),count={},byId=new Map();
  const total=page=>count[page]===undefined?(count[page]=worldExtras(page).length):count[page];
  // Ids first, so a renamed item is not taken by another entry's word
  for(const x of items){
   const old=x.id&&WPH.find(p=>!p.w&&p.id===x.id&&!used.has(p.id));
   if(old){used.add(old.id);byId.set(x,old);}
  }
+ const same=(p,x)=>!p.w&&!used.has(p.id)&&p.page===x.page&&worldKey(p.name)===worldKey(x.word);
+ const sharedToo=x=>items.some(y=>y!==x&&y.page===x.page&&worldKey(y.word)===worldKey(x.word)&&worldTarget(y.who,choices)==='all');
  for(const x of items){
   const mine=byId.get(x);
   // A file that says nothing about "for" never widens who sees an item
@@ -656,27 +724,37 @@ function worldPlan(items,choices){
    update.push({x,to,old:mine,byId:true});continue;
   }
   const only=to==='all'?'':P.kids[+to].wid||'new';
-  const old=WPH.find(p=>!p.w&&!used.has(p.id)&&p.page===x.page&&p.only===only&&worldKey(p.name)===worldKey(x.word));
-  if(old){used.add(old.id);update.push({x,to,old});continue;}
+  let old=WPH.find(p=>same(p,x)&&p.only===only),scope='';
+  if(!old){old=WPH.find(p=>same(p,x)&&worldOrphan(p));scope='orphan';}
+  const stale=p=>same(p,x)&&!p.only&&p.src==='import';
+  if(!old&&to!=='all'&&!sharedToo(x)){old=WPH.find(stale);scope='narrow';}
+  if(old){
+   used.add(old.id);update.push({x,to,old,scope});
+   const left=to!=='all'&&scope!=='narrow'&&!sharedToo(x)&&WPH.find(p=>stale(p)&&!p.data);
+   if(left){used.add(left.id);drop.push({x,to:'all',old:left,for:to});count[left.page]=total(left.page)-1;}
+   continue;
+  }
   // The same item twice in one file is one item: the later text wins
   const twin=add.concat(update,over).find(a=>a.to===to&&a.x.page===x.page&&worldKey(a.x.word)===worldKey(x.word));
   if(twin){twin.x=Object.assign({},twin.x,{sentence:x.sentence||twin.x.sentence,e:x.e||twin.x.e,note:x.note||twin.x.note});continue;}
   if(total(x.page)>=WORLD_EXTRA_MAX){over.push({x,to});continue;}
   count[x.page]++;add.push({x,to});
  }
- return {add,update,over,wait};
+ return {add,update,over,wait,drop};
 }
 const worldNewSentence=(x,old,byId)=>x.sentence||(old&&old.sentence)||worldDefaultSentence(old&&!byId?old.name:x.word);
 function worldPlanHtml(){
  const plan=worldPlan(WIMP.items,WIMP.choices);
  const who=to=>to===''?'child not chosen yet':to==='all'?'all children':`only ${P.kids[+to].name}`;
- const row=(r,state)=>`<li><span aria-hidden="true">${esc(r.x.e||(r.old&&r.old.e)||'🖼️')}</span> <b>${esc(r.x.word)}</b> · ${esc(worldNewSentence(r.x,r.old,r.byId))} · For ${esc(who(r.to))} · <i>${state}</i></li>`;
- const rows=[[plan.add,'new'],[plan.update,'already there, will update'],[plan.over,`over the limit of ${WORLD_EXTRA_MAX} on this page, will not be added`],[plan.wait,'choose who this is for']];
+ const onlyOf=to=>to==='all'?'':P.kids[+to].wid||'new';
+ const was=r=>r.scope==='orphan'?'a child who is not on this device':r.scope==='narrow'?'both children':r.byId&&(r.old.only||'')!==onlyOf(r.to)?(r.old.only?worldScopeLabel(r.old.only).replace(/^Only /,'only '):'both children'):'';
+ const row=(r,state)=>`<li><span aria-hidden="true">${esc(r.x.e||(r.old&&r.old.e)||'🖼️')}</span> <b>${esc(r.x.word)}</b> · ${esc(worldNewSentence(r.x,r.old,r.byId))} · For ${esc(who(r.to))} · <i>${state}${was(r)?`: it was for ${esc(was(r))}`:''}</i></li>`;
+ const rows=[[plan.add,'new'],[plan.update,'already there, will update'],[plan.drop,'a copy from an earlier import, will be removed: the file has this word only for a child'],[plan.over,`over the limit of ${WORLD_EXTRA_MAX} on this page, will not be added`],[plan.wait,'choose who this is for']];
  const pages=WORLD_PAGES.map(p=>{
   const list=rows.map(([l,state])=>l.filter(r=>r.x.page===p.id).map(r=>row(r,state)).join('')).join('');
   return list?`<p style="margin:10px 0 0"><b>${p.name}</b></p><ul>${list}</ul>`:'';
  }).join('');
- return `<p style="margin:0"><b>${plan.add.length}</b> to add · <b>${plan.update.length}</b> to update · <b>${plan.over.length}</b> over the limit · <b>${WIMP.bad.length}</b> skipped</p>${pages}`+
+ return `<p style="margin:0"><b>${plan.add.length}</b> to add · <b>${plan.update.length}</b> to update${plan.drop.length?` · <b>${plan.drop.length}</b> old shared cop${plan.drop.length===1?'y':'ies'} to remove`:''} · <b>${plan.over.length}</b> over the limit · <b>${WIMP.bad.length}</b> skipped</p>${pages}`+
   (WIMP.bad.length?`<p style="margin:10px 0 0"><b>Skipped</b></p><ul>${WIMP.bad.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'');
 }
 function worldOpenImport(raw){
@@ -707,10 +785,14 @@ async function worldApplyImport(){
  const plan=worldPlan(imp.items,imp.choices);
  if(plan.wait.length){const m=$('#wdiNeed');if(m)m.textContent='Choose who each name is for first.';return;}
  WIMP=null;closeModal();
- let added=0,updated=0,failed=0;
- for(const {x,to,old,byId} of plan.update){
+ let added=0,updated=0,failed=0,dropped=0;
+ for(const {old} of plan.drop){
+  try{await worldRequest('readwrite',st=>st.delete(old.id));WPH=WPH.filter(p=>p.id!==old.id);dropped++;}catch(e){failed++;}
+ }
+ for(const {x,to,old,byId,scope} of plan.update){
   const rec=Object.assign({},old,{sentence:worldNewSentence(x,old,byId),e:x.e||old.e||'',note:x.note||old.note||''});
   if(byId)Object.assign(rec,{page:x.page,name:x.word,only:worldOnly(to)});
+  else if(scope)rec.only=worldOnly(to);
   if(await worldSaveItem(old,rec))updated++;else failed++;
  }
  for(const {x,to} of plan.add){
@@ -718,7 +800,7 @@ async function worldApplyImport(){
   if(it&&await worldStore(it))added++;else failed++;
  }
  U.wdi='';
- U.wdiMsg=`Added ${added}, updated ${updated}.${plan.over.length?` ${plan.over.length} over the limit were not added.`:''}${failed?` ${failed} could not be stored.`:''}`;
+ U.wdiMsg=`Added ${added}, updated ${updated}.${dropped?` ${dropped} old shared cop${dropped===1?'y':'ies'} removed.`:''}${plan.over.length?` ${plan.over.length} over the limit were not added.`:''}${failed?` ${failed} could not be stored.`:''}`;
  worldChanged();
  toast(U.wdiMsg,!!failed);
 }
@@ -1031,9 +1113,11 @@ function worldListHtml(){
  return WORLD_PAGES.map(page=>{
   const all=worldExtras(page.id),list=q?all.filter(p=>p.name.toLowerCase().includes(q)||p.sentence.toLowerCase().includes(q)):all;
   const rows=list.map(p=>{
-   const who=p.only?worldScopeLabel(p.only).replace(/^Only (?!a removed)/,''):'Both';
+   const gone=worldOrphan(p),who=!p.only?'both':gone?'a child not on this device':P.kids.find(k=>k.wid===p.only).name;
+   // The same word on this page also for both children: one child sees it twice
+   const twice=p.only&&!gone&&all.some(o=>o!==p&&!o.only&&worldKey(o.name)===worldKey(p.name));
    const move=(v,dir,label)=>`<button type="button" data-a="wpmove" data-id="${p.id}" data-v="${v}" aria-label="Move ${label.toLowerCase()}: ${esc(p.name)}"${q||worldNeighbor(p,dir)<0?' disabled':''}>${label==='Up'?'▲':'▼'} Move ${label.toLowerCase()}</button>`;
-   return `<li class="next-item wp-row"><span class="wp-item">${p.data?`<img class="wp-thumb" src="${p.data}" alt="">`:`<span class="wp-thumb" aria-hidden="true">${esc(p.e||'🖼️')}</span>`} <b>${esc(p.name)}</b>${p.sentence?' · '+esc(p.sentence):''} · For ${esc(who)} <span class="streak-pill">${p.src==='import'?'imported':'added'}</span></span>`+
+   return `<li class="next-item wp-row"><span class="wp-item">${p.data?`<img class="wp-thumb" src="${p.data}" alt="">`:`<span class="wp-thumb" aria-hidden="true">${esc(p.e||'🖼️')}</span>`} <b>${esc(p.name)}</b>${p.sentence?' · '+esc(p.sentence):''} · <b class="wp-for">For: ${esc(who)}</b> <span class="streak-pill">${p.src==='import'?'imported':'added'}</span>${gone?' <span class="streak-pill wp-warn" role="img" aria-label="Warning: no child sees this item">⚠️ child not here</span>':''}${twice?' <span class="streak-pill wp-warn">⚠️ also for both</span>':''}</span>`+
     `<span class="wp-acts"><button type="button" data-a="wpedit" data-id="${p.id}" aria-label="Edit ${esc(p.name)}">Edit</button>${move('up',-1,'Up')}${move('down',1,'Down')}<button type="button" class="danger" data-a="wpdel" data-id="${p.id}" aria-label="Delete ${esc(p.name)}">Delete</button></span></li>`;
   }).join('');
   return `<h4>${page.icon} ${page.name}: ${all.length} of ${WORLD_EXTRA_MAX}${q?` (${list.length} match)`:''}</h4>${rows?`<ul class="wp-list">${rows}</ul>`:`<p class="note">${q&&all.length?'No matches.':'None yet.'}</p>`}`;
@@ -1083,6 +1167,7 @@ function worldPhotosHtml(){
   <p><label for="wpSearch">Search words and sentences</label><br><input class="nm" id="wpSearch" type="search" value="${esc(U.wpq)}"></p>
   ${worldTextHtml()}
   <div id="wpList">${worldListHtml()}</div></div>
+ ${worldOrphansHtml()}
  <div class="chips" role="group" aria-label="Page">${WORLD_PAGES.map(p=>`<button type="button" class="chip ${p.id===page.id?'on':''}" data-a="wppage" data-v="${p.id}" aria-pressed="${p.id===page.id}">${p.icon} ${p.name}</button>`).join('')}</div>
  <p><label><input type="checkbox" id="wpOnly" ${U.wpOnly?'checked':''} style="width:28px;height:28px;vertical-align:middle"> New photos are only for ${esc(kid().name)}</label></p>
  <div class="panel"><h3>Words on ${page.name}</h3>${page.words.map(x=>{
