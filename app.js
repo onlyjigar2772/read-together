@@ -194,6 +194,7 @@ function validateBackupObj(j){
     tricky:Object.values(k.tricky).filter(x=>x==='k').length,
     stories:Object.keys(k.stories).length,
     sight:Object.values(k.sight).filter(x=>x==='k').length,
+    pretend:PRETEND_SETS.filter(s=>ptDone(k,s)).length,
     daytime:Object.keys(k.daytime).length,
     bedtime:Object.keys(k.bedtime).length,
     tracing:Object.keys(k.tracing).length,
@@ -339,7 +340,7 @@ function payTracing(){
    An attempt is one view of a card: go() starts a new one when another card or page is shown. */
 const ATT={view:'',paid:new Set()};
 function attemptSync(){
- const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='pretend'?`${PT.set}:${PT.mode}:${PT.mode==='act'?PT.act&&PT.act.q:PT.i}`:pk==='world'?worldView():'';
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='pretend'?`${PT.set}:${PT.mode}:${PT.mode==='act'?PT.act&&PT.act.id+':'+PT.act.q:PT.i}`:pk==='world'?worldView():'';
  const view=`${P.cur}|${pk}|${card}`;
  if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
 }
@@ -412,6 +413,7 @@ function itemLabel(itemKey){
  if(itemKey.startsWith('sound:')){const id=itemKey.slice(6);const l=LBY[id];return l?`Sound "${l.g}" (${l.word})`:itemKey;}
  if(itemKey.startsWith('tricky:')){const w=itemKey.slice(7);return `${COMMON.some(x=>x.w===w)?'Common word':'Tricky'} "${w}"`;}
  if(itemKey.startsWith('sight:'))return `Sight word "${itemKey.slice(6)}"`;
+ if(itemKey.startsWith('pretend:')){const [,id,i]=itemKey.split(':'),set=PRETEND_SETS.find(x=>x.id===id),l=set&&set.lines[+i];return l?`Pretend play "${ptFill(l.text)}"`:itemKey;}
  if(itemKey.startsWith('story:')){const s=STORIES.find(x=>x.id===itemKey.slice(6));return s?`Story "${s.t}"`:itemKey;}
  if(itemKey.startsWith('greet:')){const g=GBY[itemKey.slice(6)];return g?`Greeting "${g.phrase}"`:itemKey;}
  if(itemKey.startsWith('bed:')){const b=BTBY[itemKey.slice(4)];return b?`Bedtime "${b.t}"`:itemKey;}
@@ -855,7 +857,7 @@ function openBackupPreview(rawText){
  const count=a=>Array.isArray(a)?a.length:0;
  const skipped=count(parsed.ownStickers)-pics.length+count(parsed.worldPhotos)-photos.length;
  const listHtml=m.kids.length
-  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${coinDeco} ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.sight} sight words · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
+  ?`<ul>${m.kids.map(k=>`<li>${esc(k.av)} <b>${esc(k.name)}</b> — ⭐ ${k.stars} stars · ${coinDeco} ${k.coins} coins · ${k.mic?'🎤 interactive reading on · ':''}${k.sounds} sounds · ${k.tricky} tricky · ${k.sight} sight words · ${k.pretend} pretend play sets · ${k.tracing} tracing · ${k.stories} stories · ${k.daytime} daytime · ${k.bedtime} bedtime · ${k.math} maths</li>`).join('')}</ul>`
   :'<p>No child profiles inside this backup.</p>';
  showModal({
   title:'Preview backup before restoring',
@@ -2908,7 +2910,7 @@ function rParentTab(){
  const upList='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),loList='abcdefghijklmnopqrstuvwxyz'.split('');
  const upDone=upList.filter(c=>k.tracing['U:'+c]).length,loDone=loList.filter(c=>k.tracing['L:'+c]).length;
  const swDone=SIGHT_ALL.filter(x=>k.tracing['W:'+x.w]).length,numTrDone=NUM_TRACE_ALL.filter(x=>k.tracing['N:'+x.w]).length;
- const worldPanel=worldProgressHtml(k);
+ const worldPanel=worldProgressHtml(k),pretendPanel=pretendProgressHtml(k);
  const nmCDone=Array.from({length:21},(_,i)=>k.numbers['c:'+i]).filter(Boolean).length;
  const nmTDone=TENS_DATA.filter(x=>k.numbers['t:'+x.v]).length;
  const mathSolved=[1,2,3,4,5].reduce((s,lv)=>s+(k.math['L'+lv]||0),0);
@@ -2930,6 +2932,7 @@ function rParentTab(){
  <div class="panel"><h3>Tricky words known: ${tk} of ${TRICKY.length}</h3>${chipList(TRICKY.map(t=>[t.w,k.tricky[t.w]==='k']))}
   <h3>Common words known: ${COMMON.filter(t=>k.tricky[t.w]==='k').length} of ${COMMON.length}</h3>${chipList(COMMON.map(t=>[t.w,k.tricky[t.w]==='k']))}</div>
  <div class="panel"><h3>Sight words known: ${sightKnown(k,SIGHT_ALL)} of ${SIGHT_ALL.length}</h3><p class="note">Reading flash cards (tracing is listed separately below).</p>${chipList(SIGHT_ALL.map(x=>{const st=streakDays(k,'sight:'+x.w);return [x.w,k.sight[x.w]==='k',k.sight[x.w]==='a'?'(practise again)':st?`${st}/4d`:''];}))}</div>
+ ${pretendPanel}
  <div class="panel"><h3>Stories read: ${sr} of ${STORIES.length}</h3>${chipList(STORIES.map(x=>[`${x.e} ${x.t}`,k.stories[x.id]]))}</div>
  <div class="panel"><h3>Greetings practised: ${gr} of ${GREETINGS.length}</h3>${chipList(GREETINGS.map(x=>[`${x.e} ${x.phrase}`,k.greetings[x.id]]))}</div>
  <div class="panel"><h3>Daytime stories read: ${DAYTIME.filter(x=>k.daytime[x.id]).length} of ${DAYTIME.length}</h3>${chipList(DAYTIME.map(x=>[`${x.e} ${x.t}`,k.daytime[x.id]]))}</div>

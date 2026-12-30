@@ -151,6 +151,7 @@ function ptMark(status){
  recordPractice(key,'review');
  if(status!=='k'){save();go();ptPlay();return;}
  MARKED_AT=Date.now();
+ payItem('pretendLine',key);
  const earned=awardStar(key);
  save();
  let praise='';
@@ -194,7 +195,7 @@ function ptListen(){
 function ptNewRound(){
  clearTimeout(PT.actTimer);PT.step++;
  const qs=ptSet().act.map(a=>({prompt:a.prompt,choices:shuffle([{text:a.right,e:a.rightE,right:true},{text:a.other,e:a.otherE,right:false}])}));
- PT.act={qs,q:0,answered:'',done:false};
+ PT.act={id:PT.step,qs,q:0,answered:'',done:false};
  PT.hl=-1;
 }
 function ptPaintChoices(){
@@ -231,7 +232,7 @@ function ptPick(i){
  go();
  const reply=ptFill(q.choices.find(x=>x.right).text);
  let parts=[reply];
- if(c.right){const praise=pick(PRAISE);toast('🌟 '+praise,false);parts=[praise,300,ptFill(q.prompt),500,reply];}
+ if(c.right){const praise=pick(PRAISE);toast('🌟 '+praise,false);payItem('pretendAct',`pretendact:${ptSet().id}:${f.q}`);parts=[praise,300,ptFill(q.prompt),500,reply];}
  else announce(reply);
  const step=++PT.step;
  let moved=false;
@@ -277,6 +278,14 @@ function ptActHtml(){
   return `<button type="button" class="wd-choice pt-choice${glow?' glow':''}" data-a="ptpick" data-i="${i}"><span class="wd-emoji" aria-hidden="true">${c.e}</span><span>${esc(text)}</span></button>`;
  }).join('')}</div>
  <p class="note" style="text-align:center">Tap your reply. ${f.q+1} of ${f.qs.length}</p>`;
+}
+
+function pretendProgressHtml(k){
+ const sets=PRETEND_SETS.map(set=>{
+  const read=ptRead(k,set),mine=set.lines.map((l,i)=>i).filter(i=>set.lines[i].speaker==='child');
+  return [ptFill(set.name),ptDone(k,set),`${mine.filter(i=>read[i]==='k').length}/${mine.length} lines`];
+ });
+ return `<div class="panel"><h3>Pretend play sets done: ${PRETEND_SETS.filter(s=>ptDone(k,s)).length} of ${PRETEND_SETS.length}</h3><p class="note">A set is done when it has been acted out to the end. Lines counts those marked I can read it.</p>${chipList(sets)}</div>`;
 }
 
 /* Review, on the same spacing as sight words */
