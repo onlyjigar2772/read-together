@@ -402,6 +402,8 @@ button.linkish{min-height:44px;min-width:0;border:0;background:none;padding:4px 
 .sw-l,.sw-word{display:inline-block;border-radius:14px;transition:background .15s}
 .sw-l{padding:0 4px}
 .sw-l.hl,.sw-word.hl{background:#ffd43b}
+.hl-w{border-radius:8px}
+.hl-w.hl,.clap.hl{background:#ffd43b;color:var(--ink)}
 .sw-line{display:flex;align-items:center;justify-content:center;gap:12px;font-size:2.4rem;font-weight:700;text-align:center}
 .sw-line[hidden]{display:none}
 .sw-line mark{background:#ffd43b;color:inherit;border-radius:14px;padding:0 10px}

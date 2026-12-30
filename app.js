@@ -414,7 +414,7 @@ function payTracing(){
    An attempt is one view of a card: go() starts a new one when another card or page is shown. */
 const ATT={view:'',paid:new Set()};
 function attemptSync(){
- const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='world'?worldView():'';
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='world'?worldView():pk==='vocab'?`${U.theme}:${U.vcard}`:pk==='greet'?U.gsel:'';
  const view=`${P.cur}|${pk}|${card}`;
  if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
 }
@@ -583,13 +583,48 @@ function splitSentences(text){
 let TOK=0;
 let HUSH=0; // counts stopSpeech calls, so queued messages know a tap came after them
 let RD={id:null,rec:null,timer:null}; // interactive reading, see below
+/* Words & talk is spoken at 0.8 x the parent's voice speed: never faster than that setting, never under 0.5 */
+const TALK_RATE=0.8,TALK_RATE_MIN=0.5;
+const talkPage=()=>['vocab','greet'].includes(activePageKey());
+const speechRate=r=>talkPage()?Math.min(VS.rate,Math.max(TALK_RATE_MIN,VS.rate*TALK_RATE*(r||1))):VS.rate*(r||1);
+
+/* ---- Lighting each word as it is said. Any page can use it: hlParts(text,paint) gives parts for speakSeq,
+   and paint(i) lights word i of the text (paint(null) clears). The voice's word events move the light;
+   until one arrives (some voices send none) a timer moves it, by the length of each word. ---- */
+const HL={run:0,timer:null,paint:null};
+const hlWords=text=>String(text).split(/\s+/).filter(Boolean);
+const hlWordsHtml=(text,at)=>hlWords(text).map((w,i)=>`<span class="hl-w${i===at?' hl':''}">${esc(w)}</span>`).join(' ');
+function hlClear(){
+ clearTimeout(HL.timer);HL.run++;
+ const paint=HL.paint;HL.paint=null;
+ if(paint)paint(null);
+}
+function hlParts(text,paint,r){
+ const words=hlWords(text),starts=[];
+ words.reduce((from,w)=>{const at=text.indexOf(w,from);starts.push(at);return at+w.length;},0);
+ let run=-1;
+ const light=i=>{if(run===HL.run)paint(i);};
+ const tick=i=>{
+  if(run!==HL.run)return;
+  light(i);
+  if(i+1<words.length)HL.timer=setTimeout(()=>tick(i+1),(words[i].length+1)*80/speechRate(r));
+ };
+ const onWord=at=>{
+  if(run!==HL.run)return;
+  clearTimeout(HL.timer);
+  light(Math.max(0,starts.filter(x=>x<=at).length-1));
+ };
+ // The run is taken when the text is about to be said: speakSeq clears the previous light first
+ return [()=>{clearTimeout(HL.timer);run=HL.run;HL.paint=paint;tick(0);},{t:text,r,onWord},()=>{if(run===HL.run)hlClear();}];
+}
+
 function say1(text,rate,pitch,onWord){
  return new Promise(res=>{
   if(!SS||!text||RD.rec){res();return;}
   if(text==='I')text='I.'; // alone, the word I is read as "capital I"
   const u=new SpeechSynthesisUtterance(text);
   u.lang='en-US';if(VOICE){u.voice=VOICE;u.lang=VOICE.lang;}
-  u.rate=Math.min(2,Math.max(.1,rate||VS.rate));u.pitch=pitch||1.05;
+  u.rate=Math.min(2,Math.max(.1,rate||speechRate()));u.pitch=pitch||1.05;
   let done=false,t=null;
   const fin=()=>{if(!done){done=true;clearTimeout(t);res();}};
   u.onend=fin;u.onerror=fin;
@@ -600,6 +635,7 @@ function say1(text,rate,pitch,onWord){
 }
 async function speakSeq(parts){
  stopListening();
+ hlClear(); // the words lit for what was being said before
  const my=++TOK;
  if(!SS)return false;
  speechSynthesis.cancel();
@@ -610,7 +646,7 @@ async function speakSeq(parts){
   if(typeof p==='number'){await sleep(p);continue;}
   if(typeof p==='function'){p();continue;} // moves the screen along with the voice
   const o=typeof p==='string'?{t:p}:p;
-  await say1(o.t,o.r?VS.rate*o.r:VS.rate,o.p||undefined,o.onWord);
+  await say1(o.t,speechRate(o.r),o.p||undefined,o.onWord);
  }
  return my===TOK;
 }
@@ -628,6 +664,7 @@ function stopSpeech(){
  document.querySelectorAll('.wchip.hl,.hl-bed,.sw-l.hl,.sw-word.hl').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
  SW.hi=null;SW.playing=false;
  worldStopped();
+ hlClear();
 }
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 /* ---- Strict patience mode: wait for the instruction to finish ----
@@ -663,7 +700,7 @@ function speechMs(parts){
  return (parts||[]).reduce((ms,p)=>{
   if(typeof p==='number')return ms+p;
   const o=typeof p==='string'?{t:p}:p;
-  return ms+String(o.t||'').length*80/(VS.rate*(o.r||1));
+  return ms+String(o.t||'').length*80/speechRate(o.r);
  },0);
 }
 /* Every instruction and question goes through here. auto = said without being asked.
@@ -1130,7 +1167,7 @@ function subnavHtml(sec){
   list.map(s=>`<button type="button" role="tab" aria-selected="${U.sub===s[0]}" class="${U.sub===s[0]?'on':''}" data-a="sub" data-s="${sec}" data-sub="${s[0]}"><span aria-hidden="true">${s[2]}</span> ${s[1]}</button>`).join('')+
   `</div>`;
 }
-const spk=(t,label)=>`<button type="button" class="spk" data-a="say" data-t="${esc(t)}" aria-label="${esc(label||'Hear it')}">🔊</button>`;
+const spk=(t,label,hl)=>`<button type="button" class="spk" data-a="say" data-t="${esc(t)}"${hl?` data-hl="${hl}"`:''} aria-label="${esc(label||'Hear it')}">🔊</button>`;
 const tip=(k,extra)=>`<div class="tip"><b>Parent tip.</b> ${esc(TIPS[k])} ${extra||''}<div class="row" style="justify-content:flex-start"><button type="button" class="spk" data-a="listen" data-k="${k}" aria-label="Listen to this parent tip">🔊 Listen</button></div></div>`;
 
 function known(id){return !!kid().sounds[id];}
@@ -1638,29 +1675,54 @@ function newRhymeDefault(){
 function startGame(k){U.gm=k;const q=newQ(k);U.G=Object.assign(q,{score:(U.G&&U.G.kind===k)?U.G.score:0,kind:k,state:{},done:false});go();gate(U.G.say,true);}
 
 /* ---- Words & talk ---- */
+/* Lights the text shown in the element with this id. A wtw- element is one button, lit as a whole;
+   a sentence of word buttons lights one button at a time; plain text lights one word at a time. */
+function talkPaint(id,text,i){
+ const el=$('#'+id);if(!el)return;
+ if(id.startsWith('wtw-')){el.classList.toggle('hl',i!==null);return;}
+ const chips=el.querySelectorAll('.wchip');
+ if(chips.length)chips.forEach((c,n)=>c.classList.toggle('hl',n===i));
+ else el.innerHTML=i===null?esc(text):hlWordsHtml(text,i);
+}
+/* Parts for speakSeq; long text is said a sentence at a time, as elsewhere */
+function talkParts(id,text,r){
+ let from=0;
+ return (text.length>140?splitSentences(text):[text]).flatMap((s,n)=>{
+  const at=from;from+=hlWords(s).length;
+  const parts=hlParts(s,i=>talkPaint(id,text,i===null?null:at+i),r);
+  return n?[220,...parts]:parts;
+ });
+}
+const talkSlow=(id,text)=>[...talkParts(id,text,.55),500,...talkParts(id,text,1)];
+function vocabParts(){
+ const c=VOCAB[U.theme].w[U.vcard];
+ return [...talkParts('wt-word',c[1]),400,...talkParts('wt-mean',c[2]),400,...talkParts('wt-ex',c[3])];
+}
 function rVocab(){
  const th=VOCAB[U.theme];
  const c=U.vcard!==null?th.w[U.vcard]:null;
  return `<h2>Words and meanings</h2>${tip('vocab')}
  <div class="chips" role="group" aria-label="Themes">${VOCAB.map((x,i)=>`<button type="button" class="chip ${i===U.theme?'on':''}" data-a="theme" data-i="${i}">${x.e} ${x.t}</button>`).join('')}</div>
  <div class="grid">${th.w.map((x,i)=>`<button type="button" class="vcard ${U.vcard===i?'sel':''}" data-a="vcard" data-i="${i}" aria-label="${x[1]}"><span class="ve" aria-hidden="true">${x[0]}</span><span class="vw">${x[1]}</span></button>`).join('')}</div>
- ${c?`<div class="panel"><div class="hero"><div class="be">${c[0]}</div><div><div style="font-size:3rem;font-weight:800">${c[1]}</div><p>${esc(c[2])}</p><p><i>${esc(c[3])}</i></p></div></div>
- <div class="row"><button type="button" class="big alt" data-a="vsay" aria-label="Hear the word, the meaning and the sentence">🔊 Hear it all</button><button type="button" class="spk" data-a="say" data-t="${esc(c[1])}" aria-label="Hear the word">🔊 word</button><button type="button" class="spk" data-a="say" data-t="${esc(c[2])}" aria-label="Hear the meaning">🔊 meaning</button><button type="button" class="spk" data-a="say" data-t="${esc(c[3])}" aria-label="Hear the sentence">🔊 sentence</button><button type="button" class="spk" data-a="slow" data-w="${esc(c[1])}" aria-label="Say the word slowly">🐢 slowly</button></div></div>`:''}
- <div class="tip"><b>Talk about it.</b> ${esc(th.talk)}<div class="row" style="justify-content:flex-start"><button type="button" class="spk" data-a="say" data-t="${esc(th.talk)}" aria-label="Listen to the prompt">🔊 Listen</button></div></div>`;
+ ${c?`<div class="panel"><div class="hero"><div class="be">${c[0]}</div><div><div style="font-size:3rem;font-weight:800" id="wt-word">${esc(c[1])}</div><p id="wt-mean">${esc(c[2])}</p><p><i id="wt-ex">${esc(c[3])}</i></p></div></div>
+ <div class="row"><button type="button" class="big alt" data-a="vsay" aria-label="Hear the word, the meaning and the sentence">🔊 Hear it all</button><button type="button" class="spk" data-a="say" data-t="${esc(c[1])}" data-hl="wt-word" aria-label="Hear the word">🔊 word</button><button type="button" class="spk" data-a="say" data-t="${esc(c[2])}" data-hl="wt-mean" aria-label="Hear the meaning">🔊 meaning</button><button type="button" class="spk" data-a="say" data-t="${esc(c[3])}" data-hl="wt-ex" aria-label="Hear the sentence">🔊 sentence</button><button type="button" class="spk" data-a="slow" data-w="${esc(c[1])}" data-hl="wt-word" aria-label="Say the word slowly">🐢 slowly</button></div>
+ <div class="row"><button type="button" class="big go" data-a="vknow">I know it ▶</button></div></div>`:''}
+ <div class="tip"><b>Talk about it.</b> <span id="wt-talk">${esc(th.talk)}</span><div class="row" style="justify-content:flex-start"><button type="button" class="spk" data-a="say" data-t="${esc(th.talk)}" data-hl="wt-talk" aria-label="Listen to the prompt">🔊 Listen</button></div></div>`;
 }
 function knownTrickySet(){
  const t=kid().tricky;
  return new Set(Object.keys(t).filter(w=>t[w]==='k').map(w=>w.toLowerCase()).filter(w=>TRICKY_SET.has(w)));
 }
-function gSentHtml(raw){
+function gSentHtml(raw,n){
  const mine=knownTrickySet();
+ let chip=0,at=0;
  return fillName(raw).split(' ').map(tok=>{
   const m=tok.match(/^(.*?)([.,!?]*)$/);
   const core=m[1],punct=m[2];
   const clean=core.toLowerCase().replace(/[^a-z']/g,'');
   const isT=clean&&mine.has(clean);
   return `<button type="button" class="wchip${isT?' tw':''}" data-a="say" data-t="${esc(core)}" aria-label="${esc(core)}${isT?' (tricky word)':''}">${esc(core)}</button><span class="punct">${esc(punct)}</span>`;
- }).join(' ');
+ }).join(' ').replace(/class="wchip/g,()=>`id="wtw-s${n}-${chip++}" class="wchip`).replace(/data-a="say"/g,()=>`data-a="say" data-hl="wtw-s${n}-${at++}"`);
 }
 function rGreet(){
  const list=GREETINGS.filter(x=>U.glv===0||x.lv===U.glv);
@@ -1676,20 +1738,20 @@ function rGreet(){
  if(x){
   const words=x.phrase.replace(/[.,!?]/g,'').split(' ');
   h+=`<div class="panel" id="gdet">
-  <div class="hero"><div class="be" aria-hidden="true">${x.e}</div><div><div style="font-size:2.6rem;font-weight:800">${esc(x.phrase)}</div>${x.alt?`<p class="note">Also try: <b>${esc(x.alt)}</b> ${spk(x.alt,'Hear '+x.alt)}</p>`:''}</div></div>
+  <div class="hero"><div class="be" aria-hidden="true">${x.e}</div><div><div style="font-size:2.6rem;font-weight:800" id="wt-phrase">${esc(x.phrase)}</div>${x.alt?`<p class="note">Also try: <b id="wt-alt">${esc(x.alt)}</b> ${spk(x.alt,'Hear '+x.alt,'wt-alt')}</p>`:''}</div></div>
   <h3>1. See &amp; hear</h3>
-  <div class="row"><button type="button" class="big alt" data-a="say" data-t="${esc(x.phrase)}">🔊 Hear it</button><button type="button" class="big alt" data-a="slow" data-w="${esc(x.phrase)}">🐢 Slowly</button></div>
-  <div class="row">${words.map(w=>`<button type="button" class="wchip" data-a="say" data-t="${esc(w)}">${esc(w)}</button>`).join('')}</div>
+  <div class="row"><button type="button" class="big alt" data-a="say" data-t="${esc(x.phrase)}" data-hl="wt-phrase">🔊 Hear it</button><button type="button" class="big alt" data-a="slow" data-w="${esc(x.phrase)}" data-hl="wt-phrase">🐢 Slowly</button></div>
+  <div class="row">${words.map((w,i)=>`<button type="button" class="wchip" id="wtw-w${i}" data-hl="wtw-w${i}" data-a="say" data-t="${esc(w)}">${esc(w)}</button>`).join('')}</div>
   <h3>2. Clap the beats</h3>
-  <div class="claps">${x.claps.map(cl=>`<button type="button" class="clap" data-a="say" data-t="${esc(cl.w)}">${esc(cl.b.join(' · '))}</button>`).join('')}</div>
+  <div class="claps">${x.claps.map((cl,i)=>`<button type="button" class="clap" id="wtw-c${i}" data-hl="wtw-c${i}" data-a="say" data-t="${esc(cl.w)}">${esc(cl.b.join(' · '))}</button>`).join('')}</div>
   <p class="note" style="text-align:center">Tap a word to hear it, then clap each beat together.</p>
   <h3>3. Sound spotter (parent note)</h3>
   ${x.spot.map(sp=>`<div class="spot"><div class="spot-head">${esc(sp.p)}</div><p style="margin:4px 0 0">${esc(sp.n)}</p></div>`).join('')}
   <h3>4. Real sentences <span class="note">(yellow = Tricky word you know)</span></h3>
-  ${x.sents.map(s=>`<div class="sent">${gSentHtml(s)} ${spk(fillName(s),'Hear the sentence')}</div>`).join('')}
+  ${x.sents.map((s,n)=>`<div class="sent"><span id="wt-s${n}">${gSentHtml(s,n)}</span> ${spk(fillName(s),'Hear the sentence','wt-s'+n)}</div>`).join('')}
   <h3>5. You say / I say</h3>
-  <div class="tip"><b>Parent asks:</b> ${esc(x.ask)} ${spk(x.ask,'Hear the question')}</div>
-  <div class="row">${x.replies.map(r=>`<button type="button" class="rp-btn" data-a="say" data-t="${esc(fillName(r))}">🔊 ${esc(fillName(r))}</button>`).join('')}</div>
+  <div class="tip"><b>Parent asks:</b> <span id="wt-ask">${esc(x.ask)}</span> ${spk(x.ask,'Hear the question','wt-ask')}</div>
+  <div class="row">${x.replies.map((r,i)=>`<button type="button" class="rp-btn" data-a="say" data-t="${esc(fillName(r))}" data-hl="wt-r${i}">🔊 <span id="wt-r${i}">${esc(fillName(r))}</span></button>`).join('')}</div>
   <div class="row" style="margin-top:16px"><button type="button" class="big go" data-a="gdone" data-id="${x.id}">We practiced it! ⭐</button></div>
   </div>`;
  }
@@ -2748,7 +2810,7 @@ function rCoinsTab(){
   <p><label for="rwPrice">Price in coins</label><br><input class="nm" id="rwPrice" type="number" inputmode="numeric" min="1" max="100000" placeholder="30"></p>
   <button type="button" class="go" data-a="rwadd">+ Add reward</button></div>
  ${ownPanelHtml()}
- <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing, letter sounds, single words and My world cards and answers pay every time, once for each card shown. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
+ <div class="panel"><h3>How coins are earned</h3><ul>${Object.values(COIN_RULES).map(r=>`<li>${esc(r.label)}: ${r.coins}</li>`).join('')}</ul><p class="note">Tracing, letter sounds, single words, Words &amp; talk cards and My world cards and answers pay every time, once for each card shown. Everything else pays once a day for each item. ${esc(k.name)} can earn up to ${k.coinCap} coins a day.</p></div>
  ${coinSummaryHtml(k)}`;
 }
 
@@ -3152,7 +3214,7 @@ document.addEventListener('click',async e=>{
  if(LOCK.on&&GATED.includes(a)){lockNudge();return;}
  // Numbers: Next and the other tracing buttons wait until the number has been said (Relaxed and Strict)
  if(NUM_LOCK.on&&NUM_GATED.includes(a)){lockNudge();return;}
- if((a==='tknow'||a==='swknow')&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
+ if((a==='tknow'||a==='swknow'||a==='vknow')&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
  // A tap stops the talking. Buttons that speak start their own speech below.
  // While the microphone is on nothing is being said, and stopping would drop what was heard.
  if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
@@ -3271,9 +3333,9 @@ document.addEventListener('click',async e=>{
  }
  /* speech */
  case 'vtest':speakSentences('Hello. This is how I sound. Snake. Sun. Sock.');break;
- case 'say':gate(String(d.t).length>140?splitSentences(d.t).flatMap((x,i)=>i?[220,x]:[x]):[d.t]);break;
+ case 'say':gate(d.hl?talkParts(d.hl,String(d.t)):String(d.t).length>140?splitSentences(d.t).flatMap((x,i)=>i?[220,x]:[x]):[d.t]);break;
  case 'listen':speakSentences(d.k==='start'?START_TEXT:TIPS[d.k]);break;
- case 'slow':speakSeq(slowParts(d.w));break;
+ case 'slow':speakSeq(d.hl?talkSlow(d.hl,d.w):slowParts(d.w));break;
  case 'sayword':speak(d.w);break;
  case 'stopsp':stopSpeech();break;
  /* letters */
@@ -3319,12 +3381,18 @@ document.addEventListener('click',async e=>{
  case 'tagain':{const t=deck()[U.ti];kid().tricky[t.w]='a';recordPractice('tricky:'+t.w,'review');save();U.ti++;go();autoSpeak([deck()[U.ti].w]);break;}
  /* vocab */
  case 'theme':U.theme=+d.i;U.vcard=null;go();break;
- case 'vcard':{U.vcard=+d.i;go();const c=VOCAB[U.theme].w[U.vcard];autoSpeak([c[1],400,c[2],400,c[3]]);break;}
- case 'vsay':{const c=VOCAB[U.theme].w[U.vcard];speakSeq([c[1],500,c[2],500,c[3]]);break;}
+ case 'vcard':{U.vcard=+d.i;go();const c=VOCAB[U.theme].w[U.vcard];autoSpeak(vocabParts());break;}
+ case 'vsay':speakSeq(vocabParts());break;
+ case 'vknow':{
+  if(U.vcard===null)break;
+  const th=VOCAB[U.theme];
+  MARKED_AT=Date.now();
+  payItem('vocabItem','vocab:'+th.w[U.vcard][1]);
+  U.vcard=(U.vcard+1)%th.w.length;go();autoSpeak(vocabParts());break;}
  /* greetings */
  case 'glv':U.glv=+d.n;U.gsel=null;go();break;
- case 'gsel':{U.gsel=d.id;go();autoSpeak([fillName(GBY[d.id].phrase)]);const p=$('#gdet');if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',behavior:'smooth'});break;}
- case 'gdone':{const k=kid();k.greetings[d.id]=(k.greetings[d.id]||0)+1;recordPractice('greet:'+d.id,'play');const earned=awardStar('greet:'+d.id);save();cheer('',earned);go();break;}
+ case 'gsel':{U.gsel=d.id;go();autoSpeak(talkParts('wt-phrase',fillName(GBY[d.id].phrase)));const p=$('#gdet');if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',behavior:'smooth'});break;}
+ case 'gdone':{const k=kid();k.greetings[d.id]=(k.greetings[d.id]||0)+1;recordPractice('greet:'+d.id,'play');payItem('greetItem','greet:'+d.id);const earned=awardStar('greet:'+d.id);save();cheer('',earned);go();break;}
  /* bedtime */
  case 'btlv':U.btlv=+d.n;U.btsel=null;go();break;
  case 'btsel':{stopSpeech();U.btsel=d.id;go({focusHeading:true});window.scrollTo(0,0);break;}
