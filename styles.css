@@ -298,7 +298,7 @@ button.tr-patience{min-height:48px;text-decoration:underline}
 .lock-pill{bottom:24px;font-size:1.3rem}
 .lock-go{top:40%;font-size:3rem;border-color:var(--good);background:#d3f9d8;animation:golock .4s ease both}
 @keyframes golock{from{transform:translateX(-50%) scale(.6);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
-body.waiting [data-a="qans"],body.waiting [data-a="gans"],body.waiting [data-a="mathans"],body.waiting [data-a="cntans"],body.waiting [data-a="cmpans"],body.waiting [data-a="trnext"],body.waiting [data-a="trundo"],body.waiting [data-a="trclear"],body.waiting [data-a="trdemo"],body.waiting [data-a="mathnext"],body.waiting [data-a="gnext"],body.waiting [data-a="swknow"],body.waiting [data-a="swagain"],body.waiting [data-a="swmic"],body.waiting [data-a="wagain"],body.waiting [data-a="wnext"],body.waiting [data-a="wpick"],body.waiting [data-a="wback"],body.waiting [data-a="wopen"]{border-style:dashed;cursor:wait}
+body.waiting [data-a="qans"],body.waiting [data-a="gans"],body.waiting [data-a="mathans"],body.waiting [data-a="cntans"],body.waiting [data-a="cmpans"],body.waiting [data-a="trnext"],body.waiting [data-a="trundo"],body.waiting [data-a="trclear"],body.waiting [data-a="trdemo"],body.waiting [data-a="mathnext"],body.waiting [data-a="gnext"],body.waiting [data-a="swknow"],body.waiting [data-a="swagain"],body.waiting [data-a="swmic"],body.waiting [data-a="wagain"],body.waiting [data-a="wnext"],body.waiting [data-a="wpick"],body.waiting [data-a="wback"],body.waiting [data-a="wopen"],body.waiting [data-a="ptknow"],body.waiting [data-a="ptagain"],body.waiting [data-a="ptmic"]{border-style:dashed;cursor:wait}
 @media (prefers-reduced-motion:reduce){.tr-bar{display:none}}
 .stk-svg svg{width:1.15em;height:1.15em;vertical-align:-.2em}
 .stk-img{width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.2em}
@@ -457,3 +457,13 @@ span.wp-thumb{display:inline-block;font-size:2.2rem;line-height:56px;text-align:
 .wp-preview{width:120px;height:120px;object-fit:contain;font-size:5rem;line-height:120px;text-align:center;display:inline-block;vertical-align:middle}
 textarea.wp-sent-in{min-height:80px;font-family:inherit;font-size:1.2rem}
 textarea.wp-text{min-height:320px}
+
+/* ---- Pretend play ---- */
+.pt-sets{justify-content:center}
+.pt-set{display:inline-flex;align-items:center;gap:8px;min-height:72px}
+.pt-set .wd-dots{gap:3px;margin:2px 0 0;flex-wrap:nowrap}
+.pt-set .wd-dots i{width:10px;height:10px;border-width:2px}
+.pt-face{font-size:2.6rem;line-height:1}
+.pt-who{text-align:center;font-size:1.6rem;font-weight:800;margin:8px 0}
+.pt-line p{margin:12px 0;overflow-wrap:anywhere}
+.pt-cue{text-align:center;font-size:1.8rem;font-weight:800;margin:6px 0}

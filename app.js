@@ -56,6 +56,7 @@ function mk(n,a,h){
   sounds:{},
   tricky:{},
   sight:{},
+  pretend:{},
   stories:{},
   found:{},
   greetings:{},
@@ -111,6 +112,7 @@ function normKid(k){
  normBoards(k);
  normCopies(k);
  normSight(k);
+ normPretend(k);
  normWorld(k);
  if(k.wid!==undefined&&!(typeof k.wid==='string'&&WORLD_KID_ID.test(k.wid)))delete k.wid;
  const l=normObj(k.listen),n=v=>toInt(v,0,1000000,0);
@@ -337,7 +339,7 @@ function payTracing(){
    An attempt is one view of a card: go() starts a new one when another card or page is shown. */
 const ATT={view:'',paid:new Set()};
 function attemptSync(){
- const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='world'?worldView():'';
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='pretend'?`${PT.set}:${PT.mode}:${PT.i}`:pk==='world'?worldView():'';
  const view=`${P.cur}|${pk}|${card}`;
  if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
 }
@@ -368,7 +370,7 @@ function coinFeedback(n,why,balance){
  COIN_POP.timer=setTimeout(()=>{COIN_POP.n=0;d.remove();},2800);
  try{if(ACTX){tone(ACTX.destination,987.77,ACTX.currentTime,0.12,0.09);tone(ACTX.destination,1318.5,ACTX.currentTime+0.09,0.28,0.09);}}catch(e){}
  // Optional spoken message, queued after the praise that is already being said
- if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH&&!SW.playing&&!WW.playing)say1(msg);},1600);}
+ if(VS.coinSay&&SS){const h=HUSH;setTimeout(()=>{if(h===HUSH&&!SW.playing&&!WW.playing&&!PT.playing)say1(msg);},1600);}
 }
 function streakDays(k,itemKey){
  const h=k&&k.history&&k.history[itemKey];
@@ -446,7 +448,7 @@ function dueItems(k){
    out.push({key,label:`${t.common?'Common word':'Tricky'} "${t.w}"`,sub:status==='a'?'Practice again':(st?`${st}/4 day streak`:'Due for review'),section:'reading',subTab:'tricky',action:{type:'tricky',lv:t.lv,w:t.w},gap,st});
   }
  });
- out.push(...sightDue(k));
+ out.push(...sightDue(k),...pretendDue(k));
  return out.sort((a,b)=>(b.gap-a.gap)||(a.st-b.st)).slice(0,8);
 }
 function nextUnlearnedSound(k){
@@ -549,6 +551,7 @@ function stopSpeech(){
  document.querySelectorAll('.wchip.hl,.hl-bed,.sw-l.hl,.sw-word.hl').forEach(c=>{c.classList.remove('hl');c.classList.remove('hl-bed');});
  SW.hi=null;SW.playing=false;
  worldStopped();
+ pretendStopped();
 }
 function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 /* ---- Strict patience mode: wait for the instruction to finish ----
@@ -557,7 +560,7 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
 /* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
 const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
- 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard','wback','wopen'];
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard','wback','wopen','ptknow','ptagain','ptmic'];
 const LOCK_MAX_MS=15000;
 function strictOn(){return hasKid()&&kid().patience==='strict';}
 /* The one place the setting changes. A read-only save refuses, so nothing looks saved when it is not. */
@@ -925,7 +928,7 @@ const SECTIONS=[
  ['board','Sticker board','🖼️']
 ];
 const SUB_TABS={
- reading:[['letters','Letter sounds','🔤'],['blend','Blend it','🧩'],['fam','Word families','👪'],['tricky','Tricky words','⭐'],['sight','Sight words','👀'],['read','Read sentences','📖'],['games','Games','🎮']],
+ reading:[['letters','Letter sounds','🔤'],['blend','Blend it','🧩'],['fam','Word families','👪'],['tricky','Tricky words','⭐'],['sight','Sight words','👀'],['pretend','Pretend play','🎭'],['read','Read sentences','📖'],['games','Games','🎮']],
  words:[['vocab','Words & meanings','🖼️'],['greet','Greetings','👋']],
  maths:[['numbers','Numbers & counting','🔢'],['math','Add & subtract','➕']],
  stories:[['day','Daytime stories','☀️'],['bedtime','Bedtime stories','🌙']]
@@ -953,6 +956,7 @@ function activePageKey(){
 }
 function routeHash(){
  if(U.section==='world')return worldHash();
+ if(activePageKey()==='pretend')return pretendHash();
  if(SUB_TABS[U.section])return `#${U.section}/${U.sub}${U.sub==='sight'&&SW.all?'/all':''}`;
  if(U.section==='writing')return '#writing/trace';
  return `#${U.section}`;
@@ -961,6 +965,10 @@ function parseHash(h){
  const raw=String(h||'').replace(/^#/,'').trim().toLowerCase();
  if(!raw)return {section:'today',sub:''};
  const [sec,sub,view]=raw.split('/');
+ if(sec==='reading'&&sub==='pretend'){
+  const p=raw.split('/');
+  return {section:'reading',sub,set:p[2]==='set'?toInt(p[3],0,999,0):0,view:p[4]==='act'?'act':''};
+ }
  if(sec==='reading')return {section:'reading',sub:SUB_TABS.reading.some(x=>x[0]===sub)?sub:'letters',view:sub==='sight'&&view==='all'?'all':''};
  if(sec==='words')return {section:'words',sub:SUB_TABS.words.some(x=>x[0]===sub)?sub:'vocab'};
  if(sec==='maths')return {section:'maths',sub:SUB_TABS.maths.some(x=>x[0]===sub)?sub:'numbers'};
@@ -995,6 +1003,7 @@ function applyRoute(sec,sub,opts){
  if(leavingNight&&activePageKey()!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
  U.story=null;U.turn=false;
  if(opts.fromHash&&activePageKey()==='sight')SW.all=opts.view==='all';
+ if(activePageKey()==='pretend'){if(opts.fromHash)pretendRoute(opts.set,opts.view);else pretendEnter();}
  if(activePageKey()==='trace'&&hasKid()){
   syncHand();trBuildScene();
  }
@@ -1010,6 +1019,7 @@ function applyRoute(sec,sub,opts){
  if(activePageKey()==='trace'&&hasKid())gate(trIntroSpeech(),true);
  if(activePageKey()==='math'&&U.mathProb&&hasKid())gate([U.mathProb.spoken],true);
  if(activePageKey()==='sight')sightAuto();
+ pretendAuto();
  worldAuto();
 }
 function navigate(sec,sub){applyRoute(sec,sub,{});}
@@ -2690,7 +2700,7 @@ function updateBusy(){
  const f=document.activeElement;
  return !!(MODAL||U.section==='parent'||RD.rec||TR.activePtrId!==null
   ||(activePageKey()==='trace'&&((!TR.done&&(TR.step>0||TR.curIdx>1))||TR.freePaths.length))
-  ||U.btFull||LULL.track!=='off'||LULL.sleepEnd||SW.playing||(SS&&speechSynthesis.speaking)
+  ||U.btFull||LULL.track!=='off'||LULL.sleepEnd||SW.playing||PT.playing||(SS&&speechSynthesis.speaking)
   ||(f&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName||'')));
 }
 function updateReload(){
@@ -2938,7 +2948,7 @@ function rParentTab(){
 }
 
 /* ---- Render & focus preservation ---- */
-const PAGE_RENDERERS={board:rBoard,shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,sight:rSight,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,world:rWorld,parent:rParent};
+const PAGE_RENDERERS={board:rBoard,shop:rShop,day:rDaytime,today:rToday,letters:rLetters,blend:rBlend,fam:rFam,tricky:rTricky,sight:rSight,pretend:rPretend,read:rRead,games:rGames,vocab:rVocab,greet:rGreet,trace:rTrace,numbers:rNumbers,math:rMath,bedtime:rBedtime,world:rWorld,parent:rParent};
 function focusSelectorOf(el){
  if(!el||el===document.body||el===document.documentElement)return '';
  if(el.id)return `#${el.id}`;
@@ -3068,7 +3078,7 @@ document.addEventListener('click',async e=>{
  if(LOCK.on&&GATED.includes(a)){lockNudge();return;}
  // Numbers: Next and the other tracing buttons wait until the number has been said (Relaxed and Strict)
  if(NUM_LOCK.on&&NUM_GATED.includes(a)){lockNudge();return;}
- if((a==='tknow'||a==='swknow')&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
+ if((a==='tknow'||a==='swknow'||a==='ptknow')&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
  // A tap stops the talking. Buttons that speak start their own speech below.
  // While the microphone is on nothing is being said, and stopping would drop what was heard.
  if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
@@ -3161,10 +3171,11 @@ document.addEventListener('click',async e=>{
  case 'parentlock':U.parentUnlocked=false;U.editingKid=-1;navigate('today');break;
  case 'kid':
   P.cur=Math.max(0,Math.min(P.kids.length-1,+d.i));
-  kidChanged();worldReset();
+  kidChanged();worldReset();pretendEnter();
+  PT.done=false;PT.i=0;
   if(U.section==='world')worldUrl(); // the old address named the other child's set
   if(activePageKey()==='trace')trBuildScene();
-  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);sightAuto();worldAuto();break;
+  save();go();if(activePageKey()==='trace')gate(trIntroSpeech(),true);sightAuto();pretendAuto();worldAuto();break;
  case 'defhand':{
   const target=d.i!==undefined?P.kids[+d.i]:kid();
   target.hand=d.v==='left'?'left':'right';target.handSet=true;
@@ -3182,6 +3193,7 @@ document.addEventListener('click',async e=>{
   const key=d.key;
   if(key.startsWith('sound:')){const id=key.slice(6),l=LBY[id];if(l){U.grp=l.grp;U.letter=id;navigate('reading','letters');autoSpeak(hearParts(l));}}
   else if(key.startsWith('sight:'))sightOpen(key.slice(6));
+  else if(key.startsWith('pretend:'))pretendOpen(key);
   else if(key.startsWith('tricky:')){const w=key.slice(7),t=SIGHT_DECK.find(x=>x.w===w);if(t){U.tl=t.lv;U.ti=deck().findIndex(x=>x.w===w);navigate('reading','tricky');autoSpeak([w]);}}
   break;
  }
@@ -3404,7 +3416,7 @@ document.addEventListener('click',async e=>{
   }});
   break;
  }
- default:if(!boardClick(a,d)&&!worldClick(a,d))sightClick(a,d);
+ default:if(!boardClick(a,d)&&!worldClick(a,d)&&!pretendClick(a,d))sightClick(a,d);
  }
 });
 
@@ -3462,7 +3474,7 @@ if(bootBtn)bootBtn.addEventListener('click',()=>{
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
  if(SS){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
  const b=$('#boot');if(b)b.remove();
- sightAuto();worldAuto(); // the app may have been opened straight on a card
+ sightAuto();pretendAuto();worldAuto(); // the app may have been opened straight on a card
 });
 
 /* ---- Service worker registration (HTTPS / localhost only — never throws on file://) ---- */
@@ -3475,11 +3487,12 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof location
 /* ---- Initial route from hash ---- */
 redirectOldHash();
 ownLoad().then(list=>{OWN=list;OWN_READY=true;pruneBoards();if(list.length&&['shop','parent','board'].includes(activePageKey()))go();}).catch(()=>{});
-worldLoad().then(list=>{WPH=list;if(list.length&&['world','parent'].includes(activePageKey()))go();}).catch(()=>{});
+worldLoad().then(list=>{WPH=list;if(list.length&&['world','parent','pretend'].includes(activePageKey()))go();}).catch(()=>{});
 const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else if(initRoute.section==='world'){U.section='world';U.world=initRoute.sub;worldRoute(initRoute.set,initRoute.card);}
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}
+if(activePageKey()==='pretend')pretendRoute(initRoute.set,initRoute.view);
 SW.all=initRoute.view==='all';
 go();
 updateNotice();

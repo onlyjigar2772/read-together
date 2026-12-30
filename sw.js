@@ -12,6 +12,7 @@ const ASSETS = [
   './app.js',
   './board.js',
   './sight.js',
+  './pretend.js',
   './world.js',
   './manifest.json',
   './icon.svg',
