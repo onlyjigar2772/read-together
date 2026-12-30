@@ -459,3 +459,7 @@ span.wp-thumb{display:inline-block;font-size:2.2rem;line-height:56px;text-align:
 .wp-preview{width:120px;height:120px;object-fit:contain;font-size:5rem;line-height:120px;text-align:center;display:inline-block;vertical-align:middle}
 textarea.wp-sent-in{min-height:80px;font-family:inherit;font-size:1.2rem}
 textarea.wp-text{min-height:320px}
+.wd-say{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:0 8px;font-size:.75rem;font-weight:600;opacity:.7}
+.wd-shows{border:0;padding:0;margin:0 0 16px}
+.wd-shows label{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:16px}
+.wd-shows input{width:28px;height:28px}

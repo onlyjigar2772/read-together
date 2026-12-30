@@ -57,7 +57,7 @@ function normWorld(k){
  for(const p of WORLD_PAGES){
   if(!w[p.id])continue;
   const v=normObj(w[p.id]),seen={};
-  Object.keys(normObj(v.seen)).filter(key=>p.words.some(x=>x.w===key)||WORLD_EXTRA_ID.test(key)).slice(0,200).forEach(key=>seen[key]=1);
+  Object.keys(normObj(v.seen)).filter(key=>p.words.some(x=>x.w===key)||p.say.some(x=>x.key===key)||WORLD_EXTRA_ID.test(key)).slice(0,200).forEach(key=>seen[key]=1);
   out[p.id]={seen,rounds:toInt(v.rounds,0,100000,0),set:toInt(v.set,0,99,0)};
  }
  k.world=out;
@@ -71,19 +71,24 @@ function worldMarkSeen(x){
 }
 function worldProgressHtml(k){
  return `<div class="panel"><h3>My world</h3>${WORLD_PAGES.map(p=>{
-  const seen=worldSeen(k,p.id),sets=worldSets(p.id,k),items=[].concat(...sets).map(x=>[x.w,seen[x.key]]);
+  const seen=worldSeen(k,p.id),sets=worldSets(p.id,k),items=[].concat(...sets).map(x=>[x.say?`${x.w} (say)`:x.w,seen[x.key]]);
   return `<p class="note">${p.name}: ${items.filter(x=>x[1]).length} of ${items.length} cards seen. Sets done: ${sets.filter(s=>worldAllSeen(k,p.id,s)).length} of ${sets.length}. Find it rounds played: ${worldRounds(k,p.id)}.</p>${chipList(items)}`;
  }).join('')}</div>`;
 }
+/* The "Things I can say" of a page for one child, names filled in. None when the parent hid them for that child. */
+function worldPhrasesFor(pageId,k){
+ if(!k||(k.sayHidden&&k.sayHidden[pageId]))return [];
+ return worldPage(pageId).say.map(x=>{const s=worldFill(x.s,k);return {key:x.key,w:x.w,e:x.e,s,say:true,photo:'',ask:`Find ${x.w}.`,tell:s};});
+}
 /* Every item on a page for a child (the current one unless given): first the items the parent added,
-   then the built-in words, with the parent's photo where there is one (one made only for this child wins) */
+   then the "Things I can say", then the built-in words, with the parent's photo where there is one (one made only for this child wins) */
 function worldItems(pageId,k){
- const me=k?k.wid||'':hasKid()&&kid().wid||'',mine=WPH.filter(p=>p.page===pageId&&(!p.only||p.only===me)).sort(worldByOrder);
+ const who=k||(hasKid()?kid():null),me=(who&&who.wid)||'',mine=WPH.filter(p=>p.page===pageId&&(!p.only||p.only===me)).sort(worldByOrder);
  const photo=w=>{const l=mine.filter(p=>p.w===w),p=l.find(p=>p.only)||l[0];return p?p.data:'';};
  return mine.filter(p=>!p.w).map(p=>{
   const n=worldNoun(p.name);
   return {key:p.id,w:p.name,e:p.e||'🖼️',s:p.sentence,photo:p.data,ask:`Where is ${n}?`,tell:`Here is ${n}.`};
- }).concat(worldPage(pageId).words.map(x=>Object.assign({key:x.w,photo:photo(x.w)},x)));
+ }).concat(worldPhrasesFor(pageId,who),worldPage(pageId).words.map(x=>Object.assign({key:x.w,photo:photo(x.w)},x)));
 }
 function worldSets(pageId,k){
  const items=worldItems(pageId,k);
@@ -294,6 +299,7 @@ function worldTile(n){
  speakSeq(x.s?[worldSay(x.w),500,worldSay(x.s)]:[worldSay(x.w)]);
 }
 
+const worldSayLabel=x=>x.say?'<span class="wd-say">Things I can say</span>':'';
 const worldMini=x=>x.photo?`<img class="wd-mini" src="${x.photo}" alt="">`:`<span class="wd-mini" aria-hidden="true">${esc(x.e)}</span>`;
 function worldSetsHtml(k){
  const seen=worldSeen(k,U.world),at=worldSetIndex(U.world);
@@ -302,7 +308,7 @@ function worldSetsHtml(k){
 /* Every card of the set, to open just one */
 function worldPicksHtml(){
  const at=WW.done?-1:worldCardIndex();
- return `<div class="wd-picks" role="group" aria-label="Cards in this set">${worldSetItems().map((x,i)=>`<button type="button" class="wd-pick" data-a="wopen" data-n="${i}" aria-label="Open card: ${esc(x.w)}"${i===at?' aria-current="true"':''}>${worldMini(x)}<span>${esc(x.w)}</span></button>`).join('')}</div>`;
+ return `<div class="wd-picks" role="group" aria-label="Cards in this set">${worldSetItems().map((x,i)=>`<button type="button" class="wd-pick" data-a="wopen" data-n="${i}" aria-label="Open card: ${esc(x.w)}${x.say?', Things I can say':''}"${i===at?' aria-current="true"':''}>${worldMini(x)}<span>${esc(x.w)}</span>${worldSayLabel(x)}</button>`).join('')}</div>`;
 }
 function worldDoneHtml(k){
  const open=worldFindOpen(k,U.world);
@@ -318,7 +324,7 @@ function worldLookHtml(){
  }
  const i=worldCardIndex(),n=worldSetItems().length;
  return `<p class="note" style="text-align:center">Set ${worldSetIndex(U.world)+1}. Card ${i+1} of ${n}.</p>
-  <div class="wd-card" data-a="wcard">${worldArt(x)}<div class="wd-word${WW.hi?' hl':''}" id="wdWord">${esc(x.w)}</div>
+  <div class="wd-card" data-a="wcard">${worldSayLabel(x)}${worldArt(x)}<div class="wd-word${WW.hi?' hl':''}" id="wdWord">${esc(x.w)}</div>
   <p class="wd-sent${WW.shown?'':' wd-wait'}" id="wdSent">${x.s?worldSentenceHtml(x):''}</p></div>
   <div class="row wd-btns${WW.ready?'':' wd-wait'}" id="wdBtns"><button type="button" class="big" data-a="wback"${i?'':' disabled'}>◀ Back</button><button type="button" class="big spk" id="wdAgain" data-a="wagain">${WW.played?'🔊 Again':'🔊 Hear it'}</button><button type="button" class="big go" data-a="wnext">Next ▶</button></div>`;
 }
@@ -338,7 +344,7 @@ function worldFindHtml(){
 /* data-n is the place on the whole page, which is what worldTile reads */
 function worldGridHtml(){
  let n=0;
- return `<p class="note">Tap a picture to hear it.</p>${worldSets(U.world).map((s,i)=>`<h3>Set ${i+1}</h3><div class="wd-grid">${s.map(x=>`<button type="button" class="wd-tile" data-a="wtile" data-n="${n++}">${worldArt(x)}<span class="wd-name">${esc(x.w)}</span></button>`).join('')}</div>`).join('')}`;
+ return `<p class="note">Tap a picture to hear it.</p>${worldSets(U.world).map((s,i)=>`<h3>Set ${i+1}</h3><div class="wd-grid">${s.map(x=>`<button type="button" class="wd-tile" data-a="wtile" data-n="${n++}">${worldArt(x)}<span class="wd-name">${esc(x.w)}</span>${worldSayLabel(x)}</button>`).join('')}</div>`).join('')}`;
 }
 function rWorld(){
  const k=kid(),p=worldPage(U.world),open=worldFindOpen(k,p.id);
@@ -416,6 +422,9 @@ const worldNoCalls=()=>Object.fromEntries(WORLD_CALL_FIELDS.map(f=>[f.key,'']));
 function normCallNames(k){
  const n=normObj(k.ptNames);
  k.ptNames=Object.fromEntries(WORLD_CALL_FIELDS.map(f=>[f.key,worldCleanCall(n[f.key])]));
+ // sayHidden: page -> 1 where the parent hid "Things I can say" for this child (shown unless listed)
+ const h=normObj(k.sayHidden);
+ k.sayHidden=Object.fromEntries(WORLD_PAGES.filter(p=>p.say.length&&h[p.id]).map(p=>[p.id,1]));
 }
 /* The name of this child's added item whose sentence says who it is; one made only for this child wins */
 function worldOwnCall(page,says,k){
@@ -443,8 +452,15 @@ function worldCallsHtml(){
  return `<div class="panel"><h3>Names</h3>
  <p class="note">Type a name to use it in My world sentences. Leave a box empty to use the name from your added items, or else the plain word. Typed names are saved on this device and are part of the backup file.</p>
  ${SAVE_LOCK?'<p class="warn-note" role="alert">Names cannot be saved until the save problem is resolved.</p>':''}
- ${P.kids.map((k,i)=>`<h4><span aria-hidden="true">${esc(k.av)}</span> ${esc(k.name)}</h4>${WORLD_CALL_FIELDS.map(f=>`<p><label for="wcall-${i}-${f.key}"><b>${esc(f.label)}</b></label><br><input class="nm" id="wcall-${i}-${f.key}" data-wcall="${f.key}" data-i="${i}" maxlength="${WORLD_CALL_MAX}" autocomplete="off" value="${esc((k.ptNames&&k.ptNames[f.key])||'')}" aria-describedby="wcallu-${i}-${f.key}"><br><span class="note" id="wcallu-${i}-${f.key}">${esc(worldUsedText(f,k))}</span></p>`).join('')}`).join('')}</div>`;
+ ${P.kids.map((k,i)=>`<h4><span aria-hidden="true">${esc(k.av)}</span> ${esc(k.name)}</h4>${WORLD_CALL_FIELDS.map(f=>`<p><label for="wcall-${i}-${f.key}"><b>${esc(f.label)}</b></label><br><input class="nm" id="wcall-${i}-${f.key}" data-wcall="${f.key}" data-i="${i}" maxlength="${WORLD_CALL_MAX}" autocomplete="off" value="${esc((k.ptNames&&k.ptNames[f.key])||'')}" aria-describedby="wcallu-${i}-${f.key}"><br><span class="note" id="wcallu-${i}-${f.key}">${esc(worldUsedText(f,k))}</span></p>`).join('')}<fieldset class="wd-shows"><legend>Show Things I can say for ${esc(k.name)}</legend>${WORLD_PAGES.filter(p=>p.say.length).map(p=>`<label><input type="checkbox" data-wsay="${p.id}" data-i="${i}" ${k.sayHidden&&k.sayHidden[p.id]?'':'checked'}> ${p.name}</label>`).join('')}</fieldset>`).join('')}</div>`;
 }
+document.addEventListener('change',e=>{
+ const t=e.target,page=t&&t.dataset&&t.dataset.wsay,k=page&&P.kids[+t.dataset.i];
+ if(!k||!U.parentUnlocked)return;
+ k.sayHidden=Object.assign({},k.sayHidden);
+ if(t.checked)delete k.sayHidden[page];else k.sayHidden[page]=1;
+ save();
+});
 /* Saved as it is typed, without redrawing the page, so the cursor stays in the box */
 document.addEventListener('input',e=>{
  const t=e.target,key=t&&t.dataset&&t.dataset.wcall,f=key&&WORLD_CALL_FIELDS.find(x=>x.key===key);
