@@ -400,6 +400,65 @@ function worldClick(a,d){
  return true;
 }
 
+/* ---- Names: what a parent typed for this child (Parent area), else an item in My world on this device, else a plain word.
+   Looked up only when a sentence is shown or spoken. Only the typed names are saved, in the child's ptNames
+   (the field keeps its first name, so older saves and backups still read). ---- */
+const WORLD_CALL_MAX=30;
+/* says: the sentence of a My world item on that page that tells who it is (not "my teacher's room") */
+const WORLD_CALL_FIELDS=[
+ {key:'teacher',label:'Teacher',dflt:'teacher',page:'school',says:/\bmy\s+(class\s+)?teacher\b(?!['’])/i},
+ {key:'musicTeacher',label:'Music teacher',dflt:'teacher',page:'activities',says:/\b(music|piano)\s+teacher\b(?!['’])/i},
+ {key:'mom',label:'What they call Mom',dflt:'Mom',page:'family',says:/\bmy (mom|mommy|mum|mother)\b(?!['’])/i},
+ {key:'dad',label:'What they call Dad',dflt:'Dad',page:'family',says:/\bmy (dad|daddy|father)\b(?!['’])/i}
+];
+const worldCleanCall=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,WORLD_CALL_MAX).trim():'';
+const worldNoCalls=()=>Object.fromEntries(WORLD_CALL_FIELDS.map(f=>[f.key,'']));
+function normCallNames(k){
+ const n=normObj(k.ptNames);
+ k.ptNames=Object.fromEntries(WORLD_CALL_FIELDS.map(f=>[f.key,worldCleanCall(n[f.key])]));
+}
+/* The name of this child's added item whose sentence says who it is; one made only for this child wins */
+function worldOwnCall(page,says,k){
+ const me=(k&&k.wid)||'';
+ const l=WPH.filter(p=>p.page===page&&!p.w&&(!p.only||p.only===me)&&says.test(p.sentence)).sort(worldByOrder);
+ const it=l.find(p=>p.only)||l[0];
+ return it?it.name:'';
+}
+/* The name in use for one field and one child, and where it came from */
+function worldCall(f,k){
+ const typed=worldCleanCall(k.ptNames&&k.ptNames[f.key]);
+ if(typed)return {value:typed,from:'typed here'};
+ const item=worldOwnCall(f.page,f.says,k);
+ return item?{value:item,from:`from My world: ${item}`}:{value:f.dflt,from:'default'};
+}
+/* Fills {childName}, {teacher}, {musicTeacher}, {mom} and {dad} for one child, only for showing or speaking */
+function worldFill(text,k){
+ const names=Object.assign({childName:k.name},Object.fromEntries(WORLD_CALL_FIELDS.map(f=>[f.key,worldCall(f,k).value])));
+ return text.replace(/\{(childName|teacher|musicTeacher|mom|dad)\}/g,(m,key,at)=>at?names[key]:names[key].charAt(0).toUpperCase()+names[key].slice(1));
+}
+
+/* ---- Parent area -> My world photos -> Names, for each child ---- */
+const worldUsedText=(f,k)=>{const n=worldCall(f,k);return `Used now: ${n.value} (${n.from})`;};
+function worldCallsHtml(){
+ return `<div class="panel"><h3>Names</h3>
+ <p class="note">Type a name to use it in My world sentences. Leave a box empty to use the name from your added items, or else the plain word. Typed names are saved on this device and are part of the backup file.</p>
+ ${SAVE_LOCK?'<p class="warn-note" role="alert">Names cannot be saved until the save problem is resolved.</p>':''}
+ ${P.kids.map((k,i)=>`<h4><span aria-hidden="true">${esc(k.av)}</span> ${esc(k.name)}</h4>${WORLD_CALL_FIELDS.map(f=>`<p><label for="wcall-${i}-${f.key}"><b>${esc(f.label)}</b></label><br><input class="nm" id="wcall-${i}-${f.key}" data-wcall="${f.key}" data-i="${i}" maxlength="${WORLD_CALL_MAX}" autocomplete="off" value="${esc((k.ptNames&&k.ptNames[f.key])||'')}" aria-describedby="wcallu-${i}-${f.key}"><br><span class="note" id="wcallu-${i}-${f.key}">${esc(worldUsedText(f,k))}</span></p>`).join('')}`).join('')}</div>`;
+}
+/* Saved as it is typed, without redrawing the page, so the cursor stays in the box */
+document.addEventListener('input',e=>{
+ const t=e.target,key=t&&t.dataset&&t.dataset.wcall,f=key&&WORLD_CALL_FIELDS.find(x=>x.key===key);
+ if(!f||!U.parentUnlocked)return;
+ const i=+t.dataset.i,k=P.kids[i];
+ if(!k)return;
+ k.ptNames=Object.assign(worldNoCalls(),k.ptNames,{[key]:worldCleanCall(t.value)});
+ save();
+ // Untouched "Edit all as text" follows the names
+ if(WTXT&&WTXT.text===WTXT.gen){worldTextFill();const box=$('#wpText');if(box)box.value=WTXT.text;}
+ const used=$(`#wcallu-${i}-${key}`);
+ if(used)used.textContent=worldUsedText(f,k);
+});
+
 /* ---- Parent photos: stored in IndexedDB on this device only ----
    A record is either a photo for a built-in word (w is the word) or a new item (w is '', with a name).
    A new item may have no photo (data is ''), and may have an emoji (e) and a parent's note.
@@ -575,7 +634,7 @@ function worldOrphansHtml(){
 
 /* ---- "My world details": a JSON file the parent keeps on their own device ----
    Version 2 (written by Export and by Edit all as text): items under "shared" are for every child; under
-   "children", each child's name holds that child's items and names for Pretend play. Version 1 (one list of items,
+   "children", each child's name holds that child's items and names. Version 1 (one list of items,
    each with a "for") is still read, and can still be exported for older copies of the app. No photos. */
 const WORLD_DETAILS_TYPE='read-together-my-world';
 const WORLD_DETAILS_MAX=500,WORLD_DETAILS_CHARS=1000000;
@@ -624,7 +683,7 @@ function worldDetailsV1(){
 function worldDetails(){
  const shared=worldNoPages(),children={};
  let left=0,count=0;
- for(const k of P.kids)children[worldChildKey(k)]=Object.assign({names:Object.fromEntries(PT_NAME_FIELDS.map(f=>[f.key,(k.ptNames&&k.ptNames[f.key])||'']))},worldNoPages());
+ for(const k of P.kids)children[worldChildKey(k)]=Object.assign({names:Object.fromEntries(WORLD_CALL_FIELDS.map(f=>[f.key,(k.ptNames&&k.ptNames[f.key])||'']))},worldNoPages());
  for(const page of WORLD_PAGES){
   for(const p of worldExtras(page.id)){
    const c=p.only&&P.kids.find(k=>k.wid===p.only);
@@ -632,7 +691,7 @@ function worldDetails(){
    (c?children[worldChildKey(c)]:shared)[page.id].push(worldDetailItem2(p));count++;
   }
  }
- const names=P.kids.some(k=>PT_NAME_FIELDS.some(f=>k.ptNames&&k.ptNames[f.key]));
+ const names=P.kids.some(k=>WORLD_CALL_FIELDS.some(f=>k.ptNames&&k.ptNames[f.key]));
  return {file:{type:WORLD_DETAILS_TYPE,version:2,shared,children},left,count,names};
 }
 function worldDetailsMsg(text){
@@ -724,11 +783,11 @@ function worldParseV2(j,fail){
   if(!worldIsObj(c.names)){bad.push(`${where}, names: must be in { }.`);continue;}
   const set={};
   for(const [f,v] of Object.entries(c.names)){
-   const field=PT_NAME_FIELDS.find(x=>x.key===f);
-   if(!field){bad.push(`${where}, names: "${f}" is not a name. Use ${PT_NAME_FIELDS.map(x=>x.key).join(', ')}.`);continue;}
-   if(typeof v!=='string'||v.replace(/\s+/g,' ').trim().length>PT_NAME_MAX){bad.push(`${where}, names, ${f}: must be text of up to ${PT_NAME_MAX} characters.`);continue;}
+   const field=WORLD_CALL_FIELDS.find(x=>x.key===f);
+   if(!field){bad.push(`${where}, names: "${f}" is not a name. Use ${WORLD_CALL_FIELDS.map(x=>x.key).join(', ')}.`);continue;}
+   if(typeof v!=='string'||v.replace(/\s+/g,' ').trim().length>WORLD_CALL_MAX){bad.push(`${where}, names, ${f}: must be text of up to ${WORLD_CALL_MAX} characters.`);continue;}
    // An empty name leaves the one on this device as it is
-   if(ptCleanName(v))set[f]=ptCleanName(v);
+   if(worldCleanCall(v))set[f]=worldCleanCall(v);
   }
   if(Object.keys(set).length)names.push({who,names:set});
  }
@@ -839,7 +898,7 @@ function worldNamesPlan(names,choices){
  }
  const kids=[...per].sort((a,b)=>a[0]-b[0]).map(([i,set])=>{
   const k=P.kids[i];
-  const rows=PT_NAME_FIELDS.filter(f=>set[f.key]!==undefined).map(f=>({f,from:(k.ptNames&&k.ptNames[f.key])||'',to:set[f.key]}));
+  const rows=WORLD_CALL_FIELDS.filter(f=>set[f.key]!==undefined).map(f=>({f,from:(k.ptNames&&k.ptNames[f.key])||'',to:set[f.key]}));
   return {k,i,rows,change:rows.filter(r=>r.from!==r.to)};
  });
  return {kids,wait};
@@ -862,8 +921,8 @@ function worldPlanHtml(){
    return list?`<p style="margin:6px 0 0">${p.icon} ${p.name}</p><ul>${list}</ul>`:'';
   }).join('');
   const nk=to!==''&&to!=='all'&&np.kids.find(n=>n.i===+to);
-  const names=nk?`<p style="margin:6px 0 0">Names for Pretend play</p><ul>${nk.rows.map(r=>`<li>${esc(r.f.label)}: ${r.from===r.to?`<b>${esc(r.to)}</b> · <i>already set</i>`:`${r.from?`“${esc(r.from)}” → `:''}<b>${esc(r.to)}</b> · <i>${r.from?'will change':'new'}</i>`}</li>`).join('')}</ul>`:'';
-  const waiting=to===''&&np.wait.length?`<p style="margin:6px 0 0">Names for Pretend play for ${np.wait.map(n=>`“${esc(n.who)}”`).join(', ')}</p>`:'';
+  const names=nk?`<p style="margin:6px 0 0">Names</p><ul>${nk.rows.map(r=>`<li>${esc(r.f.label)}: ${r.from===r.to?`<b>${esc(r.to)}</b> · <i>already set</i>`:`${r.from?`“${esc(r.from)}” → `:''}<b>${esc(r.to)}</b> · <i>${r.from?'will change':'new'}</i>`}</li>`).join('')}</ul>`:'';
+  const waiting=to===''&&np.wait.length?`<p style="margin:6px 0 0">Names for ${np.wait.map(n=>`“${esc(n.who)}”`).join(', ')}</p>`:'';
   return pages||names||waiting?`<div class="wdi-group"><p style="margin:10px 0 0"><b>${esc(title)}</b></p>${pages}${names}${waiting}</div>`:'';
  }).join('');
  const nNames=np.kids.reduce((n,k)=>n+k.change.length,0);
@@ -898,7 +957,7 @@ function worldApplyNames(np){
  let n=0;
  for(const {k,change} of np.kids){
   if(!change.length)continue;
-  k.ptNames=Object.assign(ptNoNames(),k.ptNames);
+  k.ptNames=Object.assign(worldNoCalls(),k.ptNames);
   for(const r of change){k.ptNames[r.f.key]=r.to;n++;}
  }
  if(n)save();
@@ -927,7 +986,7 @@ async function worldApplyImport(){
  }
  const names=worldApplyNames(np);
  U.wdi='';
- U.wdiMsg=`Added ${added}, updated ${updated}.${dropped?` ${dropped} old shared cop${dropped===1?'y':'ies'} removed.`:''}${names?` ${names} name${names===1?'':'s'} for Pretend play set.`:''}${plan.over.length?` ${plan.over.length} over the limit were not added.`:''}${failed?` ${failed} could not be stored.`:''}`;
+ U.wdiMsg=`Added ${added}, updated ${updated}.${dropped?` ${dropped} old shared cop${dropped===1?'y':'ies'} removed.`:''}${names?` ${names} name${names===1?'':'s'} set.`:''}${plan.over.length?` ${plan.over.length} over the limit were not added.`:''}${failed?` ${failed} could not be stored.`:''}`;
  worldChanged();
  toast(U.wdiMsg,!!failed);
 }
@@ -1183,7 +1242,7 @@ function worldTextPlanHtml(plan){
   part('Changed',plan.change.map(c=>`${esc(worldItemLabel(c.old))}: ${c.fields.map(([f,a,b])=>`${f} “${esc(a)}” → “${esc(b)}”`).join('; ')}`))+
   part('Removed',plan.remove.map(p=>esc(worldItemLabel(p))))+
   part('Order changed',plan.order.map(id=>esc(worldPage(id).name)))+
-  part('Names for Pretend play',[].concat(...plan.names.map(n=>n.change.map(c=>`${esc(n.k.name)}, ${esc(c.f.label)}: ${c.from?`“${esc(c.from)}” → `:''}“${esc(c.to)}”`))))+
+  part('Names',[].concat(...plan.names.map(n=>n.change.map(c=>`${esc(n.k.name)}, ${esc(c.f.label)}: ${c.from?`“${esc(c.from)}” → `:''}“${esc(c.to)}”`))))+
   part('Unchanged',plan.same.map(p=>esc(worldItemLabel(p))));
 }
 /* What the preview showed, to notice if anything moved since */
@@ -1245,7 +1304,7 @@ async function worldTextApply(plan){
   const list=worldExtras(page.id);
   if(list.some(p=>p.order!==undefined)&&!await worldNumber(list))failed++;
  }
- const msg=`Saved: ${plan.add.length} added, ${plan.change.length} changed, ${plan.remove.length} removed.${names?` ${names} name${names===1?'':'s'} for Pretend play set.`:''}${failed?` ${failed} could not be stored.`:''}`;
+ const msg=`Saved: ${plan.add.length} added, ${plan.change.length} changed, ${plan.remove.length} removed.${names?` ${names} name${names===1?'':'s'} set.`:''}${failed?` ${failed} could not be stored.`:''}`;
  U.wdiMsg=msg;
  worldChanged();
  toast(msg,!!failed);
@@ -1269,7 +1328,7 @@ function worldListHtml(){
 }
 function worldTextHtml(){
  if(!WTXT)return '<button type="button" data-a="wptext">✏️ Edit all as text</button>';
- return `<p><label for="wpText">All added items, and each child's names for Pretend play, as text. Change, add or delete entries, then Check.</label><br><textarea id="wpText" class="wp-text" spellcheck="false" autocapitalize="off" autocorrect="off">${esc(WTXT.text)}</textarea></p>
+ return `<p><label for="wpText">All added items, and each child's names, as text. Change, add or delete entries, then Check.</label><br><textarea id="wpText" class="wp-text" spellcheck="false" autocapitalize="off" autocorrect="off">${esc(WTXT.text)}</textarea></p>
   ${WTXT.hidden?`<p class="note">${WTXT.hidden} item(s) made for a removed child are not in this text and stay as they are.</p>`:''}
   <div class="row" style="justify-content:flex-start"><button type="button" data-a="wptextclose">Close</button><button type="button" data-a="wptextcheck">Check</button><button type="button" class="go" data-a="wptextsave">Save changes</button></div>
   <p class="note" id="wpTextMsg" role="status">${esc(WTXT.msg)}</p>
@@ -1302,7 +1361,7 @@ function worldDetailsHtml(){
 /* The Parent area tab */
 function worldPhotosHtml(){
  const head='<h2>My world photos</h2>';
- if(typeof indexedDB==='undefined')return head+'<div class="panel"><p class="note"><b>Not available in this browser.</b></p></div>';
+ if(typeof indexedDB==='undefined')return head+'<div class="panel"><p class="note"><b>Photos are not available in this browser.</b></p></div>'+worldCallsHtml();
  const page=worldPage(U.wpPage),only=U.wpOnly?(kid().wid||'-'):'';
  const thumb=p=>`<span class="wp-has">${p.data?`<img class="wp-thumb" src="${p.data}" alt="">`:`<span aria-hidden="true">${esc(p.e||'🖼️')}</span>`} ${esc(worldScopeLabel(p.only))} <button type="button" class="danger" data-a="wpdel" data-id="${p.id}" aria-label="Delete photo of ${esc(p.w)}, ${esc(worldScopeLabel(p.only))}">Delete</button></span>`;
  const file=(attr,label,name)=>`<label class="file-btn">${label}<input type="file" accept="image/*" ${attr} aria-label="${esc(label)} of ${esc(name)}"></label>`;
@@ -1313,6 +1372,7 @@ function worldPhotosHtml(){
   ${worldTextHtml()}
   <div id="wpList">${worldListHtml()}</div></div>
  ${worldOrphansHtml()}
+ ${worldCallsHtml()}
  <div class="chips" role="group" aria-label="Page">${WORLD_PAGES.map(p=>`<button type="button" class="chip ${p.id===page.id?'on':''}" data-a="wppage" data-v="${p.id}" aria-pressed="${p.id===page.id}">${p.icon} ${p.name}</button>`).join('')}</div>
  <p><label><input type="checkbox" id="wpOnly" ${U.wpOnly?'checked':''} style="width:28px;height:28px;vertical-align:middle"> New photos are only for ${esc(kid().name)}</label></p>
  <div class="panel"><h3>Words on ${page.name}</h3>${page.words.map(x=>{

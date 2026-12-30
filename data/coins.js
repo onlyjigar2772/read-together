@@ -13,8 +13,6 @@ const COIN_RULES={
  mathRound:{coins:1,why:'You solved it.',label:'Finish a maths round'},
  soundItem:{coins:1,why:'You practised a sound.',label:'Practise a letter sound: Got it or I said it (every time)',repeat:true},
  sightItem:{coins:1,why:'You read a sight word.',label:'Read a sight word: I can read it (every time)',repeat:true},
- pretendLine:{coins:1,why:'You said your line.',label:'Say a Pretend play line: I can read it (every time)',repeat:true},
- pretendAct:{coins:1,why:'You chose a good reply.',label:'Choose the right answer in Act it out or Who is it? (every time)',repeat:true},
  trickyItem:{coins:1,why:'You read a word.',label:'Know a Tricky or Common word: I know it (every time)',repeat:true},
  worldCard:{coins:1,why:'You finished a card.',label:'Finish a My world card: hear it, then Next (every time)',repeat:true},
  worldFind:{coins:1,why:'You found it.',label:'Find the right picture in My world (every time)',repeat:true}
