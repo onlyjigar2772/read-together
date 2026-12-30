@@ -393,6 +393,7 @@ function worldClick(a,d){
  case 'wdiread':worldOpenImport(($('#wdiText')&&$('#wdiText').value)||'');break;
  case 'wdiadd':worldApplyImport();break;
  case 'wdiexport':worldExportDetails();break;
+ case 'wdiexport1':worldExportDetails(true);break;
  case 'wporph':{const sel=$('#wpOrph'+d.n);if(!sel||!sel.value){toast('Choose who these items are for first.',true);break;}worldGiveOrphans(d.v,sel.value);break;}
  default:return false;
  }
@@ -573,19 +574,26 @@ function worldOrphansHtml(){
 }
 
 /* ---- "My world details": a JSON file the parent keeps on their own device ----
-   Export writes the same format that import reads, without photos. */
+   Version 2 (written by Export and by Edit all as text): items under "shared" are for every child; under
+   "children", each child's name holds that child's items and names for Pretend play. Version 1 (one list of items,
+   each with a "for") is still read, and can still be exported for older copies of the app. No photos. */
 const WORLD_DETAILS_TYPE='read-together-my-world';
 const WORLD_DETAILS_MAX=500,WORLD_DETAILS_CHARS=1000000;
 let WIMP=null; // the import being previewed
 const worldKey=s=>s.trim().toLowerCase();
 const worldDefaultSentence=w=>`This is ${w}.`;
+/* A child's key in a version 2 file: the name, made different when two children share one */
+function worldChildKey(k){
+ const same=P.kids.filter(c=>kidKey(c.name)===kidKey(k.name));
+ return same.length>1?`${k.name} (${same.indexOf(k)+1})`:k.name;
+}
 /* The "for" text of an item. '' when it cannot be written without widening who sees it. */
 function worldForName(only){
  if(!only)return 'all';
  const c=P.kids.find(k=>k.wid===only);
  return c&&worldKey(c.name)!=='all'?c.name:'';
 }
-/* One added item as the details file writes it */
+/* One added item as a version 1 file writes it */
 function worldDetailItem(p,who){
  const o={id:p.id,page:p.page,word:p.name,sentence:p.sentence||worldDefaultSentence(p.name)};
  if(p.e)o.emoji=p.e;
@@ -593,7 +601,16 @@ function worldDetailItem(p,who){
  if(p.note)o.note=p.note;
  return o;
 }
-function worldDetails(){
+/* One added item as a version 2 file writes it: the page and the child are where it sits */
+function worldDetailItem2(p){
+ const o={id:p.id,word:p.name,sentence:p.sentence||worldDefaultSentence(p.name)};
+ if(p.e)o.emoji=p.e;
+ if(p.note)o.note=p.note;
+ return o;
+}
+const worldNoPages=()=>Object.fromEntries(WORLD_PAGES.map(p=>[p.id,[]]));
+/* {file, left: items left out (made for a child who is not here), count: items written} */
+function worldDetailsV1(){
  const items=[];
  let left=0;
  for(const page of WORLD_PAGES){
@@ -602,19 +619,33 @@ function worldDetails(){
    if(who)items.push(worldDetailItem(p,who));else left++;
   }
  }
- return {file:{type:WORLD_DETAILS_TYPE,version:1,items},left};
+ return {file:{type:WORLD_DETAILS_TYPE,version:1,items},left,count:items.length};
+}
+function worldDetails(){
+ const shared=worldNoPages(),children={};
+ let left=0,count=0;
+ for(const k of P.kids)children[worldChildKey(k)]=Object.assign({names:Object.fromEntries(PT_NAME_FIELDS.map(f=>[f.key,(k.ptNames&&k.ptNames[f.key])||'']))},worldNoPages());
+ for(const page of WORLD_PAGES){
+  for(const p of worldExtras(page.id)){
+   const c=p.only&&P.kids.find(k=>k.wid===p.only);
+   if(p.only&&!c){left++;continue;}
+   (c?children[worldChildKey(c)]:shared)[page.id].push(worldDetailItem2(p));count++;
+  }
+ }
+ const names=P.kids.some(k=>PT_NAME_FIELDS.some(f=>k.ptNames&&k.ptNames[f.key]));
+ return {file:{type:WORLD_DETAILS_TYPE,version:2,shared,children},left,count,names};
 }
 function worldDetailsMsg(text){
  U.wdiMsg=text;
  const m=$('#wdiMsg');if(m)m.textContent=text;
 }
-function worldExportDetails(){
- const {file,left}=worldDetails();
+function worldExportDetails(v1){
+ const {file,left,count,names}=v1?worldDetailsV1():worldDetails();
  const note=left?` ${left} left out: made for a child who is no longer here.`:'';
- if(!file.items.length){worldDetailsMsg('There are no added items to export yet.'+note);return;}
- const name=`my-world-details-${todayStr()}.json`;
+ if(!count&&!names){worldDetailsMsg('There are no added items to export yet.'+note);return;}
+ const name=`my-world-details-${todayStr()}${v1?'-v1':''}.json`;
  downloadText(name,JSON.stringify(file,null,2));
- worldDetailsMsg(`Downloaded ${name} with ${file.items.length} item(s).${note} Keep it on your own device.`);
+ worldDetailsMsg(`Downloaded ${name} (version ${file.version}) with ${count} item(s).${note} Keep it on your own device.`);
 }
 /* One entry of the file: {item} or {err} */
 function worldParseItem(raw){
@@ -661,7 +692,49 @@ function worldJsonErrorLine(s){
  };
  try{value(0);space();if(i<s.length)fail();return 0;}catch(at){return s.slice(0,at).split('\n').length;}
 }
-/* opts.empty: a list with no items is allowed (the text editor, where every item was removed) */
+const worldIsObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+/* Version 2: {shared:{page:[items]}, children:{name:{names:{...}, page:[items]}}} -> the same items as version 1
+   (each with the child's name as its "for"), plus names: [{who, names:{key:value}}] */
+function worldParseV2(j,fail){
+ if(j.shared!==undefined&&!worldIsObj(j.shared))return fail('"shared" must hold the pages, like "shared": { "school": [ ... ] }.');
+ if(j.children!==undefined&&!worldIsObj(j.children))return fail('"children" must hold each child\'s name, like "children": { "Name": { ... } }.');
+ const items=[],bad=[],names=[],pageIds=WORLD_PAGES.map(p=>p.id).join(', ');
+ const pages=(obj,where,who)=>{
+  for(const [key,list] of Object.entries(obj)){
+   if(key==='names')continue;
+   const page=WORLD_PAGES.find(p=>p.id===key);
+   if(!page){bad.push(`${where}: "${key}" is not a page. Use ${pageIds}${who==='all'?'':', or names'}.`);continue;}
+   if(!Array.isArray(list)){bad.push(`${where}, ${page.name}: must be a list in [ ].`);continue;}
+   list.forEach((raw,i)=>{
+    const r=worldParseItem(Object.assign({},normObj(raw),{page:page.id,for:who}));
+    if(r.err)bad.push(`${where}, ${page.name}, item ${i+1}: ${r.err}.`);else items.push(r.item);
+   });
+  }
+ };
+ if(j.shared){
+  if(j.shared.names!==undefined)bad.push('shared: names go under a child, in "children".');
+  pages(j.shared,'shared','all');
+ }
+ for(const [key,c] of Object.entries(j.children||{})){
+  const who=key.replace(/\s+/g,' ').trim(),where=`children "${key}"`;
+  if(!who){bad.push('children: a child\'s name is empty.');continue;}
+  if(!worldIsObj(c)){bad.push(`${where}: must hold that child's pages in { }.`);continue;}
+  pages(c,where,who);
+  if(c.names===undefined)continue;
+  if(!worldIsObj(c.names)){bad.push(`${where}, names: must be in { }.`);continue;}
+  const set={};
+  for(const [f,v] of Object.entries(c.names)){
+   const field=PT_NAME_FIELDS.find(x=>x.key===f);
+   if(!field){bad.push(`${where}, names: "${f}" is not a name. Use ${PT_NAME_FIELDS.map(x=>x.key).join(', ')}.`);continue;}
+   if(typeof v!=='string'||v.replace(/\s+/g,' ').trim().length>PT_NAME_MAX){bad.push(`${where}, names, ${f}: must be text of up to ${PT_NAME_MAX} characters.`);continue;}
+   // An empty name leaves the one on this device as it is
+   if(ptCleanName(v))set[f]=ptCleanName(v);
+  }
+  if(Object.keys(set).length)names.push({who,names:set});
+ }
+ return {items,bad,names};
+}
+/* opts.empty: a file with no items is allowed (the text editor, where every item was removed) */
 function worldParseDetails(raw,opts){
  const fail=err=>({ok:false,err});
  const s=worldStraightQuotes(raw);
@@ -673,19 +746,29 @@ function worldParseDetails(raw,opts){
   return fail(`That could not be read as JSON.${line?` Look at line ${line}, or just above it.`:''} Check for a missing comma or quote.`);
  }
  if(!j||typeof j!=='object'||j.type!==WORLD_DETAILS_TYPE)return fail('That is not a My world details file.');
- if(j.version!==1)return fail('This app reads version 1 of My world details only.');
+ if(j.version===2){
+  const r=worldParseV2(j,fail);
+  if(r.ok===false)return r;
+  if(!r.items.length&&!r.names.length&&!r.bad.length&&!(opts&&opts.empty))return fail('There are no items or names in that file.');
+  if(r.items.length>WORLD_DETAILS_MAX)return fail(`That file has more than ${WORLD_DETAILS_MAX} items.`);
+  return {ok:true,version:2,items:r.items,bad:r.bad,names:r.names};
+ }
+ if(j.version!==1)return fail('This app reads version 1 and version 2 of My world details only.');
  if(!Array.isArray(j.items)||(!j.items.length&&!(opts&&opts.empty)))return fail('There are no items in that file.');
  if(j.items.length>WORLD_DETAILS_MAX)return fail(`That file has more than ${WORLD_DETAILS_MAX} items.`);
  const items=[],bad=[];
  j.items.forEach((x,i)=>{const r=worldParseItem(x);if(r.err)bad.push(`Item ${i+1}: ${r.err}.`);else items.push(r.item);});
- return {ok:true,items,bad};
+ return {ok:true,version:1,items,bad,names:[]};
 }
 /* 'all', the position of a child, or '' when the parent still has to choose */
 function worldTarget(who,choices){
  const key=worldKey(who);
  if(key==='all')return 'all';
  const found=P.kids.map((k,i)=>[k,String(i)]).filter(([k])=>worldKey(k.name)===key);
- return found.length===1?found[0][1]:choices.get(key)||'';
+ if(found.length===1)return found[0][1];
+ // Two children with one name are written as "Name (1)" and "Name (2)"
+ const keyed=P.kids.map((k,i)=>[k,String(i)]).filter(([k])=>worldKey(worldChildKey(k))===key);
+ return keyed.length===1?keyed[0][1]:choices.get(key)||'';
 }
 /* Like worldTarget, but an item whose "for" has not changed keeps its child, even if two share a name */
 function worldResolve(x,old,choices){
@@ -742,19 +825,49 @@ function worldPlan(items,choices){
  }
  return {add,update,over,wait,drop};
 }
+/* What the names in a version 2 file would change: [{k, i, rows:[{f, from, to}]}], and the names still waiting for a child.
+   "all" (chosen for a name that matches no child) gives the names to every child. */
+function worldNamesPlan(names,choices){
+ const per=new Map(),wait=[];
+ for(const n of names){
+  const to=worldTarget(n.who,choices);
+  if(!to){wait.push(n);continue;}
+  for(const i of to==='all'?P.kids.map((_,i)=>i):[+to]){
+   const set=per.get(i)||{};
+   per.set(i,Object.assign(set,n.names));
+  }
+ }
+ const kids=[...per].sort((a,b)=>a[0]-b[0]).map(([i,set])=>{
+  const k=P.kids[i];
+  const rows=PT_NAME_FIELDS.filter(f=>set[f.key]!==undefined).map(f=>({f,from:(k.ptNames&&k.ptNames[f.key])||'',to:set[f.key]}));
+  return {k,i,rows,change:rows.filter(r=>r.from!==r.to)};
+ });
+ return {kids,wait};
+}
 const worldNewSentence=(x,old,byId)=>x.sentence||(old&&old.sentence)||worldDefaultSentence(old&&!byId?old.name:x.word);
+/* Who an item will be for, for the preview */
+const worldToLabel=to=>to===''?'child not chosen yet':to==='all'?'both children':`only ${P.kids[+to].name}`;
 function worldPlanHtml(){
- const plan=worldPlan(WIMP.items,WIMP.choices);
- const who=to=>to===''?'child not chosen yet':to==='all'?'all children':`only ${P.kids[+to].name}`;
+ const plan=worldPlan(WIMP.items,WIMP.choices),np=worldNamesPlan(WIMP.names,WIMP.choices);
  const onlyOf=to=>to==='all'?'':P.kids[+to].wid||'new';
  const was=r=>r.scope==='orphan'?'a child who is not on this device':r.scope==='narrow'?'both children':r.byId&&(r.old.only||'')!==onlyOf(r.to)?(r.old.only?worldScopeLabel(r.old.only).replace(/^Only /,'only '):'both children'):'';
- const row=(r,state)=>`<li><span aria-hidden="true">${esc(r.x.e||(r.old&&r.old.e)||'🖼️')}</span> <b>${esc(r.x.word)}</b> · ${esc(worldNewSentence(r.x,r.old,r.byId))} · For ${esc(who(r.to))} · <i>${state}${was(r)?`: it was for ${esc(was(r))}`:''}</i></li>`;
- const rows=[[plan.add,'new'],[plan.update,'already there, will update'],[plan.drop,'a copy from an earlier import, will be removed: the file has this word only for a child'],[plan.over,`over the limit of ${WORLD_EXTRA_MAX} on this page, will not be added`],[plan.wait,'choose who this is for']];
- const pages=WORLD_PAGES.map(p=>{
-  const list=rows.map(([l,state])=>l.filter(r=>r.x.page===p.id).map(r=>row(r,state)).join('')).join('');
-  return list?`<p style="margin:10px 0 0"><b>${p.name}</b></p><ul>${list}</ul>`:'';
+ const state=(r,base)=>was(r)?`${base}: it was for ${esc(was(r))}`:base;
+ const row=(r,label)=>`<li><span aria-hidden="true">${esc(r.x.e||(r.old&&r.old.e)||'🖼️')}</span> <b>${esc(r.x.word)}</b> · ${esc(worldNewSentence(r.x,r.old,r.byId))} · <i>${label}</i></li>`;
+ const rows=[[plan.add,()=>'new'],[plan.update,r=>state(r,'already there, will update')],[plan.drop,r=>`a copy from an earlier import, will be removed: the file has it only for ${esc(P.kids[+r.for].name)}`],[plan.over,()=>`over the limit of ${WORLD_EXTRA_MAX} on this page, will not be added`],[plan.wait,()=>'choose who this is for']];
+ // One part for both children, one for each child, and one for names still to be chosen
+ const groups=[['all','For both children']].concat(P.kids.map((k,i)=>[String(i),`Only ${k.name}`]),[['','Who is this for? Choose above']]);
+ const parts=groups.map(([to,title])=>{
+  const pages=WORLD_PAGES.map(p=>{
+   const list=rows.map(([l,label])=>l.filter(r=>r.to===to&&r.x.page===p.id).map(r=>row(r,label(r))).join('')).join('');
+   return list?`<p style="margin:6px 0 0">${p.icon} ${p.name}</p><ul>${list}</ul>`:'';
+  }).join('');
+  const nk=to!==''&&to!=='all'&&np.kids.find(n=>n.i===+to);
+  const names=nk?`<p style="margin:6px 0 0">Names for Pretend play</p><ul>${nk.rows.map(r=>`<li>${esc(r.f.label)}: ${r.from===r.to?`<b>${esc(r.to)}</b> · <i>already set</i>`:`${r.from?`“${esc(r.from)}” → `:''}<b>${esc(r.to)}</b> · <i>${r.from?'will change':'new'}</i>`}</li>`).join('')}</ul>`:'';
+  const waiting=to===''&&np.wait.length?`<p style="margin:6px 0 0">Names for Pretend play for ${np.wait.map(n=>`“${esc(n.who)}”`).join(', ')}</p>`:'';
+  return pages||names||waiting?`<div class="wdi-group"><p style="margin:10px 0 0"><b>${esc(title)}</b></p>${pages}${names}${waiting}</div>`:'';
  }).join('');
- return `<p style="margin:0"><b>${plan.add.length}</b> to add · <b>${plan.update.length}</b> to update${plan.drop.length?` · <b>${plan.drop.length}</b> old shared cop${plan.drop.length===1?'y':'ies'} to remove`:''} · <b>${plan.over.length}</b> over the limit · <b>${WIMP.bad.length}</b> skipped</p>${pages}`+
+ const nNames=np.kids.reduce((n,k)=>n+k.change.length,0);
+ return `<p style="margin:0"><b>${plan.add.length}</b> to add · <b>${plan.update.length}</b> to update${plan.drop.length?` · <b>${plan.drop.length}</b> old shared cop${plan.drop.length===1?'y':'ies'} to remove`:''} · <b>${nNames}</b> name${nNames===1?'':'s'} to set · <b>${plan.over.length}</b> over the limit · <b>${WIMP.bad.length}</b> skipped</p>${parts}`+
   (WIMP.bad.length?`<p style="margin:10px 0 0"><b>Skipped</b></p><ul>${WIMP.bad.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'');
 }
 function worldOpenImport(raw){
@@ -762,14 +875,14 @@ function worldOpenImport(raw){
  if(!r.ok){WIMP=null;worldDetailsMsg(r.err);toast(r.err,true);return;}
  worldDetailsMsg('');
  const unknown=[];
- for(const x of r.items){
+ for(const x of r.items.concat(r.names)){
   if(!worldTarget(x.who,new Map())&&!unknown.some(n=>worldKey(n)===worldKey(x.who)))unknown.push(x.who);
  }
- WIMP={items:r.items,bad:r.bad,unknown,choices:new Map()};
+ WIMP={items:r.items,names:r.names,bad:r.bad,unknown,choices:new Map(),version:r.version};
  const ask=unknown.map((n,i)=>`<p><label for="wdiWho${i}">“${esc(n)}” does not match one child here. Who is this for?</label><br><select class="nm" id="wdiWho${i}" data-wdiname="${i}"><option value="">Choose…</option><option value="all">All children</option>${P.kids.map((k,at)=>`<option value="${at}">Only ${esc(k.name)}</option>`).join('')}</select></p>`).join('');
  showModal({
   title:'Preview My world details',
-  bodyHtml:`${ask}<div class="preview-box" id="wdiPlan">${worldPlanHtml()}</div><p class="note" id="wdiNeed" role="alert"></p>`,
+  bodyHtml:`<p class="note" style="margin:0">Version ${r.version} file.</p>${ask}<div class="preview-box" id="wdiPlan">${worldPlanHtml()}</div><p class="note" id="wdiNeed" role="alert"></p>`,
   buttonsHtml:'<button type="button" data-a="mclose">Cancel</button><button type="button" class="go" data-a="wdiadd">Add these</button>'
  });
 }
@@ -780,10 +893,21 @@ function worldNewId(){
  return id;
 }
 const worldOnly=to=>to==='all'?'':worldKidId(P.kids[+to]);
+/* Writes the names of a names plan; returns how many changed */
+function worldApplyNames(np){
+ let n=0;
+ for(const {k,change} of np.kids){
+  if(!change.length)continue;
+  k.ptNames=Object.assign(ptNoNames(),k.ptNames);
+  for(const r of change){k.ptNames[r.f.key]=r.to;n++;}
+ }
+ if(n)save();
+ return n;
+}
 async function worldApplyImport(){
  const imp=WIMP;if(!imp)return;
- const plan=worldPlan(imp.items,imp.choices);
- if(plan.wait.length){const m=$('#wdiNeed');if(m)m.textContent='Choose who each name is for first.';return;}
+ const plan=worldPlan(imp.items,imp.choices),np=worldNamesPlan(imp.names,imp.choices);
+ if(plan.wait.length||np.wait.length){const m=$('#wdiNeed');if(m)m.textContent='Choose who each name is for first.';return;}
  WIMP=null;closeModal();
  let added=0,updated=0,failed=0,dropped=0;
  for(const {old} of plan.drop){
@@ -796,11 +920,14 @@ async function worldApplyImport(){
   if(await worldSaveItem(old,rec))updated++;else failed++;
  }
  for(const {x,to} of plan.add){
-  const [it]=normWorldPhotos([{id:worldNewId(),page:x.page,w:'',name:x.word,sentence:worldNewSentence(x),data:'',only:worldOnly(to),e:x.e,note:x.note,src:'import'}]);
+  // A version 2 file keeps its ids on a device that does not have them, so export and import give the same file
+  const id=imp.version===2&&x.id&&!WPH.some(p=>p.id===x.id)?x.id:worldNewId();
+  const [it]=normWorldPhotos([{id,page:x.page,w:'',name:x.word,sentence:worldNewSentence(x),data:'',only:worldOnly(to),e:x.e,note:x.note,src:'import'}]);
   if(it&&await worldStore(it))added++;else failed++;
  }
+ const names=worldApplyNames(np);
  U.wdi='';
- U.wdiMsg=`Added ${added}, updated ${updated}.${dropped?` ${dropped} old shared cop${dropped===1?'y':'ies'} removed.`:''}${plan.over.length?` ${plan.over.length} over the limit were not added.`:''}${failed?` ${failed} could not be stored.`:''}`;
+ U.wdiMsg=`Added ${added}, updated ${updated}.${dropped?` ${dropped} old shared cop${dropped===1?'y':'ies'} removed.`:''}${names?` ${names} name${names===1?'':'s'} for Pretend play set.`:''}${plan.over.length?` ${plan.over.length} over the limit were not added.`:''}${failed?` ${failed} could not be stored.`:''}`;
  worldChanged();
  toast(U.wdiMsg,!!failed);
 }
@@ -982,7 +1109,20 @@ let WTXT=null; // {text, gen, base, hidden, checked, msg, plan}
 function worldTextFill(){
  const {file,left}=worldDetails();
  const text=JSON.stringify(file,null,2);
- WTXT={text,gen:text,base:file.items.map(x=>x.id),hidden:left,checked:'',msg:'',out:''};
+ const ids=[].concat(...Object.values(file.shared),...Object.values(file.children).map(c=>[].concat(...WORLD_PAGES.map(p=>c[p.id]))));
+ WTXT={text,gen:text,base:ids.map(x=>x.id),hidden:left,checked:'',msg:'',out:''};
+}
+/* The page in the wanted order. Each group (in version 2 text, the items of one child, or the shared ones) keeps the
+   places its items have on the page and is put in the text's order within them, so items for different children
+   that are mixed on the page stay mixed. Items not in the text keep their places. */
+function worldMergeOrder(list,wanted,groupOf){
+ const ids=list.map(p=>p.id),want=wanted.filter(id=>ids.includes(id)),out=list.slice(),groups=new Map();
+ for(const id of want){const g=groupOf(list[ids.indexOf(id)]);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(id);}
+ for(const [g,order] of groups){
+  const at=list.map((p,i)=>want.includes(p.id)&&groupOf(p)===g?i:-1).filter(i=>i>=0);
+  at.forEach((pos,j)=>{out[pos]=list[ids.indexOf(order[j])];});
+ }
+ return out;
 }
 /* What "Save changes" would do. Changes nothing. */
 function worldTextPlan(text){
@@ -1000,12 +1140,12 @@ function worldTextPlan(text){
  for(const x of r.items){
   if(!match.has(x))claim(x,mine.find(p=>!used.has(p.id)&&p.page===x.page&&worldKey(p.name)===worldKey(x.word)&&p.only===onlyOf(worldResolve(x,p,new Map()))));
  }
- const add=[],change=[],keep=[],seq={},count={};
+ const add=[],change=[],keep=[],seq={},count={},finalOnly=new Map();
  const whoLabel=only=>!only?'Both':worldScopeLabel(only).replace(/^Only (?!a removed)/,'');
  r.items.forEach(x=>{
   const old=match.get(x),to=worldResolve(x,old,new Map());
   count[x.page]=(count[x.page]||0)+1;
-  if(!to){errors.push(`“${x.word}”: no one child is called “${x.who}”. Use "all"${P.kids.length?' or '+P.kids.map(k=>`"${k.name}"`).join(', '):''}.`);return;}
+  if(!to){errors.push(r.version===2?`“${x.word}”: no one child is called “${x.who}”. Put it under ${P.kids.map(k=>`"${worldChildKey(k)}"`).join(', ')} in "children", or under "shared".`:`“${x.word}”: no one child is called “${x.who}”. Use "all"${P.kids.length?' or '+P.kids.map(k=>`"${k.name}"`).join(', '):''}.`);return;}
   const only=onlyOf(to),list=seq[x.page]=seq[x.page]||[];
   if(!old){const a={x,to};add.push(a);list.push(a);return;}
   list.push(old.id);
@@ -1013,23 +1153,26 @@ function worldTextPlan(text){
   const fields=[['page',worldPage(old.page).name,worldPage(x.page).name],['word',old.name,x.word],
    ['sentence',old.sentence||worldDefaultSentence(old.name),sentence||worldDefaultSentence(old.name)],['emoji',old.e||'',x.e],
    ['for',whoLabel(old.only),to==='all'?'Both':P.kids[+to].name],['note',old.note||'',x.note]].filter(f=>f[1]!==f[2]);
+  finalOnly.set(old.id,only);
   if(!fields.length&&only===old.only)keep.push(old);
   else change.push({old,to,fields,rec:Object.assign({},old,{page:x.page,name:x.word,sentence,e:x.e,note:x.note})});
  });
+ const names=worldNamesPlan(r.names,new Map());
+ for(const n of names.wait)errors.push(`Names for “${n.who}”: no one child is called that. Use ${P.kids.map(k=>`"${worldChildKey(k)}"`).join(', ')}.`);
  const remove=mine.filter(p=>!used.has(p.id));
  // Items the text does not hold (made for a removed child, or added since it was opened) count towards the limit
  for(const page of WORLD_PAGES){
   const n=(count[page.id]||0)+worldExtras(page.id).filter(p=>!base.has(p.id)).length;
   if(n>WORLD_EXTRA_MAX)errors.push(`${page.name} would have ${n} added items. The limit is ${WORLD_EXTRA_MAX}.`);
  }
+ // New items join the end of their page
+ const scoped=r.version===2,groupOf=p=>scoped?(finalOnly.has(p.id)?finalOnly.get(p.id):p.only):'';
  const order=WORLD_PAGES.filter(page=>{
-  const now=worldExtras(page.id).map(p=>p.id),wanted=(seq[page.id]||[]).filter(v=>typeof v==='string'&&now.includes(v));
-  const was=now.filter(id=>wanted.includes(id));
-  // New items go to the end unless the text puts them somewhere else
-  const list=seq[page.id]||[],first=list.findIndex(v=>typeof v!=='string');
-  return wanted.join()!==was.join()||(first>=0&&list.slice(first).some(v=>typeof v==='string'&&now.includes(v)));
+  const now=worldExtras(page.id),wanted=(seq[page.id]||[]).filter(v=>typeof v==='string');
+  return worldMergeOrder(now,wanted,groupOf).map(p=>p.id).join()!==now.map(p=>p.id).join();
  }).map(p=>p.id);
- return {ok:!errors.length,errors,add,change,remove,same:keep,seq,order};
+ const nameChanges=names.kids.filter(n=>n.change.length);
+ return {ok:!errors.length,errors,add,change,remove,same:keep,seq,order,scoped,names:nameChanges};
 }
 const worldItemLabel=p=>`${p.name||p.word} (${worldPage(p.page).name})`;
 function worldTextPlanHtml(plan){
@@ -1040,10 +1183,11 @@ function worldTextPlanHtml(plan){
   part('Changed',plan.change.map(c=>`${esc(worldItemLabel(c.old))}: ${c.fields.map(([f,a,b])=>`${f} “${esc(a)}” → “${esc(b)}”`).join('; ')}`))+
   part('Removed',plan.remove.map(p=>esc(worldItemLabel(p))))+
   part('Order changed',plan.order.map(id=>esc(worldPage(id).name)))+
+  part('Names for Pretend play',[].concat(...plan.names.map(n=>n.change.map(c=>`${esc(n.k.name)}, ${esc(c.f.label)}: ${c.from?`“${esc(c.from)}” → `:''}“${esc(c.to)}”`))))+
   part('Unchanged',plan.same.map(p=>esc(worldItemLabel(p))));
 }
 /* What the preview showed, to notice if anything moved since */
-const worldTextSig=plan=>JSON.stringify([plan.add.map(a=>[a.x,a.to]),plan.change.map(c=>[c.rec,c.to]),plan.remove.map(p=>p.id),plan.order]);
+const worldTextSig=plan=>JSON.stringify([plan.add.map(a=>[a.x,a.to]),plan.change.map(c=>[c.rec,c.to]),plan.remove.map(p=>p.id),plan.order,plan.names.map(n=>[n.i,n.change.map(c=>[c.f.key,c.to])])]);
 function worldTextCheck(){
  if(!WTXT)return null;
  const plan=worldTextPlan(WTXT.text);
@@ -1061,7 +1205,7 @@ function worldTextSave(){
  if(!WTXT)return;
  const seen=WTXT.checked,plan=worldTextCheck();
  if(!plan.ok){worldTextMsg('Nothing was saved.');return;}
- if(!plan.add.length&&!plan.change.length&&!plan.remove.length&&!plan.order.length){worldTextMsg('There is nothing to change.');return;}
+ if(!plan.add.length&&!plan.change.length&&!plan.remove.length&&!plan.order.length&&!plan.names.length){worldTextMsg('There is nothing to change.');return;}
  // Save only what has been shown
  if(seen!==WTXT.checked){worldTextMsg('Look over the changes below, then tap Save changes again.');return;}
  if(!plan.remove.length){worldTextApply(plan);return;}
@@ -1092,16 +1236,16 @@ async function worldTextApply(plan){
   if(it&&await worldStore(it))a.id=id;else failed++;
  }
  for(const page of plan.order){
-  const wanted=(plan.seq[page]||[]).map(v=>typeof v==='string'?v:v.id),list=worldExtras(page);
-  const first=wanted.map(id=>list.find(p=>p.id===id)).filter(Boolean);
-  if(!await worldNumber(first.concat(list.filter(p=>!wanted.includes(p.id)))))failed++;
+  const wanted=(plan.seq[page]||[]).filter(v=>typeof v==='string');
+  if(!await worldNumber(worldMergeOrder(worldExtras(page),wanted,p=>plan.scoped?p.only:'')))failed++;
  }
+ const names=worldApplyNames({kids:plan.names});
  // New items on a page with a set order join at its end
  for(const page of WORLD_PAGES){
   const list=worldExtras(page.id);
   if(list.some(p=>p.order!==undefined)&&!await worldNumber(list))failed++;
  }
- const msg=`Saved: ${plan.add.length} added, ${plan.change.length} changed, ${plan.remove.length} removed.${failed?` ${failed} could not be stored.`:''}`;
+ const msg=`Saved: ${plan.add.length} added, ${plan.change.length} changed, ${plan.remove.length} removed.${names?` ${names} name${names===1?'':'s'} for Pretend play set.`:''}${failed?` ${failed} could not be stored.`:''}`;
  U.wdiMsg=msg;
  worldChanged();
  toast(msg,!!failed);
@@ -1125,7 +1269,7 @@ function worldListHtml(){
 }
 function worldTextHtml(){
  if(!WTXT)return '<button type="button" data-a="wptext">✏️ Edit all as text</button>';
- return `<p><label for="wpText">All added items as text. Change, add or delete entries, then Check.</label><br><textarea id="wpText" class="wp-text" spellcheck="false" autocapitalize="off" autocorrect="off">${esc(WTXT.text)}</textarea></p>
+ return `<p><label for="wpText">All added items, and each child's names for Pretend play, as text. Change, add or delete entries, then Check.</label><br><textarea id="wpText" class="wp-text" spellcheck="false" autocapitalize="off" autocorrect="off">${esc(WTXT.text)}</textarea></p>
   ${WTXT.hidden?`<p class="note">${WTXT.hidden} item(s) made for a removed child are not in this text and stay as they are.</p>`:''}
   <div class="row" style="justify-content:flex-start"><button type="button" data-a="wptextclose">Close</button><button type="button" data-a="wptextcheck">Check</button><button type="button" class="go" data-a="wptextsave">Save changes</button></div>
   <p class="note" id="wpTextMsg" role="status">${esc(WTXT.msg)}</p>
@@ -1151,6 +1295,7 @@ function worldDetailsHtml(){
   <label class="file-btn">📂 Choose details file<input type="file" id="wdiFile" accept=".json,application/json"></label>
   <p><label for="wdiText">Or paste the details here</label><br><textarea id="wdiText" spellcheck="false" autocapitalize="off" autocorrect="off">${esc(U.wdi)}</textarea></p>
   <div class="row" style="justify-content:flex-start"><button type="button" class="go" data-a="wdiread">Preview pasted details</button><button type="button" data-a="wdiexport">⬇️ Export My world details</button></div>
+  <p class="note" style="margin:4px 0 0"><button type="button" class="linkish" data-a="wdiexport1">Export as version 1</button> (for older copies of this app)</p>
   <p class="note" id="wdiMsg" role="status">${esc(U.wdiMsg)}</p></div>`;
 }
 

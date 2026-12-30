@@ -355,6 +355,7 @@ button:disabled{opacity:.55;cursor:default}
 .streak-pill.due{border-color:var(--c2);background:#fff3bf}
 .streak-pill.solid{border-color:var(--good);background:#d3f9d8}
 .streak-pill.wp-warn{border-color:var(--bad);background:#ffe3e3}
+button.linkish{min-height:44px;min-width:0;border:0;background:none;padding:4px 2px;text-decoration:underline;color:var(--c4);font-weight:700}
 .danger{background:#fff5f5;border-color:var(--bad);color:#8a1c1c}
 .file-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:64px;padding:8px 18px;border:3px solid var(--ink);border-radius:22px;background:#e7f5ff;font-weight:800;cursor:pointer}
 .file-btn input[type="file"]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
