@@ -469,6 +469,7 @@ textarea.wp-text{min-height:320px}
 .pt-label.hl{background:#ffd43b}
 .pt-line p{margin:12px 0;overflow-wrap:anywhere}
 .pt-line{cursor:pointer}
+.pt-person{flex-direction:column}
 .pt-w{display:inline-block;border-radius:14px;padding:0 4px}
 .pt-w.hl{background:#ffd43b}
 .pt-ask{display:flex;align-items:center;justify-content:center;gap:12px;font-size:2rem;font-weight:800;text-align:center;margin:8px 0}

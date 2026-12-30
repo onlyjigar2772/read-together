@@ -58,6 +58,7 @@ function mk(n,a,h){
   sight:{},
   pretend:{},
   ptNames:ptNoNames(),
+  ptPeople:{read:{},acted:{}},
   stories:{},
   found:{},
   greetings:{},
@@ -341,7 +342,7 @@ function payTracing(){
    An attempt is one view of a card: go() starts a new one when another card or page is shown. */
 const ATT={view:'',paid:new Set()};
 function attemptSync(){
- const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='pretend'?`${PT.set}:${PT.mode}:${PT.mode==='act'?PT.act&&PT.act.id+':'+PT.act.q:PT.i}`:pk==='world'?worldView():'';
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='pretend'?`${PT.group}:${PT.set}:${PT.mode}:${PT.mode==='act'?PT.act&&PT.act.id+':'+PT.act.q:PT.i}`:pk==='world'?worldView():'';
  const view=`${P.cur}|${pk}|${card}`;
  if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
 }
@@ -414,6 +415,7 @@ function itemLabel(itemKey){
  if(itemKey.startsWith('sound:')){const id=itemKey.slice(6);const l=LBY[id];return l?`Sound "${l.g}" (${l.word})`:itemKey;}
  if(itemKey.startsWith('tricky:')){const w=itemKey.slice(7);return `${COMMON.some(x=>x.w===w)?'Common word':'Tricky'} "${w}"`;}
  if(itemKey.startsWith('sight:'))return `Sight word "${itemKey.slice(6)}"`;
+ if(itemKey.startsWith('pretend:people:')){const at=ptPersonAt(itemKey.slice(15));return at?`Pretend play "${at.set.lines[at.i].text}"`:'Pretend play: a person';}
  if(itemKey.startsWith('pretend:')){const [,id,i]=itemKey.split(':'),set=PRETEND_SETS.find(x=>x.id===id),l=set&&set.lines[+i];return l?`Pretend play "${ptFill(l.text)}"`:itemKey;}
  if(itemKey.startsWith('story:')){const s=STORIES.find(x=>x.id===itemKey.slice(6));return s?`Story "${s.t}"`:itemKey;}
  if(itemKey.startsWith('greet:')){const g=GBY[itemKey.slice(6)];return g?`Greeting "${g.phrase}"`:itemKey;}
@@ -971,6 +973,7 @@ function parseHash(h){
  const [sec,sub,view]=raw.split('/');
  if(sec==='reading'&&sub==='pretend'){
   const p=raw.split('/');
+  if(p[2]==='people')return {section:'reading',sub,group:p[3]||'',set:toInt(p[4],0,999,0),view:p[5]==='act'?'act':''};
   return {section:'reading',sub,set:p[2]==='set'?toInt(p[3],0,999,0):0,view:p[4]==='act'?'act':''};
  }
  if(sec==='reading')return {section:'reading',sub:SUB_TABS.reading.some(x=>x[0]===sub)?sub:'letters',view:sub==='sight'&&view==='all'?'all':''};
@@ -1007,7 +1010,7 @@ function applyRoute(sec,sub,opts){
  if(leavingNight&&activePageKey()!=='bedtime'){U.btFull=false;stopLullaby();clearSleepTimer();setDim(0);}
  U.story=null;U.turn=false;
  if(opts.fromHash&&activePageKey()==='sight')SW.all=opts.view==='all';
- if(activePageKey()==='pretend'){if(opts.fromHash)pretendRoute(opts.set,opts.view);else pretendEnter();}
+ if(activePageKey()==='pretend'){if(opts.fromHash)pretendRoute(opts.set,opts.view,opts.group);else pretendEnter();}
  if(activePageKey()==='trace'&&hasKid()){
   syncHand();trBuildScene();
  }
@@ -1037,7 +1040,7 @@ window.addEventListener&&window.addEventListener('hashchange',()=>{
  redirectOldHash();
  const r=parseHash(location.hash);
  if(r.section==='parent'&&!U.parentUnlocked){navigate('today');openParentGate();return;}
- applyRoute(r.section,r.sub,{fromHash:true,view:r.view,set:r.set,card:r.card});
+ applyRoute(r.section,r.sub,{fromHash:true,view:r.view,set:r.set,card:r.card,group:r.group});
 });
 
 /* ---- Header & helpers ---- */
@@ -3501,7 +3504,7 @@ const initRoute=parseHash(typeof location!=='undefined'?location.hash:'');
 if(initRoute.section==='parent')U.section='today';
 else if(initRoute.section==='world'){U.section='world';U.world=initRoute.sub;worldRoute(initRoute.set,initRoute.card);}
 else{U.section=initRoute.section;if(initRoute.sub)U.sub=initRoute.sub;}
-if(activePageKey()==='pretend')pretendRoute(initRoute.set,initRoute.view);
+if(activePageKey()==='pretend')pretendRoute(initRoute.set,initRoute.view,initRoute.group);
 SW.all=initRoute.view==='all';
 go();
 updateNotice();

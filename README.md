@@ -71,7 +71,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A My world card: heard to the end, then *Next* (every time) | 1 |
 | A right picture in My world *Find it* (every time) | 1 |
 | A Pretend play line: *I can read it* (every time) | 1 |
-| A right reply in Pretend play *Act it out* (every time) | 1 |
+| A right reply in Pretend play *Act it out* or *Who is it?* (every time) | 1 |
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
 - **Single items pay every time** too: a letter sound, a sight word, a Tricky word or a Common word. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
@@ -160,7 +160,8 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 - **Act it out:** the other person asks, and two replies are shown and read aloud. Tap one. A wrong tap is never called wrong: the right reply glows, is read, and the next question follows. Reaching **Set done!** marks the set as done and pays like a game round (1 coin), once a day for each set.
 - **Names:** lines use the child's name, a teacher, a music teacher, "Mom" and "Dad". **Parent area → Names for Pretend play** has a box for each of these four, for each child. A typed name wins. An empty box uses an item added in **My world** for this child (one made only for this child comes first): a school item with "my teacher" or "my class teacher" in its sentence, an activities item with "music teacher" or "piano teacher", a family item with "my mom" or "my dad". Otherwise the plain word is used. Typed names are saved with the child's progress, are part of the backup file, and stay when progress is reset. Names from My world are filled in on the device when a line is shown or spoken and are not saved with progress.
 - In **Strict** patience mode the buttons wait until the label and sentence have been read. Auto-speak and **Interactive reading** work as for sight words. With Interactive reading on, the voice goes to the browser maker's speech service, including any name the child says.
-- Routes: `#reading/pretend`, `#reading/pretend/set/2`, `#reading/pretend/set/2/act`.
+- **People I know:** extra sets, after the eight above, made each time from the items added in **My world** for this child on the family, school and friends pages (a school item counts only when its sentence names a person, such as a teacher, principal, librarian, counselor, nurse, coach or friend, and its word does not start with a digit). Each group is split into sets of 6 in My world order. A card shows the photo (or emoji), the name and the item's sentence; the voice says the name, pauses, then reads the sentence. *Who is it?* shows two pictures and asks for one by name: 1 coin for each right tap, and a wrong tap shows the right one. It needs at least two people. Marks are saved by item id, and no names or sentences are saved with progress. With no such items, the page asks the parent to add people in **Parent area → My world photos**. Progress counts **People I know sets done** separately.
+- Routes: `#reading/pretend`, `#reading/pretend/set/2`, `#reading/pretend/set/2/act`, `#reading/pretend/people/family/1`, `#reading/pretend/people/family/1/act`.
 - Lines marked **I can read it** or **Again** come back in Today review. Progress shows **Pretend play sets done: X of 8**, and it is part of the backup file.
 
 ## My world
