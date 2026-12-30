@@ -509,7 +509,7 @@ function splitSentences(text){
 let TOK=0;
 let HUSH=0; // counts stopSpeech calls, so queued messages know a tap came after them
 let RD={id:null,rec:null,timer:null}; // interactive reading, see below
-function say1(text,rate,pitch){
+function say1(text,rate,pitch,onWord){
  return new Promise(res=>{
   if(!SS||!text||RD.rec){res();return;}
   if(text==='I')text='I.'; // alone, the word I is read as "capital I"
@@ -519,6 +519,7 @@ function say1(text,rate,pitch){
   let done=false,t=null;
   const fin=()=>{if(!done){done=true;clearTimeout(t);res();}};
   u.onend=fin;u.onerror=fin;
+  if(onWord)u.onboundary=e=>{if(!done&&(!e.name||e.name==='word'))onWord(e.charIndex);};
   t=setTimeout(fin,Math.max(1800,text.length*260/u.rate));
   speechSynthesis.speak(u);
  });
@@ -535,7 +536,7 @@ async function speakSeq(parts){
   if(typeof p==='number'){await sleep(p);continue;}
   if(typeof p==='function'){p();continue;} // moves the screen along with the voice
   const o=typeof p==='string'?{t:p}:p;
-  await say1(o.t,o.r?VS.rate*o.r:VS.rate,o.p||undefined);
+  await say1(o.t,o.r?VS.rate*o.r:VS.rate,o.p||undefined,o.onWord);
  }
  return my===TOK;
 }
@@ -562,7 +563,7 @@ function autoSpeak(parts){if(VS.auto)speakSeq(parts);}
 const LOCK={on:false,id:0,page:'',ms:0,timer:null,nudged:-Infinity};
 /* Buttons that wait in Strict. Speaker buttons and moving to another page always work. */
 const GATED=['qans','gans','gnext','mathans','mathnext','mathhint','mathview','cntans','cntnew','cmpans','cmpnew','cnttap','nmobj',
- 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard','wback','wopen','ptknow','ptagain','ptmic','ptpick'];
+ 'trnext','trundo','trclear','trdemo','trmarkdone','trink','trmode','trhand','trsavedef','patbadge','swknow','swagain','swmic','wagain','wnext','wpick','wcard','wback','wopen','ptknow','ptnext','ptagain','ptmic','ptpick'];
 const LOCK_MAX_MS=15000;
 function strictOn(){return hasKid()&&kid().patience==='strict';}
 /* The one place the setting changes. A read-only save refuses, so nothing looks saved when it is not. */
@@ -3081,7 +3082,7 @@ document.addEventListener('click',async e=>{
  if(LOCK.on&&GATED.includes(a)){lockNudge();return;}
  // Numbers: Next and the other tracing buttons wait until the number has been said (Relaxed and Strict)
  if(NUM_LOCK.on&&NUM_GATED.includes(a)){lockNudge();return;}
- if((a==='tknow'||a==='swknow'||a==='ptknow')&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
+ if((a==='tknow'||a==='swknow'||a==='ptknow'||a==='ptnext')&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
  // A tap stops the talking. Buttons that speak start their own speech below.
  // While the microphone is on nothing is being said, and stopping would drop what was heard.
  if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
