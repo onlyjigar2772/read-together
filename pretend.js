@@ -1,8 +1,8 @@
 /* ===== PRETEND PLAY in the Reading section: short conversations, one sentence on each card, one tap to go on.
    The sets are PRETEND_SETS from data/pretend.js. Loaded before app.js, so only constants and functions run here at load time. ===== */
-// named = the address names the set. hi = position of the word being said. run = the current sentence or question
+// named = the address names the set. lab = the "says" label is being said. hi = position of the word being said. run = the current sentence or question
 // act = the round being acted out. step = the answer being said back; hl = the reply being read aloud
-const PT={set:0,i:0,mode:'look',named:false,done:false,doneAt:0,hi:null,run:0,playing:false,timer:null,hlTimer:null,msg:'',act:null,step:0,actTimer:null,hl:-1};
+const PT={set:0,i:0,mode:'look',named:false,done:false,doneAt:0,lab:false,hi:null,run:0,playing:false,timer:null,hlTimer:null,msg:'',act:null,step:0,actTimer:null,hl:-1};
 /* Raise when lines are rewritten: saved line marks point at positions, so older ones are dropped */
 const PT_LINES_V=2;
 const PT_CHILD='🧒';
@@ -52,7 +52,7 @@ function ptUrl(){try{history.replaceState(null,'',routeHash());}catch(e){}}
 /* The page was opened again: nothing from before is still running */
 function pretendEnter(){
  ptClear();clearTimeout(PT.actTimer);
- Object.assign(PT,{hi:null,playing:false,msg:'',act:null,hl:-1});PT.run++;PT.step++;
+ Object.assign(PT,{lab:false,hi:null,playing:false,msg:'',act:null,hl:-1});PT.run++;PT.step++;
 }
 /* The set named in the address, counted from 1; 0 means not named */
 function pretendRoute(set,view){
@@ -61,13 +61,23 @@ function pretendRoute(set,view){
  PT.named=!!set;PT.mode=view==='act'?'act':'look';
 }
 
-/* ---- The card: one sentence, read once, each word lit as it is said ---- */
+/* ---- The card: who says it, a short pause, then one sentence, read once, each word lit as it is said ---- */
 const ptClear=()=>{clearTimeout(PT.timer);clearTimeout(PT.hlTimer);};
 const ptWords=text=>text.split(/\s+/);
 const ptWordsHtml=text=>ptWords(text).map((w,i)=>`<span class="pt-w${PT.hi===i?' hl':''}">${esc(w)}</span>`).join(' ');
-/* Updates the sentence without redrawing the page */
+const PT_LABEL_PAUSE_MS=400;
+/* Who says the card's line: "You say" on the child's line, otherwise the other person, names filled in */
+function ptWho(){
+ const line=ptLine();
+ if(line.speaker==='child')return 'You say';
+ const role=ptFill(line.role||ptSet().role);
+ return `${role.charAt(0).toUpperCase()+role.slice(1)} says`;
+}
+/* Updates the label and the sentence without redrawing the page */
 function ptPaint(){
  if(activePageKey()!=='pretend'||PT.mode!=='look'||PT.done)return;
+ const who=$('#ptWho');
+ if(who&&who.classList)who.classList.toggle('hl',PT.lab);
  const s=$('#ptSentence');
  if(s)s.innerHTML=ptWordsHtml(ptFill(ptLine().text));
 }
@@ -89,18 +99,23 @@ function ptSentenceParts(text,run){
  };
  return [()=>tick(0),{t:text,onWord}];
 }
-/* Reads the card's sentence, then waits for a tap. praise is said first, after "I can read it". */
+/* The label for speakSeq, lit as a whole while it is said, then the pause */
+function ptLabelParts(run){
+ const light=on=>()=>{if(run!==PT.run)return;PT.lab=on;ptPaint();};
+ return [light(true),`${ptWho()},`,light(false),PT_LABEL_PAUSE_MS];
+}
+/* Reads the card's label and sentence, then waits for a tap. praise is said first, after "I can read it". */
 function ptPlay(praise){
  if(activePageKey()!=='pretend'||PT.mode!=='look'||PT.done||!hasKid())return;
  const run=++PT.run;
- ptClear();PT.hi=null;ptPaint();
+ ptClear();PT.lab=false;PT.hi=null;ptPaint();
  if(!SS)return;
- const parts=ptSentenceParts(ptFill(ptLine().text),run);
+ const parts=[...ptLabelParts(run),...ptSentenceParts(ptFill(ptLine().text),run)];
  if(praise)parts.unshift(praise,300);
  const ms=speechMs(parts)+parts.length*250+2000;
  const done=()=>{
   if(run!==PT.run||!PT.playing)return;
-  ptClear();PT.playing=false;PT.hi=null;ptPaint();
+  ptClear();PT.playing=false;PT.lab=false;PT.hi=null;ptPaint();
  };
  PT.playing=true;
  const said=speakSeq(parts).then(done,done);
@@ -112,7 +127,7 @@ function ptPlay(praise){
 function pretendStopped(){
  ptClear();
  if(!PT.playing)return;
- PT.run++;PT.playing=false;PT.hi=null;PT.hl=-1;
+ PT.run++;PT.playing=false;PT.lab=false;PT.hi=null;PT.hl=-1;
  ptPaint();ptPaintChoices();
 }
 /* A card or the page was opened: it speaks by itself, unless auto-speak is off */
@@ -124,7 +139,7 @@ function pretendAuto(){
 function ptGo(i,praise){
  stopListening();
  ptClear();PT.run++;
- Object.assign(PT,{hi:null,playing:false,msg:''});
+ Object.assign(PT,{lab:false,hi:null,playing:false,msg:''});
  if(i>=ptSet().lines.length){
   Object.assign(PT,{done:true,doneAt:Date.now()});
   go();
@@ -149,7 +164,7 @@ function ptNext(){
  MARKED_AT=Date.now();
  ptGo(PT.i+1);
 }
-/* "Again" plays the sentence again; on the child's own line it also marks it for practice */
+/* "Again" plays the label and sentence again; on the child's own line it also marks it for practice */
 function ptAgain(){
  if(PT.done)return;
  const set=ptSet();
@@ -340,11 +355,10 @@ function ptEndHtml(){
 function ptLookHtml(k){
  if(PT.done)return ptEndHtml();
  const set=ptSet(),line=ptLine(),mine=line.speaker==='child',n=set.lines.length;
- const role=ptFill(line.role||set.role),who=mine?'You say':`${role.charAt(0).toUpperCase()+role.slice(1)} says`;
  const msg=PT.msg==='Listening...'&&!RD.rec?'':PT.msg;
  const canListen=mine&&k.listen.allowed&&!listenBlocker();
  return `<p class="note" style="text-align:center">Line ${PT.i+1} of ${n}.</p>
- <p class="pt-who"><span class="pt-face" aria-hidden="true">${mine?PT_CHILD:line.re||set.re}</span> ${esc(who)}:</p>
+ <p class="pt-who"><span class="pt-face" aria-hidden="true">${mine?PT_CHILD:line.re||set.re}</span> <span class="pt-label${PT.lab?' hl':''}" id="ptWho">${esc(ptWho())}:</span></p>
  <div class="sw-line pt-line" data-a="ptsay" role="button" tabindex="0" id="ptflash"><span class="pt-face" aria-hidden="true">${line.e}</span><p id="ptSentence">${ptWordsHtml(ptFill(line.text))}</p></div>
  <div class="row">${mine?'<button type="button" class="big go" data-a="ptknow">I can read it</button>':'<button type="button" class="big go" data-a="ptnext">Next ▶</button>'}<button type="button" class="big alt" data-a="ptagain">Again</button></div>
  ${canListen?`<div class="row"><button type="button" class="chip ${k.listen.on?'on':''}" data-a="rdtoggle" aria-pressed="${k.listen.on}">👂 Listen to me: ${k.listen.on?'on':'off'}</button>${listenActive()?`<button type="button" class="big go rd-mic" data-a="ptmic" aria-pressed="${!!RD.rec}">${RD.rec?'🎤 Listening...':'🎤 Tap and read'}</button>`:''}</div>`:''}
