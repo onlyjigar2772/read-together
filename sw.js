@@ -12,6 +12,7 @@ const ASSETS = [
   './app.js',
   './board.js',
   './sight.js',
+  './pretend.js',
   './world.js',
   './manifest.json',
   './icon.svg',
@@ -22,7 +23,8 @@ const ASSETS = [
   './data/math.js',
   './data/coins.js',
   './data/tracing.js',
-  './data/world.js'
+  './data/world.js',
+  './data/pretend.js'
 ];
 
 self.addEventListener('install', event => {

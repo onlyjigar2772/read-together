@@ -70,6 +70,8 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A Tricky or Common word: *I know it* (every time) | 1 |
 | A My world card: heard to the end, then *Next* (every time) | 1 |
 | A right picture in My world *Find it* (every time) | 1 |
+| A Pretend play line: *I can read it* (every time) | 1 |
+| A right reply in Pretend play *Act it out* (every time) | 1 |
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
 - **Single items pay every time** too: a letter sound, a sight word, a Tricky word or a Common word. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
@@ -86,7 +88,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 ## Sections
 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
-- **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Read sentences, and Reading games.
+- **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Sight words, Pretend play, Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings.
 - **My world:** My school, My home, My family, My friends, My toys and My activities (see below).
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.
@@ -110,6 +112,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | `data/stories.js` | Decodable stories, quiz questions, bedtime stories, lullabies, parent guide |
 | `data/daytime.js` | Daytime stories and their talk-about-it questions |
 | `data/coins.js` | Coin earning rules, sticker themes and shop items |
+| `pretend.js`, `data/pretend.js` | The Pretend play page; its conversations |
 | `data/math.js` | Number words, tens, comparison emojis, maths stories, level descriptions |
 | `world.js`, `data/world.js` | The My world menu, pages and parent photos; the words for each page |
 | `data/tracing.js` | Handwriting strokes (`A–Z`, `a–z`, `0–9`), sight words, ink options |
@@ -147,6 +150,17 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 - Reading every word of a set on the same day pays like a game round (1 coin), once a day for each set.
 - With **Interactive reading** on for the child, each card also has a microphone. The same privacy note applies: the voice goes to the browser maker's speech service.
 - Progress shows **Sight words known: X of 40**, and the words are part of the backup file.
+
+## Pretend play in Reading
+
+**Reading → Pretend play** (after Sight words) practises short conversations: hello and bye, home, friends, when someone bothers me, school, the doctor, music class and feelings. The lines are in [data/pretend.js](data/pretend.js); the page is in [pretend.js](pretend.js).
+
+- **Look and listen:** one line at a time. The key word is spelled by letter names, said twice, then the line appears and is read. For the child's line the app says "Your turn." and offers **I can read it** (next line) and **Again** (from the start). The other person's line is labelled, for example "Doctor says:", and moves on by itself after it is read. It pays nothing.
+- **Act it out:** the other person asks, and two replies are shown and read aloud. Tap one. A wrong tap is never called wrong: the right reply glows, is read, and the next question follows. Reaching **Set done!** marks the set as done and pays like a game round (1 coin), once a day for each set.
+- **Names:** lines use the child's name, and "teacher", "Mom" and "Dad". If an item added in **My world** (school or family page) for this child has a sentence with "my teacher", "my mom" or "my dad", its name is used instead. Names are filled in on the device when a line is shown or spoken; they are not saved with progress.
+- Patience mode, auto-speak and **Interactive reading** work as for sight words. With Interactive reading on, the voice goes to the browser maker's speech service, including any name the child says.
+- Routes: `#reading/pretend`, `#reading/pretend/set/2`, `#reading/pretend/set/2/act`.
+- Lines marked **I can read it** or **Again** come back in Today review. Progress shows **Pretend play sets done: X of 8**, and it is part of the backup file.
 
 ## My world
 
