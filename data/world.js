@@ -1,9 +1,13 @@
 /* ===== MY WORLD: very common words for the child's own world. Original content, American English.
-   Each word is [word, emoji, sentence, name, ask, tell]. The sentence is 3 to 5 words and contains the word.
+   Each word is [word, emoji, sentence, name, ask, tell]. The sentence is 3 to 5 words (My calendar: 4 to 7)
+   and contains the word.
    name is used in "Where is …?" and "Here is …." (default "the word"). ask and tell replace those lines.
    Emoji are Unicode 13 or earlier, so iOS 14.2 and later draws each one as a single picture.
    Words are saved in progress and photos, so do not rename one. ===== */
 const worldWords=list=>list.map(([w,e,s,name,ask,tell])=>({w,e,s,ask:ask||`Where is ${name||'the '+w}?`,tell:tell||`Here is ${name||'the '+w}.`}));
+/* My calendar cards. g is the group (days, months, seasons, time words): each group starts a new set.
+   kind marks days and months, which are listed in their real order for Find it "What comes after …?" */
+const calendarWords=(g,kind,list)=>list.map(([w,e,s])=>({w,e,s,g,kind,ask:`Find ${w}.`,tell:`This is ${w}.`}));
 const WORLD_PAGES=[
  {id:'school',name:'My school',icon:'🏫',words:worldWords([
   ['teacher','🧑‍🏫','This is my teacher.'],
@@ -76,7 +80,51 @@ const WORLD_PAGES=[
   ['class','🏫','I go to class.'],
   ['shoes','👟','These are my shoes.','','Where are the shoes?','Here are the shoes.'],
   ['water bottle','🧴','This is my water bottle.']
- ])}
+ ])},
+ {id:'calendar',name:'My calendar',icon:'📅',calendar:true,words:[].concat(
+  calendarWords(0,'day',[
+   ['Sunday','🔴','Sunday comes after Saturday.'],
+   ['Monday','🟠','Monday comes after Sunday.'],
+   ['Tuesday','🟡','Tuesday comes after Monday.'],
+   ['Wednesday','🟢','Wednesday comes after Tuesday.'],
+   ['Thursday','🔵','Thursday comes after Wednesday.'],
+   ['Friday','🟣','Friday comes after Thursday.'],
+   ['Saturday','🟤','Saturday is a weekend day.']
+  ]),
+  calendarWords(1,'month',[
+   ['January','⛄','January is cold and snowy.'],
+   ['February','💝','February is cold in winter.'],
+   ['March','🌬️','March is windy in spring.'],
+   ['April','🌧️','April has rain in spring.'],
+   ['May','🌷','May has flowers in spring.'],
+   ['June','😎','June is sunny and warm.'],
+   ['July','🍉','July is hot in summer.'],
+   ['August','🏖️','August is hot in summer.'],
+   ['September','🍎','September is when school starts.'],
+   ['October','🎃','October has big orange pumpkins.'],
+   ['November','🍁','November is cool in fall.'],
+   ['December','❄️','December is cold in winter.']
+  ]),
+  calendarWords(2,'',[
+   ['spring','🌱','Flowers grow in the spring.'],
+   ['summer','☀️','Summer is hot and sunny.'],
+   ['fall','🍂','Leaves drop down in fall.'],
+   ['winter','🧣','Winter is cold and snowy.']
+  ]),
+  calendarWords(3,'',[
+   ['today','👇','Today is a new day.'],
+   ['tomorrow','⏭️','Tomorrow comes after today.'],
+   ['yesterday','⏮️','Yesterday was before today.'],
+   ['morning','🌅','I wake up in the morning.'],
+   ['afternoon','🌤️','I play in the afternoon.'],
+   ['evening','🌇','We eat dinner in the evening.'],
+   ['night','🌙','I sleep at night.'],
+   ['week','7️⃣','A week has seven days.'],
+   ['month','🗓️','A year has twelve months.'],
+   ['year','🎆','A year is very long.'],
+   ['birthday','🎂','My birthday comes once a year.']
+  ])
+ )}
 ];
 
 /* "Things I can say": whole sentences the child can use, shown after the parent's own items and before the words.

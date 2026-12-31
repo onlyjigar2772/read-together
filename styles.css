@@ -428,6 +428,7 @@ button.linkish{min-height:44px;min-width:0;border:0;background:none;padding:4px 
 .wd-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .wd-choice{min-height:240px;display:flex;align-items:center;justify-content:center;border-width:4px}
 .wd-choice .wd-img{width:min(220px,36vw);height:min(220px,36vw)}
+.wd-order{flex-direction:column;gap:8px;min-width:0}
 .wd-choice.glow{background:#fff3bf;border-color:var(--c2);box-shadow:0 0 0 10px var(--gold-hi)}
 .wd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .wd-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:170px}
