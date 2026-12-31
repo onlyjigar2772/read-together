@@ -1,4 +1,4 @@
-/* ===== MY WORLD: a menu tab with six very gentle pages (school, home, family, friends, toys, activities).
+/* ===== MY WORLD: a menu tab with seven very gentle pages (school, home, family, friends, toys, activities, calendar).
    Loaded before app.js, so only constants, functions and listeners are set up here at load time. ===== */
 const worldPage=id=>WORLD_PAGES.find(p=>p.id===id)||WORLD_PAGES[0];
 
@@ -49,6 +49,8 @@ document.addEventListener('keydown',e=>{
 const WW={mode:'look',set:null,i:0,deep:false,done:false,card:'',shown:false,ready:false,hi:false,played:false,playing:false,run:0,timer:null,find:null};
 const WORLD_RATE=0.85; // of the parent's voice speed, never faster
 const WORLD_SET_SIZE=6;
+/* The two My calendar cards made from the device date. Only these keys are ever saved, never the date. */
+const WORLD_NOW_KEYS=['now-today','now-year'];
 const WORLD_ROUND=5,WORLD_SHOW_MS=2000,WORLD_STEP_MAX_MS=9000,WORLD_TAP_GAP_MS=600;
 let WORLD_NEXT_AT=-Infinity;
 /* Saved per child: page -> {seen:{item key:1}, rounds: Find it rounds played, set: the set last chosen} */
@@ -57,7 +59,7 @@ function normWorld(k){
  for(const p of WORLD_PAGES){
   if(!w[p.id])continue;
   const v=normObj(w[p.id]),seen={};
-  Object.keys(normObj(v.seen)).filter(key=>p.words.some(x=>x.w===key)||p.say.some(x=>x.key===key)||WORLD_EXTRA_ID.test(key)).slice(0,200).forEach(key=>seen[key]=1);
+  Object.keys(normObj(v.seen)).filter(key=>p.words.some(x=>x.w===key)||p.say.some(x=>x.key===key)||(p.calendar&&WORLD_NOW_KEYS.includes(key))||WORLD_EXTRA_ID.test(key)).slice(0,200).forEach(key=>seen[key]=1);
   out[p.id]={seen,rounds:toInt(v.rounds,0,100000,0),set:toInt(v.set,0,99,0)};
  }
  k.world=out;
@@ -71,7 +73,7 @@ function worldMarkSeen(x){
 }
 function worldProgressHtml(k){
  return `<div class="panel"><h3>My world</h3>${WORLD_PAGES.map(p=>{
-  const seen=worldSeen(k,p.id),sets=worldSets(p.id,k),items=[].concat(...sets).map(x=>[x.say?`${x.w} (say)`:x.w,seen[x.key]]);
+  const seen=worldSeen(k,p.id),sets=worldSets(p.id,k),items=[].concat(...sets).map(x=>[x.tag||(x.say?`${x.w} (say)`:x.w),seen[x.key]]);
   return `<p class="note">${p.name}: ${items.filter(x=>x[1]).length} of ${items.length} cards seen. Sets done: ${sets.filter(s=>worldAllSeen(k,p.id,s)).length} of ${sets.length}. Find it rounds played: ${worldRounds(k,p.id)}.</p>${chipList(items)}`;
  }).join('')}</div>`;
 }
@@ -80,19 +82,31 @@ function worldPhrasesFor(pageId,k){
  if(!k||(k.sayHidden&&k.sayHidden[pageId]))return [];
  return worldPage(pageId).say.map(x=>{const s=worldFill(x.s,k);return {key:x.key,w:x.w,e:x.e,s,say:true,photo:'',ask:`Find ${x.w}.`,tell:s};});
 }
+/* My calendar: "Today is …" and "This year is …", worked out from the device date each time they are shown */
+function worldNowCards(pageId){
+ const p=worldPage(pageId);
+ if(!p.calendar)return [];
+ const d=new Date(),names=kind=>p.words.filter(x=>x.kind===kind).map(x=>x.w);
+ const day=names('day')[d.getDay()],year=String(d.getFullYear());
+ return [['now-today','Today',day,'📌',`Today is ${day}, ${names('month')[d.getMonth()]} ${d.getDate()}.`],['now-year','This year',year,'🎊',`This year is ${year}.`]]
+  .map(([key,tag,w,e,s])=>({key,tag,w,e,s,g:0,now:true,photo:'',ask:`Find ${w}.`,tell:s}));
+}
 /* Every item on a page for a child (the current one unless given): first the items the parent added,
-   then the "Things I can say", then the built-in words, with the parent's photo where there is one (one made only for this child wins) */
+   then the "Things I can say" (My calendar: the date cards), then the built-in words, with the parent's photo where there is one (one made only for this child wins) */
 function worldItems(pageId,k){
  const who=k||(hasKid()?kid():null),me=(who&&who.wid)||'',mine=WPH.filter(p=>p.page===pageId&&(!p.only||p.only===me)).sort(worldByOrder);
  const photo=w=>{const l=mine.filter(p=>p.w===w),p=l.find(p=>p.only)||l[0];return p?p.data:'';};
  return mine.filter(p=>!p.w).map(p=>{
   const n=worldNoun(p.name);
   return {key:p.id,w:p.name,e:p.e||'🖼️',s:p.sentence,photo:p.data,ask:`Where is ${n}?`,tell:`Here is ${n}.`};
- }).concat(worldPhrasesFor(pageId,who),worldPage(pageId).words.map(x=>Object.assign({key:x.w,photo:photo(x.w)},x)));
+ }).concat(worldPhrasesFor(pageId,who),worldNowCards(pageId),worldPage(pageId).words.map(x=>Object.assign({key:x.w,photo:photo(x.w)},x)));
 }
 function worldSets(pageId,k){
  const items=worldItems(pageId,k);
- return Array.from({length:Math.ceil(items.length/WORLD_SET_SIZE)},(_,i)=>items.slice(i*WORLD_SET_SIZE,(i+1)*WORLD_SET_SIZE));
+ const chunk=list=>Array.from({length:Math.ceil(list.length/WORLD_SET_SIZE)},(_,i)=>list.slice(i*WORLD_SET_SIZE,(i+1)*WORLD_SET_SIZE));
+ if(!worldPage(pageId).calendar)return chunk(items);
+ // My calendar: the parent's items, then days, months, seasons and time words, each starting a new set
+ return [undefined,0,1,2,3].flatMap(g=>chunk(items.filter(x=>x.g===g)));
 }
 /* The set and card on screen. A number past the end is shown as the nearest one and not written back:
    an address can be opened before the added items have loaded. */
@@ -226,9 +240,16 @@ function worldOpenSet(n){
  worldAuto();
 }
 
+/* The date may have changed while the app was away */
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&!MODAL&&hasKid()&&activePageKey()==='world'&&worldPage(U.world).calendar)go();
+});
+
 /* ---- Find it: two pictures, never a wrong answer ---- */
 function worldNewRound(){
- const items=worldSetItems(),all=worldItems(U.world),qs=shuffle(items).slice(0,WORLD_ROUND).map(ans=>{
+ // The date cards are never asked about, nor offered as the other picture
+ const items=worldSetItems().filter(x=>!x.now),all=worldItems(U.world).filter(x=>!x.now),qs=shuffle(items).slice(0,WORLD_ROUND).map(ans=>{
+  if(ans.kind)return worldOrderQuestion(ans,all);
   const named=list=>list.filter(x=>x.key!==ans.key&&x.w.toLowerCase()!==ans.w.toLowerCase());
   // Two pictures that look the same would make the question a guess, so another set lends one if need be
   const clear=list=>named(list).filter(x=>(x.photo||x.e)!==(ans.photo||ans.e));
@@ -237,6 +258,13 @@ function worldNewRound(){
   return {ans,choices:shuffle([ans,other])};
  });
  WW.find={qs,q:0,answered:'',done:false,id:++WW.run};
+}
+/* "What comes after Monday?": the next day or month (the last goes round to the first) and one other */
+function worldOrderQuestion(from,all){
+ const list=all.filter(x=>x.kind===from.kind),next=list[(list.findIndex(x=>x.key===from.key)+1)%list.length];
+ const ans=Object.assign({},next,{ask:`What comes after ${from.w}?`,tell:`${next.w} comes after ${from.w}.`});
+ const other=pick(list.filter(x=>x.key!==next.key&&x.key!==from.key));
+ return {ans,choices:shuffle([ans,other]),order:from.kind==='day'?'Days in order':'Months in order'};
 }
 function worldAsk(auto){
  const f=WW.find;
@@ -299,7 +327,7 @@ function worldTile(n){
  speakSeq(x.s?[worldSay(x.w),500,worldSay(x.s)]:[worldSay(x.w)]);
 }
 
-const worldSayLabel=x=>x.say?'<span class="wd-say">Things I can say</span>':'';
+const worldSayLabel=x=>x.say||x.tag?`<span class="wd-say">${x.tag||'Things I can say'}</span>`:'';
 const worldMini=x=>x.photo?`<img class="wd-mini" src="${x.photo}" alt="">`:`<span class="wd-mini" aria-hidden="true">${esc(x.e)}</span>`;
 function worldSetsHtml(k){
  const seen=worldSeen(k,U.world),at=worldSetIndex(U.world);
@@ -308,7 +336,7 @@ function worldSetsHtml(k){
 /* Every card of the set, to open just one */
 function worldPicksHtml(){
  const at=WW.done?-1:worldCardIndex();
- return `<div class="wd-picks" role="group" aria-label="Cards in this set">${worldSetItems().map((x,i)=>`<button type="button" class="wd-pick" data-a="wopen" data-n="${i}" aria-label="Open card: ${esc(x.w)}${x.say?', Things I can say':''}"${i===at?' aria-current="true"':''}>${worldMini(x)}<span>${esc(x.w)}</span>${worldSayLabel(x)}</button>`).join('')}</div>`;
+ return `<div class="wd-picks" role="group" aria-label="Cards in this set">${worldSetItems().map((x,i)=>`<button type="button" class="wd-pick" data-a="wopen" data-n="${i}" aria-label="Open card: ${esc(x.w)}${x.say?', Things I can say':x.tag?', '+x.tag:''}"${i===at?' aria-current="true"':''}>${worldMini(x)}<span>${esc(x.w)}</span>${worldSayLabel(x)}</button>`).join('')}</div>`;
 }
 function worldDoneHtml(k){
  const open=worldFindOpen(k,U.world);
@@ -333,10 +361,10 @@ function worldFindHtml(){
  if(f.done)return `<div class="wd-card"><span class="wd-emoji" aria-hidden="true">🎉</span><div class="wd-word">You did it!</div></div>
   <div class="row"><button type="button" class="big go" data-a="wround">Play again</button><button type="button" class="big alt" data-a="wmode" data-v="look">Look again</button></div>`;
  const q=f.qs[f.q];
- return `<p class="wd-ask">${esc(q.ans.ask)} <button type="button" class="spk" data-a="wask" aria-label="Hear the question">🔊</button></p>
+ return `${q.order?`<p class="note" style="text-align:center">${q.order}</p>`:''}<p class="wd-ask">${esc(q.ans.ask)} <button type="button" class="spk" data-a="wask" aria-label="Hear the question">🔊</button></p>
   <div class="wd-two">${q.choices.map((c,i)=>{
    const glow=f.answered&&c.key===q.ans.key;
-   return `<button type="button" class="wd-choice${glow?' glow':''}" data-a="wpick" data-i="${i}" aria-label="${esc(c.w)}">${worldArt(c)}</button>`;
+   return `<button type="button" class="wd-choice${q.order?' wd-order':''}${glow?' glow':''}" data-a="wpick" data-i="${i}" aria-label="${esc(c.w)}">${worldArt(c)}${q.order?`<span class="wd-name">${esc(c.w)}</span>`:''}</button>`;
   }).join('')}</div>
   <p class="wd-sent${f.answered?'':' wd-wait'}">${f.answered?esc(q.ans.tell):''}</p>
   <p class="note" style="text-align:center">${f.q+1} of ${f.qs.length}</p>`;
