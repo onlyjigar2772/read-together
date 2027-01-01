@@ -767,7 +767,11 @@ const STORY_KINDS={
 };
 const fillName=s=>s.replace(/\{name\}/g,kid().name);
 function slowParts(w){return [{t:w,r:.55},500,{t:w,r:1}];}
-function hearParts(x){return [{t:x.word,r:.55},600,{t:x.word,r:1}];}
+/* "S. is for snake." twice. The letters are named as on the sight word cards; two letters are named one by one. */
+function hearParts(x){
+ const t=letterPhrasePlain(x.g.split('').map(letterName).join(' '),x.word,x.pos)+'.';
+ return [{t,r:.8},600,{t,r:.8}];
+}
 function sameParts(x){
  const e=x.ex;
  const tail=x.pos==='start'?'They all start with the same sound.':x.pos==='end'?'They all end with the same sound.':'They all have the same sound in the middle.';
@@ -1306,6 +1310,16 @@ function rToday(){
 }
 
 /* ---- Reading sections ---- */
+/* "I said it today" on a letter card goes on to the next sound, into the next group, and round to the first */
+function nextSound(id,earned){
+ const x=LETTERS[(LETTERS.findIndex(l=>l.id===id)+1)%LETTERS.length];
+ MARKED_AT=Date.now();
+ U.grp=x.grp;U.letter=x.id;go();
+ // With auto-speak on, the praise leads into the next card, which would otherwise cut it off
+ if(VS.auto&&SS){const m=pick(PRAISE);toast(earned?'🌟 '+m:'👏 '+m,false);speakSeq([m,300,...hearParts(x)]);}
+ else cheer('',earned);
+ const p=$('#ldet');if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
 function rLetters(){
  const k=kid(),g=U.grp,list=LETTERS.filter(x=>x.grp===g);
  let h=`<h2>Letter sounds</h2>${tip('letters')}
@@ -1319,10 +1333,10 @@ function rLetters(){
   h+=`<div class="panel" id="ldet"><div class="hero"><div class="bl">${x.g}<span style="font-size:3rem;opacity:.6"> ${x.g.toUpperCase()}</span></div><div class="be" aria-hidden="true">${x.emoji}</div></div>
   <p style="text-align:center;font-size:1.6rem">${letterPhraseHtml(x.g,x.word,x.pos)}</p>
   <p class="note" style="text-align:center">${known(x.id)?`Streak: <b>${st} day${st===1?'':'s'} in a row</b> (goal: 4 days).`:'Tap Got it when your child can say the sound without help.'}</p>
-  <div class="row"><button type="button" class="big alt" data-a="hear3" data-id="${x.id}" aria-label="Hear the keyword slowly, then normally">🔊 Hear it</button><button type="button" class="big alt" data-a="same" data-id="${x.id}" aria-label="Hear three words that share this sound">🔊 Same sound words</button><button type="button" class="spk" data-a="say" data-t="${esc(x.word)}" aria-label="Hear the word ${esc(x.word)}">🔊 ${x.word}</button>
-  ${known(x.id)?`${practisedBtn(k,x.id,'big go','I said it today')}<button type="button" data-a="unmark" data-id="${x.id}">Un-mark “Got it”</button>`:`<button type="button" class="big" data-a="got" data-id="${x.id}">Got it</button>`}</div>
+  <div class="row"><button type="button" class="big alt" data-a="hear3" data-id="${x.id}" aria-label="Hear the letter and its word, twice">🔊 Hear it</button><button type="button" class="big alt" data-a="same" data-id="${x.id}" aria-label="Hear three words that share this sound">🔊 Same sound words</button><button type="button" class="spk" data-a="say" data-t="${esc(x.word)}" aria-label="Hear the word ${esc(x.word)}">🔊 ${x.word}</button>
+  ${known(x.id)?`<button type="button" class="big go" data-a="practised" data-id="${x.id}">👏 I said it today</button><button type="button" data-a="unmark" data-id="${x.id}">Un-mark “Got it”</button>`:`<button type="button" class="big" data-a="got" data-id="${x.id}">Got it</button>`}</div>
   <div class="row">${x.ex.map(w=>`<button type="button" class="spk" data-a="say" data-t="${esc(w)}" aria-label="Hear the word ${esc(w)}">🔊 ${esc(w)}</button>`).join('')}</div>
-  <p class="note" style="text-align:center">Hear it: the keyword slowly, then normally. Same sound words: three words that share the sound. Parent cue (not spoken): ${esc(x.st)}.</p>
+  <p class="note" style="text-align:center">Hear it: the letter and its word, twice. Same sound words: three words that share the sound. Parent cue (not spoken): ${esc(x.st)}.</p>
   <div class="tip"><b>How to say it.</b> ${esc(x.hint)} ${esc(x.coach)}
   <div class="row" style="justify-content:flex-start"><button type="button" class="spk" data-a="say" data-t="${esc(x.spoken)}" aria-label="Listen to how to say it">🔊 Listen</button></div></div></div>`;
  }
@@ -3214,7 +3228,7 @@ document.addEventListener('click',async e=>{
  if(LOCK.on&&GATED.includes(a)){lockNudge();return;}
  // Numbers: Next and the other tracing buttons wait until the number has been said (Relaxed and Strict)
  if(NUM_LOCK.on&&NUM_GATED.includes(a)){lockNudge();return;}
- if((a==='tknow'||a==='swknow'||a==='vknow')&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
+ if((a==='tknow'||a==='swknow'||a==='vknow'||(a==='practised'&&activePageKey()==='letters'))&&Date.now()-MARKED_AT<MARK_GAP_MS)return;
  // A tap stops the talking. Buttons that speak start their own speech below.
  // While the microphone is on nothing is being said, and stopping would drop what was heard.
  if(!RD.rec&&!KEEP_TALKING.includes(a))stopSpeech();
@@ -3346,14 +3360,19 @@ document.addEventListener('click',async e=>{
  case 'got':{
   const k=kid(),id=d.id;
   if(!k.sounds[id]){
+   MARKED_AT=Date.now(); // "I said it today" appears where "Got it" was
    k.sounds[id]=true;recordPractice('sound:'+id,'sound');payItem('soundItem','sound:'+id);const earned=awardStar('sound:'+id);save();cheer('',earned);go();
   }
   break;
  }
  case 'practised':{
   const k=kid(),key='sound:'+d.id;
-  if(!k.sounds[d.id]||ATT.paid.has(key))break;
-  recordPractice(key,'review');payItem('soundItem',key);const earned=awardStar(key);save();cheer('',earned);go();
+  const onCard=activePageKey()==='letters',paid=ATT.paid.has(key); // paid: "Got it" took this view's coin
+  if(!k.sounds[d.id]||(paid&&!onCard))break;
+  let earned=false;
+  if(!paid){recordPractice(key,'review');payItem('soundItem',key);earned=awardStar(key);save();}
+  if(onCard)nextSound(d.id,earned);
+  else{cheer('',earned);go();}
   break;
  }
  case 'unmark':{

@@ -74,6 +74,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A right picture in My world *Find it* (every time) | 1 |
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
+- **Letter sounds:** tapping a letter says "S is for snake" twice. *I said it today* pays and moves to the next sound (after *Got it* on the same card it only moves on, as that card has paid).
 - **Single items pay every time** too: a letter sound, a sight word, a Tricky word, a Common word, a word card or a greeting card. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
 - Everything else pays once a day for the same item.
 - Each child can earn up to 300 coins a day, so repeated tracing runs keep paying (A to Z, a to z and 1 to 20 is 72 coins a run). Change this in the Parent area (0 to 1000). A save still on an earlier default (20 or 100) moves to 300 once; any other limit is kept.
