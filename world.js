@@ -1,4 +1,4 @@
-/* ===== MY WORLD: a menu tab with seven very gentle pages (school, home, family, friends, toys, activities, calendar).
+/* ===== MY WORLD: a menu tab with eight very gentle pages (school, home, food, family, friends, toys, activities, calendar).
    Loaded before app.js, so only constants, functions and listeners are set up here at load time. ===== */
 const worldPage=id=>WORLD_PAGES.find(p=>p.id===id)||WORLD_PAGES[0];
 
@@ -49,8 +49,32 @@ document.addEventListener('keydown',e=>{
 const WW={mode:'look',set:null,i:0,deep:false,done:false,card:'',shown:false,ready:false,hi:false,played:false,playing:false,run:0,timer:null,find:null};
 const WORLD_RATE=0.85; // of the parent's voice speed, never faster
 const WORLD_SET_SIZE=6;
-/* The two My calendar cards made from the device date. Only these keys are ever saved, never the date. */
-const WORLD_NOW_KEYS=['now-today','now-year'];
+/* The cards made from the device date (and a child's saved times and birthday). Only these keys are ever saved, never the date. */
+const WORLD_NOW_KEYS=['now-today','now-year','now-class','now-school','now-age','now-birthday'];
+const WORLD_DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const WORLD_DAY_NAMES=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const WORLD_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+/* "Mon" or "Monday" in a list -> the short names, in week order. null when something in it is not a day. */
+function worldReadDays(v){
+ if(!Array.isArray(v))return null;
+ const found=new Set();
+ for(const d of v){
+  const t=typeof d==='string'?d.trim().toLowerCase():'';
+  const i=WORLD_DAY_NAMES.findIndex((n,at)=>t===n.toLowerCase()||t===WORLD_DAYS[at].toLowerCase());
+  if(i<0)return null;
+  found.add(i);
+ }
+ return [...found].sort().map(i=>WORLD_DAYS[i]);
+}
+/* A time as typed, such as "3:00" or "3:00 PM"; '' for anything else */
+const worldCleanTime=v=>{const t=typeof v==='string'?v.trim():'';return /^([01]?\d|2[0-3]):[0-5]\d( ?[ap]\.?m\.?)?$/i.test(t)?t:'';};
+/* A real date written YYYY-MM-DD; '' for anything else */
+function worldCleanBirthday(v){
+ const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(typeof v==='string'?v.trim():'');
+ if(!m||+m[1]<1900)return '';
+ const d=new Date(+m[1],+m[2]-1,+m[3]);
+ return d.getMonth()===+m[2]-1&&d.getDate()===+m[3]?m[0]:'';
+}
 const WORLD_ROUND=5,WORLD_SHOW_MS=2000,WORLD_STEP_MAX_MS=9000,WORLD_TAP_GAP_MS=600;
 let WORLD_NEXT_AT=-Infinity;
 /* Saved per child: page -> {seen:{item key:1}, rounds: Find it rounds played, set: the set last chosen} */
@@ -59,7 +83,7 @@ function normWorld(k){
  for(const p of WORLD_PAGES){
   if(!w[p.id])continue;
   const v=normObj(w[p.id]),seen={};
-  Object.keys(normObj(v.seen)).filter(key=>p.words.some(x=>x.w===key)||p.say.some(x=>x.key===key)||(p.calendar&&WORLD_NOW_KEYS.includes(key))||WORLD_EXTRA_ID.test(key)).slice(0,200).forEach(key=>seen[key]=1);
+  Object.keys(normObj(v.seen)).filter(key=>p.words.some(x=>x.w===key)||p.say.some(x=>x.key===key)||WORLD_NOW_KEYS.includes(key)||WORLD_EXTRA_ID.test(key)).slice(0,200).forEach(key=>seen[key]=1);
   out[p.id]={seen,rounds:toInt(v.rounds,0,100000,0),set:toInt(v.set,0,99,0)};
  }
  k.world=out;
@@ -82,31 +106,85 @@ function worldPhrasesFor(pageId,k){
  if(!k||(k.sayHidden&&k.sayHidden[pageId]))return [];
  return worldPage(pageId).say.map(x=>{const s=worldFill(x.s,k);return {key:x.key,w:x.w,e:x.e,s,say:true,photo:'',ask:`Find ${x.w}.`,tell:s};});
 }
-/* My calendar: "Today is …" and "This year is …", worked out from the device date each time they are shown */
-function worldNowCards(pageId){
- const p=worldPage(pageId);
- if(!p.calendar)return [];
- const d=new Date(),names=kind=>p.words.filter(x=>x.kind===kind).map(x=>x.w);
- const day=names('day')[d.getDay()],year=String(d.getFullYear());
- return [['now-today','Today',day,'📌',`Today is ${day}, ${names('month')[d.getMonth()]} ${d.getDate()}.`],['now-year','This year',year,'🎊',`This year is ${year}.`]]
-  .map(([key,tag,w,e,s])=>({key,tag,w,e,s,g:0,now:true,photo:'',ask:`Find ${w}.`,tell:s}));
+/* The items the parent added to a page that this child sees */
+const worldOwn=(pageId,k)=>{const me=(k&&k.wid)||'';return WPH.filter(p=>p.page===pageId&&!p.w&&(!p.only||p.only===me)).sort(worldByOrder);};
+/* My food and My calendar are sets to learn, so their cards always show */
+const worldKeepsWords=p=>!!(p.calendar||p.grouped);
+/* Elsewhere, built-in words are left out of a page that has the parent's own items, unless the parent asks for them */
+function worldGeneralOn(pageId,k){
+ if(worldKeepsWords(worldPage(pageId)))return true;
+ const v=k&&k.general&&k.general[pageId];
+ return v===undefined?!worldOwn(pageId,k).length:!!v;
 }
-/* Every item on a page for a child (the current one unless given): first the items the parent added,
-   then the "Things I can say" (My calendar: the date cards), then the built-in words, with the parent's photo where there is one (one made only for this child wins) */
+/* A clock time as minutes, to list classes in order: an hour before 7 with no "am" is in the afternoon */
+function worldMinutes(t){
+ const m=/^(\d+):(\d\d)\s*([ap])?/i.exec(t||'');
+ if(!m)return 1e4;
+ let h=+m[1];
+ const half=(m[3]||'').toLowerCase();
+ if(half)h=h%12+(half==='p'?12:0);else if(h<7)h+=12;
+ return h*60+ +m[2];
+}
+/* Cards worked out from the device date each time they are shown:
+   My calendar: today and this year. My activities: today's classes. My school: is it a school day.
+   My home: the child's age and birthday. */
+function worldNowCards(pageId,k){
+ const d=new Date(),today=d.getDay(),day=WORLD_DAY_NAMES[today],info=(k&&k.ptNames)||{};
+ const card=(key,tag,w,e,s,photo)=>({key,tag,w,e,s,now:true,photo:photo||'',ask:`Find ${w}.`,tell:s});
+ if(worldPage(pageId).calendar){
+  const year=String(d.getFullYear());
+  return [card('now-today','Today',day,'📌',`Today is ${day}, ${WORLD_MONTHS[d.getMonth()]} ${d.getDate()}.`),card('now-year','This year',year,'🎊',`This year is ${year}.`)]
+   .map(x=>Object.assign(x,{g:0}));
+ }
+ if(!k)return [];
+ if(pageId==='activities'){
+  // Only once some activity has its days, or "No class today" would be a guess
+  const timed=worldOwn(pageId,k).filter(x=>x.days);
+  if(!timed.length)return [];
+  const now=timed.filter(x=>x.days.includes(WORLD_DAYS[today])).sort((a,b)=>worldMinutes(a.time)-worldMinutes(b.time));
+  const said=now.length?now.map(x=>x.time?`I go to ${x.name} at ${x.time}.`:`I go to ${x.name}.`).join(' '):'No class today.';
+  return [card('now-class','Today',day,now.length?now[0].e||'🗓️':'🏠',`Today is ${day}. ${said}`,now.length?now[0].data:'')];
+ }
+ if(pageId==='school'){
+  if(today===0||today===6)return [card('now-school','Today','school day','🏠','Today is not a school day.')];
+  const more=info.busTime?` The bus comes at ${info.busTime}.`:info.schoolStart?` School starts at ${info.schoolStart}.`:'';
+  return [card('now-school','Today','school day','🏫',`Today is a school day.${more}`)];
+ }
+ if(pageId==='home'){
+  const born=worldCleanBirthday(info.birthday);
+  if(!born)return [];
+  const [y,m,dd]=born.split('-').map(Number),month=d.getMonth()+1,date=d.getDate();
+  const age=d.getFullYear()-y-(month<m||(month===m&&date<dd)?1:0);
+  if(age<0)return [];
+  const birthday=card('now-birthday','My birthday','birthday','🎉',month===m&&date===dd?'Today is my birthday!':`My birthday is ${WORLD_MONTHS[m-1]} ${dd}.`);
+  return (age?[card('now-age','My age',String(age),'🎂',`I am ${age} year${age===1?'':'s'} old.`)]:[]).concat(birthday);
+ }
+ return [];
+}
+/* Every item on a page for a child (the current one unless given): today's cards, the items the parent added,
+   the "Things I can say", then the built-in words, with the parent's photo where there is one (one made only for
+   this child wins). My calendar and My food keep their own items and phrases first, then their groups.
+   A built-in word with the parent's photo is personal, so it stays when the general words are off. */
 function worldItems(pageId,k){
- const who=k||(hasKid()?kid():null),me=(who&&who.wid)||'',mine=WPH.filter(p=>p.page===pageId&&(!p.only||p.only===me)).sort(worldByOrder);
+ const who=k||(hasKid()?kid():null),me=(who&&who.wid)||'',page=worldPage(pageId);
+ const mine=WPH.filter(p=>p.page===pageId&&p.w&&(!p.only||p.only===me));
  const photo=w=>{const l=mine.filter(p=>p.w===w),p=l.find(p=>p.only)||l[0];return p?p.data:'';};
- return mine.filter(p=>!p.w).map(p=>{
+ const own=worldOwn(pageId,who).map(p=>{
   const n=worldNoun(p.name);
   return {key:p.id,w:p.name,e:p.e||'🖼️',s:p.sentence,photo:p.data,ask:`Where is ${n}?`,tell:`Here is ${n}.`};
- }).concat(worldPhrasesFor(pageId,who),worldNowCards(pageId),worldPage(pageId).words.map(x=>Object.assign({key:x.w,photo:photo(x.w)},x)));
+ });
+ const say=worldPhrasesFor(pageId,who),now=worldNowCards(pageId,who);
+ // A page is never left with nothing to ask about
+ const general=worldGeneralOn(pageId,who)||!(own.length+say.length);
+ const words=page.words.map(x=>Object.assign({key:x.w,photo:photo(x.w)},x)).filter(x=>general||x.photo);
+ return worldKeepsWords(page)?own.concat(say,now,words):now.concat(own,say,words);
 }
 function worldSets(pageId,k){
- const items=worldItems(pageId,k);
+ const items=worldItems(pageId,k),page=worldPage(pageId);
  const chunk=list=>Array.from({length:Math.ceil(list.length/WORLD_SET_SIZE)},(_,i)=>list.slice(i*WORLD_SET_SIZE,(i+1)*WORLD_SET_SIZE));
- if(!worldPage(pageId).calendar)return chunk(items);
- // My calendar: the parent's items, then days, months, seasons and time words, each starting a new set
- return [undefined,0,1,2,3].flatMap(g=>chunk(items.filter(x=>x.g===g)));
+ if(!worldKeepsWords(page))return chunk(items);
+ // The parent's items and phrases, then each group of words (days, months … fruits, vegetables …) starting a new set
+ return [undefined,...new Set(page.words.map(x=>x.g))].flatMap(g=>chunk(items.filter(x=>x.g===g)));
 }
 /* The set and card on screen. A number past the end is shown as the nearest one and not written back:
    an address can be opened before the added items have loaded. */
@@ -121,8 +199,9 @@ const worldSeen=(k,pageId)=>(k.world&&k.world[pageId]&&k.world[pageId].seen)||{}
 const worldRounds=(k,pageId)=>(k.world&&k.world[pageId]&&k.world[pageId].rounds)||0;
 const worldPageData=(k,pageId)=>(k.world[pageId]=k.world[pageId]||{seen:{},rounds:0,set:0});
 const worldAllSeen=(k,pageId,items)=>items.every(x=>worldSeen(k,pageId)[x.key]);
-/* Find it opens for a set once its cards have been seen, or for every set once every built-in card has */
-const worldFindOpen=(k,pageId)=>worldPage(pageId).words.every(x=>worldSeen(k,pageId)[x.w])||worldAllSeen(k,pageId,worldSets(pageId)[worldSetIndex(pageId)]);
+/* Find it opens for a set once its cards have been seen, or for every set once every built-in card has
+   (where the general words are shown) */
+const worldFindOpen=(k,pageId)=>(worldGeneralOn(pageId,k)&&worldPage(pageId).words.every(x=>worldSeen(k,pageId)[x.w]))||worldAllSeen(k,pageId,worldSets(pageId,k)[worldSetIndex(pageId)]);
 function worldReset(){
  clearTimeout(WW.timer);
  Object.assign(WW,{mode:'look',set:null,i:0,deep:false,done:false,card:'',playing:false,find:null});
@@ -242,18 +321,21 @@ function worldOpenSet(n){
 
 /* The date may have changed while the app was away */
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&!MODAL&&hasKid()&&activePageKey()==='world'&&worldPage(U.world).calendar)go();
+ if(!document.hidden&&!MODAL&&hasKid()&&activePageKey()==='world'&&worldNowCards(U.world,kid()).length)go();
 });
 
 /* ---- Find it: two pictures, never a wrong answer ---- */
 function worldNewRound(){
  // The date cards are never asked about, nor offered as the other picture
- const items=worldSetItems().filter(x=>!x.now),all=worldItems(U.world).filter(x=>!x.now),qs=shuffle(items).slice(0,WORLD_ROUND).map(ans=>{
+ const inSet=worldSetItems().filter(x=>!x.now),all=worldItems(U.world).filter(x=>!x.now),items=inSet.length?inSet:all;
+ // Built-in words that are off can still be the other picture when a page has almost nothing else
+ const spare=worldPage(U.world).words.map(x=>Object.assign({key:x.w,photo:''},x));
+ const qs=shuffle(items).slice(0,WORLD_ROUND).map(ans=>{
   if(ans.kind)return worldOrderQuestion(ans,all);
   const named=list=>list.filter(x=>x.key!==ans.key&&x.w.toLowerCase()!==ans.w.toLowerCase());
   // Two pictures that look the same would make the question a guess, so another set lends one if need be
   const clear=list=>named(list).filter(x=>(x.photo||x.e)!==(ans.photo||ans.e));
-  const pool=[clear(items),clear(all),named(all)].find(l=>l.length);
+  const pool=[clear(items),clear(all),clear(spare),named(all),named(spare)].find(l=>l.length);
   const other=pick(pool);
   return {ans,choices:shuffle([ans,other])};
  });
@@ -446,10 +528,21 @@ const WORLD_CALL_FIELDS=[
  {key:'dad',label:'What they call Dad',dflt:'Dad',page:'family',says:/\bmy (dad|daddy|father)\b(?!['’])/i}
 ];
 const worldCleanCall=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,WORLD_CALL_MAX).trim():'';
-const worldNoCalls=()=>Object.fromEntries(WORLD_CALL_FIELDS.map(f=>[f.key,'']));
+/* Facts for the date cards, kept with the names (ptNames) but never filled into a sentence by {…} */
+const WORLD_INFO_FIELDS=[
+ {key:'birthday',label:'Birthday',type:'date',clean:worldCleanBirthday,needs:'a date written YYYY-MM-DD'},
+ {key:'schoolStart',label:'School starts at',hint:'Type a time like 8:00.',clean:worldCleanTime,needs:'a time like 8:00'},
+ {key:'busTime',label:'Bus comes at',hint:'Type a time like 7:15.',clean:worldCleanTime,needs:'a time like 7:15'}
+];
+const WORLD_NAME_FIELDS=WORLD_CALL_FIELDS.concat(WORLD_INFO_FIELDS);
+const worldCleanField=(f,v)=>(f.clean||worldCleanCall)(v);
+const worldNoCalls=()=>Object.fromEntries(WORLD_NAME_FIELDS.map(f=>[f.key,'']));
 function normCallNames(k){
  const n=normObj(k.ptNames);
- k.ptNames=Object.fromEntries(WORLD_CALL_FIELDS.map(f=>[f.key,worldCleanCall(n[f.key])]));
+ k.ptNames=Object.fromEntries(WORLD_NAME_FIELDS.map(f=>[f.key,worldCleanField(f,n[f.key])]));
+ // general: page -> 1 or 0 where the parent chose to show or hide the built-in words
+ const g=normObj(k.general);
+ k.general=Object.fromEntries(WORLD_PAGES.filter(p=>g[p.id]===0||g[p.id]===1).map(p=>[p.id,g[p.id]]));
  // sayHidden: page -> 1 where the parent hid "Things I can say" for this child (shown unless listed)
  const h=normObj(k.sayHidden);
  k.sayHidden=Object.fromEntries(WORLD_PAGES.filter(p=>p.say.length&&h[p.id]).map(p=>[p.id,1]));
@@ -476,11 +569,13 @@ function worldFill(text,k){
 
 /* ---- Parent area -> My world photos -> Names, for each child ---- */
 const worldUsedText=(f,k)=>{const n=worldCall(f,k);return `Used now: ${n.value} (${n.from})`;};
+const worldInfoText=(f,k)=>{const v=k.ptNames&&k.ptNames[f.key];return v?`Saved: ${v}`:`Not set.${f.hint?' '+f.hint:''}`;};
+const worldFieldNote=(f,k)=>f.clean?worldInfoText(f,k):worldUsedText(f,k);
 function worldCallsHtml(){
- return `<div class="panel"><h3>Names</h3>
- <p class="note">Type a name to use it in My world sentences. Leave a box empty to use the name from your added items, or else the plain word. Typed names are saved on this device and are part of the backup file.</p>
+ return `<div class="panel"><h3>Names, times and birthday</h3>
+ <p class="note">Type a name to use it in My world sentences. Leave a box empty to use the name from your added items, or else the plain word. Birthday and times are used by the Today and birthday cards. Everything typed here is saved on this device and is part of the backup file.</p>
  ${SAVE_LOCK?'<p class="warn-note" role="alert">Names cannot be saved until the save problem is resolved.</p>':''}
- ${P.kids.map((k,i)=>`<h4><span aria-hidden="true">${esc(k.av)}</span> ${esc(k.name)}</h4>${WORLD_CALL_FIELDS.map(f=>`<p><label for="wcall-${i}-${f.key}"><b>${esc(f.label)}</b></label><br><input class="nm" id="wcall-${i}-${f.key}" data-wcall="${f.key}" data-i="${i}" maxlength="${WORLD_CALL_MAX}" autocomplete="off" value="${esc((k.ptNames&&k.ptNames[f.key])||'')}" aria-describedby="wcallu-${i}-${f.key}"><br><span class="note" id="wcallu-${i}-${f.key}">${esc(worldUsedText(f,k))}</span></p>`).join('')}<fieldset class="wd-shows"><legend>Show Things I can say for ${esc(k.name)}</legend>${WORLD_PAGES.filter(p=>p.say.length).map(p=>`<label><input type="checkbox" data-wsay="${p.id}" data-i="${i}" ${k.sayHidden&&k.sayHidden[p.id]?'':'checked'}> ${p.name}</label>`).join('')}</fieldset>`).join('')}</div>`;
+ ${P.kids.map((k,i)=>`<h4><span aria-hidden="true">${esc(k.av)}</span> ${esc(k.name)}</h4>${WORLD_NAME_FIELDS.map(f=>`<p><label for="wcall-${i}-${f.key}"><b>${esc(f.label)}</b></label><br><input class="nm" type="${f.type||'text'}" id="wcall-${i}-${f.key}" data-wcall="${f.key}" data-i="${i}" maxlength="${WORLD_CALL_MAX}" autocomplete="off" value="${esc((k.ptNames&&k.ptNames[f.key])||'')}" aria-describedby="wcallu-${i}-${f.key}"><br><span class="note" id="wcallu-${i}-${f.key}">${esc(worldFieldNote(f,k))}</span></p>`).join('')}<fieldset class="wd-shows"><legend>Show Things I can say for ${esc(k.name)}</legend>${WORLD_PAGES.filter(p=>p.say.length).map(p=>`<label><input type="checkbox" data-wsay="${p.id}" data-i="${i}" ${k.sayHidden&&k.sayHidden[p.id]?'':'checked'}> ${p.name}</label>`).join('')}</fieldset><fieldset class="wd-shows"><legend>Show general words for ${esc(k.name)} (off when you have added your own items)</legend>${WORLD_PAGES.filter(p=>!worldKeepsWords(p)).map(p=>`<label><input type="checkbox" data-wgen="${p.id}" data-i="${i}" ${worldGeneralOn(p.id,k)?'checked':''}> ${p.name}</label>`).join('')}</fieldset>`).join('')}</div>`;
 }
 document.addEventListener('change',e=>{
  const t=e.target,page=t&&t.dataset&&t.dataset.wsay,k=page&&P.kids[+t.dataset.i];
@@ -489,18 +584,24 @@ document.addEventListener('change',e=>{
  if(t.checked)delete k.sayHidden[page];else k.sayHidden[page]=1;
  save();
 });
+document.addEventListener('change',e=>{
+ const t=e.target,page=t&&t.dataset&&t.dataset.wgen,k=page&&P.kids[+t.dataset.i];
+ if(!k||!U.parentUnlocked)return;
+ k.general=Object.assign({},k.general,{[page]:t.checked?1:0});
+ save();
+});
 /* Saved as it is typed, without redrawing the page, so the cursor stays in the box */
 document.addEventListener('input',e=>{
- const t=e.target,key=t&&t.dataset&&t.dataset.wcall,f=key&&WORLD_CALL_FIELDS.find(x=>x.key===key);
+ const t=e.target,key=t&&t.dataset&&t.dataset.wcall,f=key&&WORLD_NAME_FIELDS.find(x=>x.key===key);
  if(!f||!U.parentUnlocked)return;
  const i=+t.dataset.i,k=P.kids[i];
  if(!k)return;
- k.ptNames=Object.assign(worldNoCalls(),k.ptNames,{[key]:worldCleanCall(t.value)});
+ k.ptNames=Object.assign(worldNoCalls(),k.ptNames,{[key]:worldCleanField(f,t.value)});
  save();
  // Untouched "Edit all as text" follows the names
  if(WTXT&&WTXT.text===WTXT.gen){worldTextFill();const box=$('#wpText');if(box)box.value=WTXT.text;}
  const used=$(`#wcallu-${i}-${key}`);
- if(used)used.textContent=worldUsedText(f,k);
+ if(used)used.textContent=worldFieldNote(f,k);
 });
 
 /* ---- Parent photos: stored in IndexedDB on this device only ----
@@ -537,6 +638,10 @@ function normWorldPhotos(list){
    // Records saved before src existed: an imported id ends in a time and a 4-digit counter
    const src=x.src==='import'||x.src==='added'?x.src:/^wx-[a-z0-9]{8}\d{4}$/.test(x.id)?'import':'added';
    it={id:x.id,page:page.id,w:'',name,sentence:shortStr(x.sentence,WORLD_SENT_MAX).trim(),data,only,e:worldEmoji(x.e),note:shortStr(x.note,WORLD_NOTE_MAX),src};
+   // days and time are only there when the item has them
+   const days=worldReadDays(x.days),time=worldCleanTime(x.time);
+   if(days&&days.length)it.days=days;
+   if(time)it.time=time;
    // order is only there once a parent has moved something on the page
    if(Number.isInteger(x.order)&&x.order>=0&&x.order<=WORLD_ORDER_MAX)it.order=x.order;
   }
@@ -700,6 +805,8 @@ function worldForName(only){
 function worldDetailItem(p,who){
  const o={id:p.id,page:p.page,word:p.name,sentence:p.sentence||worldDefaultSentence(p.name)};
  if(p.e)o.emoji=p.e;
+ if(p.days)o.days=p.days.slice();
+ if(p.time)o.time=p.time;
  o.for=who;
  if(p.note)o.note=p.note;
  return o;
@@ -708,6 +815,8 @@ function worldDetailItem(p,who){
 function worldDetailItem2(p){
  const o={id:p.id,word:p.name,sentence:p.sentence||worldDefaultSentence(p.name)};
  if(p.e)o.emoji=p.e;
+ if(p.days)o.days=p.days.slice();
+ if(p.time)o.time=p.time;
  if(p.note)o.note=p.note;
  return o;
 }
@@ -727,7 +836,7 @@ function worldDetailsV1(){
 function worldDetails(){
  const shared=worldNoPages(),children={};
  let left=0,count=0;
- for(const k of P.kids)children[worldChildKey(k)]=Object.assign({names:Object.fromEntries(WORLD_CALL_FIELDS.map(f=>[f.key,(k.ptNames&&k.ptNames[f.key])||'']))},worldNoPages());
+ for(const k of P.kids)children[worldChildKey(k)]=Object.assign({names:Object.fromEntries(WORLD_NAME_FIELDS.map(f=>[f.key,(k.ptNames&&k.ptNames[f.key])||'']))},worldNoPages());
  for(const page of WORLD_PAGES){
   for(const p of worldExtras(page.id)){
    const c=p.only&&P.kids.find(k=>k.wid===p.only);
@@ -735,7 +844,7 @@ function worldDetails(){
    (c?children[worldChildKey(c)]:shared)[page.id].push(worldDetailItem2(p));count++;
   }
  }
- const names=P.kids.some(k=>WORLD_CALL_FIELDS.some(f=>k.ptNames&&k.ptNames[f.key]));
+ const names=P.kids.some(k=>WORLD_NAME_FIELDS.some(f=>k.ptNames&&k.ptNames[f.key]));
  return {file:{type:WORLD_DETAILS_TYPE,version:2,shared,children},left,count,names};
 }
 function worldDetailsMsg(text){
@@ -759,8 +868,14 @@ function worldParseItem(raw){
  if(sentence===null||sentence.length>WORLD_SENT_MAX)return {err:`sentence must be text of up to ${WORLD_SENT_MAX} characters`};
  if(e===null||[...e].length>WORLD_EMOJI_MAX)return {err:`emoji must be up to ${WORLD_EMOJI_MAX} characters`};
  if(who===null)return {err:'for must be "all" or a child\'s name'};
+ const days=x.days===undefined||x.days===null?[]:worldReadDays(x.days),time=text(x.time);
+ if(!days)return {err:'days must be a list such as ["Mon", "Thu"]'};
+ if(time===null||(time&&!worldCleanTime(time)))return {err:'time must be like "3:00"'};
  const id=typeof x.id==='string'&&WORLD_EXTRA_ID.test(x.id)?x.id:'';
- return {item:{id,page:page.id,word,sentence,e,who:who||'all',hasWho:!!who,note:shortStr(x.note,WORLD_NOTE_MAX)}};
+ const item={id,page:page.id,word,sentence,e,who:who||'all',hasWho:!!who,note:shortStr(x.note,WORLD_NOTE_MAX)};
+ if(days.length)item.days=days;
+ if(time)item.time=time;
+ return {item};
 }
 /* The iPad keyboard types curly quotes. Single ones are always made straight; double ones only when the
    text does not read as it stands, so quotes inside a sentence are left alone. Lines do not move. */
@@ -827,11 +942,13 @@ function worldParseV2(j,fail){
   if(!worldIsObj(c.names)){bad.push(`${where}, names: must be in { }.`);continue;}
   const set={};
   for(const [f,v] of Object.entries(c.names)){
-   const field=WORLD_CALL_FIELDS.find(x=>x.key===f);
-   if(!field){bad.push(`${where}, names: "${f}" is not a name. Use ${WORLD_CALL_FIELDS.map(x=>x.key).join(', ')}.`);continue;}
+   const field=WORLD_NAME_FIELDS.find(x=>x.key===f);
+   if(!field){bad.push(`${where}, names: "${f}" is not a name. Use ${WORLD_NAME_FIELDS.map(x=>x.key).join(', ')}.`);continue;}
    if(typeof v!=='string'||v.replace(/\s+/g,' ').trim().length>WORLD_CALL_MAX){bad.push(`${where}, names, ${f}: must be text of up to ${WORLD_CALL_MAX} characters.`);continue;}
    // An empty name leaves the one on this device as it is
-   if(worldCleanCall(v))set[f]=worldCleanCall(v);
+   if(!v.trim())continue;
+   const clean=worldCleanField(field,v);
+   if(clean)set[f]=clean;else bad.push(`${where}, names, ${f}: must be ${field.needs}.`);
   }
   if(Object.keys(set).length)names.push({who,names:set});
  }
@@ -922,7 +1039,7 @@ function worldPlan(items,choices){
   }
   // The same item twice in one file is one item: the later text wins
   const twin=add.concat(update,over).find(a=>a.to===to&&a.x.page===x.page&&worldKey(a.x.word)===worldKey(x.word));
-  if(twin){twin.x=Object.assign({},twin.x,{sentence:x.sentence||twin.x.sentence,e:x.e||twin.x.e,note:x.note||twin.x.note});continue;}
+  if(twin){twin.x=Object.assign({},twin.x,{sentence:x.sentence||twin.x.sentence,e:x.e||twin.x.e,note:x.note||twin.x.note,days:x.days||twin.x.days,time:x.time||twin.x.time});continue;}
   if(total(x.page)>=WORLD_EXTRA_MAX){over.push({x,to});continue;}
   count[x.page]++;add.push({x,to});
  }
@@ -942,7 +1059,7 @@ function worldNamesPlan(names,choices){
  }
  const kids=[...per].sort((a,b)=>a[0]-b[0]).map(([i,set])=>{
   const k=P.kids[i];
-  const rows=WORLD_CALL_FIELDS.filter(f=>set[f.key]!==undefined).map(f=>({f,from:(k.ptNames&&k.ptNames[f.key])||'',to:set[f.key]}));
+  const rows=WORLD_NAME_FIELDS.filter(f=>set[f.key]!==undefined).map(f=>({f,from:(k.ptNames&&k.ptNames[f.key])||'',to:set[f.key]}));
   return {k,i,rows,change:rows.filter(r=>r.from!==r.to)};
  });
  return {kids,wait};
@@ -1017,7 +1134,7 @@ async function worldApplyImport(){
   try{await worldRequest('readwrite',st=>st.delete(old.id));WPH=WPH.filter(p=>p.id!==old.id);dropped++;}catch(e){failed++;}
  }
  for(const {x,to,old,byId,scope} of plan.update){
-  const rec=Object.assign({},old,{sentence:worldNewSentence(x,old,byId),e:x.e||old.e||'',note:x.note||old.note||''});
+  const rec=Object.assign({},old,{sentence:worldNewSentence(x,old,byId),e:x.e||old.e||'',note:x.note||old.note||'',days:x.days||old.days,time:x.time||old.time});
   if(byId)Object.assign(rec,{page:x.page,name:x.word,only:worldOnly(to)});
   else if(scope)rec.only=worldOnly(to);
   if(await worldSaveItem(old,rec))updated++;else failed++;
@@ -1025,7 +1142,7 @@ async function worldApplyImport(){
  for(const {x,to} of plan.add){
   // A version 2 file keeps its ids on a device that does not have them, so export and import give the same file
   const id=imp.version===2&&x.id&&!WPH.some(p=>p.id===x.id)?x.id:worldNewId();
-  const [it]=normWorldPhotos([{id,page:x.page,w:'',name:x.word,sentence:worldNewSentence(x),data:'',only:worldOnly(to),e:x.e,note:x.note,src:'import'}]);
+  const [it]=normWorldPhotos([{id,page:x.page,w:'',name:x.word,sentence:worldNewSentence(x),data:'',only:worldOnly(to),e:x.e,note:x.note,days:x.days,time:x.time,src:'import'}]);
   if(it&&await worldStore(it))added++;else failed++;
  }
  const names=worldApplyNames(np);
@@ -1132,17 +1249,18 @@ async function worldUndo(){
 /* ---- Edit one item ---- */
 const WORLD_EMOJI_PICK=[...'👩👨👧👦👶👵👴🧑🏫🏠🚌🚗🚲📚✏️🎒🖍️🎨⚽🏀🏊💃🎹🎵🧸🧩🎈🐶🐱🐰🐠🌳🌸☀️⭐❤️🍎🍌🍪🎂🛏️'.match(/\p{Extended_Pictographic}\uFE0F?/gu)];
 let WEDIT=null; // the item being edited: nothing is stored until Save
-function worldEditErrors(word,sentence,emoji){
+function worldEditErrors(word,sentence,emoji,time){
  const w=word.trim(),s=sentence.trim(),n=[...emoji.trim()].length;
  return {
   Word:!w?'Please type a word or name.':w.length>WORLD_NAME_MAX?`That word is too long: ${w.length} of ${WORLD_NAME_MAX} characters.`:'',
   Sent:s.length>WORLD_SENT_MAX?`That sentence is too long: ${s.length} of ${WORLD_SENT_MAX} characters. Short is best.`:'',
-  Emoji:n>WORLD_EMOJI_MAX?'Use one emoji, or leave this empty.':''
+  Emoji:n>WORLD_EMOJI_MAX?'Use one emoji, or leave this empty.':'',
+  Time:time.trim()&&!worldCleanTime(time)?'Type a time like 3:00, or leave this empty.':''
  };
 }
 function worldEditCheck(){
  if(!$('#weWord'))return false;
- const errors=worldEditErrors($('#weWord').value,$('#weSent').value,$('#weEmoji').value);
+ const errors=worldEditErrors($('#weWord').value,$('#weSent').value,$('#weEmoji').value,$('#weTime').value);
  for(const [f,text] of Object.entries(errors)){
   const input=$('#we'+f),msg=$(`#we${f}Err`);
   if(msg)msg.textContent=text;
@@ -1168,6 +1286,8 @@ function worldEditOpen(id){
    field('Sent',`Sentence (up to ${WORLD_SENT_MAX})`,`<textarea id="weSent" class="wp-sent-in">${esc(it.sentence)}</textarea><br><button type="button" class="spk" data-a="wphear">🔊 Hear it</button>`)+
    field('Emoji','Emoji (shown when there is no photo)',`<input class="nm" id="weEmoji" value="${esc(it.e||'')}" autocomplete="off">`)+
    `<div class="wp-emojis" role="group" aria-label="Common emoji">${WORLD_EMOJI_PICK.map(e=>`<button type="button" data-a="wpemoji" data-v="${e}" aria-label="Use ${e}">${e}</button>`).join('')}</div>`+
+   `<fieldset class="wd-shows"><legend>Days (for the Today card on My activities)</legend>${WORLD_DAYS.map(d=>`<label><input type="checkbox" class="we-day" value="${d}"${(it.days||[]).includes(d)?' checked':''}> ${d}</label>`).join('')}</fieldset>`+
+   field('Time','Time, such as 3:00 (optional)',`<input class="nm" id="weTime" value="${esc(it.time||'')}" autocomplete="off">`)+
    `<p><label for="wePage">Page</label><br><select class="nm" id="wePage">${WORLD_PAGES.map(p=>opt(p.id,p.name,p.id===it.page)).join('')}</select></p>`+
    `<p><label for="weFor">For</label><br><select class="nm" id="weFor">${opt('all','Both',!it.only)}${P.kids.map((k,i)=>opt(i,k.name,!!it.only&&k.wid===it.only)).join('')}${gone?opt('keep','Only a removed child',true):''}</select></p>`+
    `<p><label for="weNote">Note (for the parent only)</label><br><textarea id="weNote" class="wp-sent-in" maxlength="${WORLD_NOTE_MAX}">${esc(it.note||'')}</textarea></p>`+
@@ -1198,7 +1318,8 @@ async function worldEditSave(){
  const page=worldPage($('#wePage').value).id,who=$('#weFor').value;
  if(page!==old.page&&worldExtras(page).length>=WORLD_EXTRA_MAX){toast(`That page is full (${WORLD_EXTRA_MAX} added items).`,true);return;}
  const rec=Object.assign({},old,{page,name:$('#weWord').value.trim(),sentence:$('#weSent').value.trim(),e:$('#weEmoji').value.trim(),note:$('#weNote').value.slice(0,WORLD_NOTE_MAX),
-  only:who==='keep'?old.only:worldOnly(who),data:ed.changed?ed.data:old.data});
+  only:who==='keep'?old.only:worldOnly(who),data:ed.changed?ed.data:old.data,
+  days:[...document.querySelectorAll('#modal-bg .we-day:checked')].map(c=>c.value),time:$('#weTime').value.trim()});
  WEDIT=null;closeModal();
  if(!await worldSaveItem(old,rec))return;
  worldChanged();
@@ -1235,7 +1356,7 @@ function worldTextPlan(text){
  const claim=(x,old)=>{if(old&&!match.has(x)&&!used.has(old.id)){match.set(x,old);used.add(old.id);}};
  const byId=x=>x.id?mine.find(p=>p.id===x.id&&!used.has(p.id)):null;
  const onlyOf=to=>to===''?null:to==='all'?'':P.kids[+to].wid||'new';
- const same=(x,p)=>x.page===p.page&&x.word===p.name&&x.sentence===(p.sentence||worldDefaultSentence(p.name))&&x.e===(p.e||'')&&x.note===(p.note||'');
+ const same=(x,p)=>x.page===p.page&&x.word===p.name&&x.sentence===(p.sentence||worldDefaultSentence(p.name))&&x.e===(p.e||'')&&x.note===(p.note||'')&&(x.days||[]).join()===(p.days||[]).join()&&(x.time||'')===(p.time||'');
  // A copied block keeps its id: the untouched one is the item, the edited copy is new
  for(const x of r.items){const p=byId(x);if(p&&same(x,p))claim(x,p);}
  for(const x of r.items)claim(x,byId(x));
@@ -1255,10 +1376,11 @@ function worldTextPlan(text){
   const sentence=!old.sentence&&x.sentence===worldDefaultSentence(old.name)?'':x.sentence||worldDefaultSentence(x.word);
   const fields=[['page',worldPage(old.page).name,worldPage(x.page).name],['word',old.name,x.word],
    ['sentence',old.sentence||worldDefaultSentence(old.name),sentence||worldDefaultSentence(old.name)],['emoji',old.e||'',x.e],
-   ['for',whoLabel(old.only),to==='all'?'Both':P.kids[+to].name],['note',old.note||'',x.note]].filter(f=>f[1]!==f[2]);
+   ['for',whoLabel(old.only),to==='all'?'Both':P.kids[+to].name],['note',old.note||'',x.note],
+   ['days',(old.days||[]).join(', '),(x.days||[]).join(', ')],['time',old.time||'',x.time||'']].filter(f=>f[1]!==f[2]);
   finalOnly.set(old.id,only);
   if(!fields.length&&only===old.only)keep.push(old);
-  else change.push({old,to,fields,rec:Object.assign({},old,{page:x.page,name:x.word,sentence,e:x.e,note:x.note})});
+  else change.push({old,to,fields,rec:Object.assign({},old,{page:x.page,name:x.word,sentence,e:x.e,note:x.note,days:x.days,time:x.time})});
  });
  const names=worldNamesPlan(r.names,new Map());
  for(const n of names.wait)errors.push(`Names for “${n.who}”: no one child is called that. Use ${P.kids.map(k=>`"${worldChildKey(k)}"`).join(', ')}.`);
@@ -1335,7 +1457,7 @@ async function worldTextApply(plan){
  }
  for(const a of plan.add){
   const x=a.x,id=worldNewId();
-  const [it]=normWorldPhotos([{id,page:x.page,w:'',name:x.word,sentence:x.sentence||worldDefaultSentence(x.word),data:'',only:worldOnly(a.to),e:x.e,note:x.note,src:'added'}]);
+  const [it]=normWorldPhotos([{id,page:x.page,w:'',name:x.word,sentence:x.sentence||worldDefaultSentence(x.word),data:'',only:worldOnly(a.to),e:x.e,note:x.note,days:x.days,time:x.time,src:'added'}]);
   if(it&&await worldStore(it))a.id=id;else failed++;
  }
  for(const page of plan.order){
@@ -1386,7 +1508,7 @@ document.addEventListener('input',e=>{
   const box=$('#wpTextPlan');if(box){box.innerHTML='';box.hidden=true;}
   worldTextMsg('');return;
  }
- if(t.id==='weWord'||t.id==='weSent'||t.id==='weEmoji'){worldEditCheck();if(t.id==='weEmoji'&&WEDIT)worldEditPaint();}
+ if(t.id==='weWord'||t.id==='weSent'||t.id==='weEmoji'||t.id==='weTime'){worldEditCheck();if(t.id==='weEmoji'&&WEDIT)worldEditPaint();}
 });
 document.addEventListener('change',e=>{
  const t=e.target;

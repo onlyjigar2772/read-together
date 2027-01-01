@@ -12,6 +12,7 @@ const COIN_RULES={
  tracing:{coins:1,why:'You finished your tracing.',label:'Finish a tracing item (every time)',repeat:true},
  mathRound:{coins:1,why:'You solved it.',label:'Finish a maths round'},
  soundItem:{coins:1,why:'You practised a sound.',label:'Practise a letter sound: Got it or I said it (every time)',repeat:true},
+ blendItem:{coins:1,why:'You blended a word.',label:'Blend a word: Blend (every time)',repeat:true},
  sightItem:{coins:1,why:'You read a sight word.',label:'Read a sight word: I can read it (every time)',repeat:true},
  trickyItem:{coins:1,why:'You read a word.',label:'Know a Tricky or Common word: I know it (every time)',repeat:true},
  vocabItem:{coins:1,why:'You learned a word.',label:'Finish a Words and meanings card: I know it (every time)',repeat:true},

@@ -74,7 +74,8 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 | A right picture in My world *Find it* (every time) | 1 |
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
-- **Single items pay every time** too: a letter sound, a sight word, a Tricky word, a Common word, a word card or a greeting card. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
+- **Letter sounds:** tapping a letter says "S is for snake" twice. *I said it today* pays and moves to the next sound (after *Got it* on the same card it only moves on, as that card has paid).
+- **Single items pay every time** too: a letter sound, a blended word (the *Blend* button), a sight word, a Tricky word, a Common word, a word card or a greeting card. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
 - Everything else pays once a day for the same item.
 - Each child can earn up to 300 coins a day, so repeated tracing runs keep paying (A to Z, a to z and 1 to 20 is 72 coins a run). Change this in the Parent area (0 to 1000). A save still on an earlier default (20 or 100) moves to 300 once; any other limit is kept.
 - When the limit is reached the child sees "You have earned all your coins for today. Great practice!", and the Parent area coins tab shows today's total and a note that the limit was reached. Nothing pays 0 in silence.
@@ -88,9 +89,9 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 ## Sections
 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
-- **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Sight words, Read sentences, and Reading games.
+- **Reading:** Letter sounds, Blend it (Group 1, 2 or 3; *Blend* says the word, shows its picture, pays a coin; tap *Next word* to go on), Word families, Tricky words (plus a Common words group that can be sounded out), Sight words, Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings. Each word lights up as it is said (by the voice's word events, or timed by word length when a voice sends none); word buttons and clap buttons light as a whole. These two pages are spoken at 0.8 of the voice speed setting (never faster than the setting, never below 0.5).
-- **My world:** My school, My home, My family, My friends, My toys, My activities and My calendar (see below).
+- **My world:** My school, My home, My food, My family, My friends, My toys, My activities and My calendar (see below).
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.
 - **Patience mode** (per child). It is the first thing in the **Parent area**, above the tabs, for the current child. On the tracing screen, the **Patience** badge does the same: tap it and pass the parent check to switch between Relaxed and Strict (in Strict the badge waits, like other buttons, while the voice is talking). If the saved progress is read-only, the setting cannot be changed.
   - **Relaxed** (default): a touch is taken at once and stops the voice.
@@ -153,18 +154,33 @@ The **Sticker board** tab (also a button in the Coin shop) lets a child play wit
 
 ## My world
 
-The **My world** tab opens a menu with seven pages: **My school, My home, My family, My friends, My toys, My activities, My calendar** (`#world/school`, `#world/home`, `#world/family`, `#world/friends`, `#world/toys`, `#world/activities`, `#world/calendar`). Old `#reading/pretend` links, from the removed Pretend play page, open My world. Each of the first six has 10 very common words, each with one picture and a sentence of 3 to 5 words, and most also have **Things I can say**; [My calendar](#my-calendar) has its own cards. Both are in [data/world.js](data/world.js). It is meant to be slow and simple: big pictures, one thing at a time, no timer and no wrong answers.
+The **My world** tab opens a menu with eight pages: **My school, My home, My food, My family, My friends, My toys, My activities, My calendar** (`#world/school`, `#world/home`, `#world/food`, `#world/family`, `#world/friends`, `#world/toys`, `#world/activities`, `#world/calendar`). Old `#reading/pretend` links, from the removed Pretend play page, open My world. School, home, family, friends, toys and activities have a few very common (general) words, each with one picture and a sentence of 3 to 5 words, and most also have **Things I can say**; [My food](#my-food) has groups of foods; [My calendar](#my-calendar) has its own cards. Both are in [data/world.js](data/world.js). It is meant to be slow and simple: big pictures, one thing at a time, no timer and no wrong answers.
 
-- **Sets:** each page is split into sets of 6 cards (the last may be smaller): the items you added for this child come first, then **Things I can say**, then the built-in words. Each set button shows its first picture and a dot for each card, filled once seen. The set last chosen is remembered for each child and page. `#world/school/set/2` and `#world/school/set/2/card/3` open a set or one card; `#world/school` opens the remembered set.
-- **Things I can say:** whole sentences of 4 to 7 words the child can use, such as "I need help, please." or "Can I play with you?", on My school, My home, My family, My friends and My activities. Each card has a key word, a picture symbol and the sentence, is marked *Things I can say*, and works like any other card: the word twice, then the sentence. Cards seen and coins count the same way, and *Find it* can ask for them ("Find help."). **Parent area → My world photos → Names** can hide them for each child and page (shown by default).
-- **Names:** some sentences use the child's name, a teacher, a music teacher, "Mom" and "Dad". **Parent area → My world photos → Names** has a box for **Teacher**, **Music teacher**, **What they call Mom** and **What they call Dad**, for each child. A typed name wins. An empty box uses an item added in **My world** for this child (one made only for this child comes first): a school item with "my teacher" or "my class teacher" in its sentence, an activities item with "music teacher" or "piano teacher", a family item with "my mom" or "my dad". Otherwise the plain word is used ("teacher", "Mom", "Dad"). Names are filled in on the device when a sentence is shown or spoken. Typed names are saved with the child, are part of the backup file, and stay when progress is reset.
+- **Sets:** each page is split into sets of 6 cards (the last may be smaller): [today's cards](#todays-cards) come first, then the items you added for this child, then **Things I can say**, then the built-in words. Each set button shows its first picture and a dot for each card, filled once seen. The set last chosen is remembered for each child and page. `#world/school/set/2` and `#world/school/set/2/card/3` open a set or one card; `#world/school` opens the remembered set.
+- **Things I can say:** whole sentences of 4 to 7 words the child can use, such as "I need help, please." or "Can I play with you?", on My school, My home, My food, My family, My friends and My activities. Each card has a key word, a picture symbol and the sentence, is marked *Things I can say*, and works like any other card: the word twice, then the sentence. Cards seen and coins count the same way, and *Find it* can ask for them ("Find help."). **Parent area → My world photos → Names, times and birthday** can hide them for each child and page (shown by default).
+- **General words:** once a page has items you added (for that child), its built-in words are left out. A built-in word with your own photo stays. **Parent area → My world photos → Names, times and birthday → Show general words** turns them on or off for each child and page. My food and My calendar always keep their cards. Built-in words that repeated a **Things I can say** phrase (love, hug, play, share, sorry, bye) were removed.
+- **Names:** some sentences use the child's name, a teacher, a music teacher, "Mom" and "Dad". **Parent area → My world photos → Names, times and birthday** has a box for **Teacher**, **Music teacher**, **What they call Mom** and **What they call Dad**, for each child. A typed name wins. An empty box uses an item added in **My world** for this child (one made only for this child comes first): a school item with "my teacher" or "my class teacher" in its sentence, an activities item with "music teacher" or "piano teacher", a family item with "my mom" or "my dad". Otherwise the plain word is used ("teacher", "Mom", "Dad"). Names are filled in on the device when a sentence is shown or spoken. Typed names are saved with the child, are part of the backup file, and stay when progress is reset.
 - **Pick one:** under the card is a small picture button for every card in the set. A tap opens just that card.
 - **Look and listen:** one big card. It says the word, pauses, says it again, pauses, then shows the sentence and reads it once. Then **Back**, **Again** and **Next** appear. After the last card of the set, **Set done!** offers *Play this set again*, *Next set* and *Find it*. The voice is a little slower here (0.85 of the voice speed setting). With auto-speak off nothing plays by itself; **Hear it** plays the same sequence. In **Relaxed** mode a tap on the card stops the talking and shows the buttons; in **Strict** mode the child waits.
-- **Find it:** asks about the chosen set. It opens once every card in that set has been seen, or for every set once all the built-in cards of the page have been. "Where is the bag?" with two big pictures, up to 5 questions a round. A wrong tap is never called wrong: the right picture glows, the app says "Here is the bag." and moves on.
+- **Find it:** asks about the chosen set. It opens once every card in that set has been seen, or, where general words are shown, for every set once all the built-in cards of the page have been. "Where is the bag?" with two big pictures, up to 5 questions a round. A wrong tap is never called wrong: the right picture glows, the app says "Here is the bag." and moves on.
 - **All pictures:** every card, grouped by set. Tap a picture to hear the word and the sentence. No marking and no coins.
 - **Coins:** 1 for a card heard to the end and then **Next** (stopping the voice early pays nothing; **Again** plays it through), and 1 for each right picture. The daily limit applies.
 - **My world photos** (Parent area): edit the items you have added (see below), add your own photo for any word, or add up to 40 new items per page with a photo, a word or name, and an optional sentence (items can also come from a details file, see below). Start a name with a capital letter so the app does not say "the" before it. Photos are shrunk to at most 256 px and **stored only on this device**. They are shared by all children unless **only for this child** is ticked. A backup includes photos only if *Include my own pictures* is ticked; added items that have no photo are always included.
 - Cards seen, sets done and *Find it* rounds per page are in **Parent area → Progress & next**.
+
+### Today's cards
+
+Worked out on the device each time they are shown; they are not asked about in *Find it*.
+
+- **My activities:** "Today is Monday. I go to art at 3:00." or "Today is Sunday. No class today." Shown once any activity item has `days`.
+- **My school:** "Today is a school day. The bus comes at 7:15." on weekdays (or the school start time if there is no bus time), "Today is not a school day." at weekends. It does not know holidays.
+- **My home:** with a birthday saved, "I am 5 years old." and "My birthday is March 5." ("Today is my birthday!" on the day).
+
+Days and time are set with **Edit** on an added item, or as `"days": ["Mon"], "time": "3:00"` on an item in a details file. Birthday, school start and bus time are in **Names, times and birthday**, or `"birthday": "2020-01-31"`, `"schoolStart": "8:00"`, `"busTime": "7:15"` under `"names"` in a version 2 file.
+
+### My food
+
+Vegetarian only. Your own items and the phrases ("We eat vegetarian food.", "I am very hungry.", "I am very thirsty.", "Can I have some water, please?") come first, then sets of six: fruits, vegetables (two sets, including root vegetables such as potato and carrot), grains and bread, dairy, Indian food, and snacks and drinks. The page id in a details file is `food`.
 
 ### My calendar
 
@@ -222,7 +238,7 @@ In **Parent area → My world photos → My world details**, choose a `.json` fi
 
 - Items under `"shared"` are for both children. Items under a child's name are only for that child. A page can be left out.
 - A child's name matches the name in the app whatever the capitals and extra spaces. A name that matches no single child is asked about in the preview (a child, or all children), and **Add these** waits until each one is chosen. Two children with the same name are written as `"Name (1)"` and `"Name (2)"`.
-- `"names"` fills that child's boxes in **Parent area → My world photos → Names**: `teacher`, `musicTeacher`, `mom`, `dad`, up to 30 characters each. An empty name leaves the box as it is.
+- `"names"` fills that child's boxes in **Parent area → My world photos → Names, times and birthday**: `teacher`, `musicTeacher`, `mom`, `dad` (up to 30 characters each), `birthday` (YYYY-MM-DD), `schoolStart` and `busTime` (like 8:00). An empty name leaves the box as it is.
 - Each item has the fields in the table below, without `page` and `for` (where it sits says both). Export writes each item's `id`; an imported id that is not on this device yet is kept, so exporting again gives the same file.
 - A small **Export as version 1** link writes the older format, for older copies of this app.
 
@@ -242,10 +258,12 @@ In **Parent area → My world photos → My world details**, choose a `.json` fi
 | Field | Rule |
 | --- | --- |
 | `id` | Optional. Written by export. An id already on this device updates that item; any other is ignored |
-| `page` | Required: `school`, `home`, `family`, `friends`, `toys`, `activities` or `calendar` |
+| `page` | Required: `school`, `home`, `food`, `family`, `friends`, `toys`, `activities` or `calendar` |
 | `word` | Required, 1 to 40 characters |
 | `sentence` | Optional, up to 140 characters. A new item without one gets "This is <word>." |
 | `emoji` | Optional, up to 8 characters. Shown until you add a photo |
+| `days` | Optional list of days, such as `["Mon", "Thu"]`, for the Today card |
+| `time` | Optional, such as `"3:00"` |
 | `for` | Optional: `"all"` (default) or a child's name as typed in the app (capitals do not matter). For a name that matches no single child, the preview asks you to choose |
 | `note` | Optional, for the parent. Never shown to the child; up to 500 characters are kept |
 
