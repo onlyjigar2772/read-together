@@ -15,7 +15,7 @@ const LEVEL_NOTE={1:'Level 1 uses groups 1 and 2',2:'Level 2 uses groups 1 to 3'
 
 const TIPS={
 letters:'Teach one group at a time. Press Hear it: the voice says the keyword slowly, then normally. Press Same sound words when you want three words that share the sound. Listen and copy the voice. Press How to say it for a note about the mouth and the common mistakes. Press Got it only when the child can say the sound without help.',
-blend:'First tap each letter: the voice says the keyword of that letter. Let the child find the first sound of the keyword. Then press Blend to join the letters and hear the word. The picture shows, and then the next word comes. Slide your finger under the letters from left to right.',
+blend:'First tap each letter: the voice says the keyword of that letter. Let the child find the first sound of the keyword. Then press Blend to join the letters and hear the word. The picture shows. Tap Next word to go on. Slide your finger under the letters from left to right.',
 fam:'Keep the ending fixed and change only the first letter. Let the child tap a letter, listen, and then say the new word. If the voice says silly word, laugh together. Silly words are part of the game.',
 tricky:'In a tricky word, only part of the word does not follow the sounds. Point to the part your child can sound out, then tell them the tricky part. The Common words group holds words you can sound out all the way. Show a few at a time. Press I know it once the child reads the word without help on four days in a row.',
 vocab:'Say the word, then the meaning, then the sentence, and let the voice do it first. Then use Talk about it. Talking about words and their meanings builds the language children need for reading.',

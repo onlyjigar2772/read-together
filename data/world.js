@@ -35,7 +35,7 @@ const WORLD_PAGES=[
   ['toothbrush','🪥','This is my toothbrush.'],
   ['light','💡','Turn on the light.']
  ])},
- /* Vegetarian only, and no root vegetables. Each group of six starts a new set. */
+ /* Vegetarian only. Each group starts a new set, in sets of six. */
  {id:'food',name:'My food',icon:'🍎',grouped:true,words:[].concat(
   foodWords(0,[ // fruits
    ['apple','🍎','I like to eat apples.'],
@@ -51,7 +51,13 @@ const WORLD_PAGES=[
    ['corn','🌽','I like to eat corn.'],
    ['broccoli','🥦','Broccoli looks like a tree.'],
    ['pepper','🫑','A pepper is crunchy.'],
-   ['spinach','🥬','Spinach makes me strong.']
+   ['spinach','🥬','Spinach makes me strong.'],
+   ['potato','🥔','I like to eat potato.'],
+   ['carrot','🥕','A carrot is orange.'],
+   ['onion','🧅','An onion has layers.'],
+   ['sweet potato','🍠','A sweet potato is yummy.'],
+   ['beetroot','🟣','A beetroot is purple.'],
+   ['radish','🔴','A radish is crunchy.']
   ]),
   foodWords(2,[ // grains and bread
    ['rice','🍚','I eat my rice.'],

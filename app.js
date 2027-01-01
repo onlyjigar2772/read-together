@@ -1358,18 +1358,14 @@ function rBlend(){
  <div class="row"><button type="button" class="big go" data-a="blend">Blend</button><button type="button" data-a="unblend">Again</button><button type="button" data-a="nextword" class="big">Next word</button></div>
  <div class="pic" id="pic" aria-live="polite"></div></div>`;
 }
-/* Blend: pay the coin, say the word, show its picture, then go on to the next word. Any other tap
-   while this runs stops the voice and also the move. */
-const BLEND_NEXT_MS=1500;
+/* Blend: pay the coin, say the word and show its picture. The child taps Next word to go on. */
 async function doBlend(){
  const w=U.word,t=$('#tiles');if(!t)return;
  t.classList.add('joined');
  recordPractice('blend:'+w,'read');payItem('blendItem','blend:'+w);save();
  if(SS){const ok=await speakSeq([{t:w,r:1}]);if(!ok)return;}
- const my=TOK,p=$('#pic');
+ const p=$('#pic');
  if(p&&PIC[w])p.innerHTML=`<span aria-label="${w}">${PIC[w]}</span>`;
- await sleep(BLEND_NEXT_MS);
- if(my===TOK&&U.word===w&&activePageKey()==='blend')nextBlend();
 }
 function nextBlend(){
  const l=blendList(),i=l.findIndex(x=>x.w===U.word);

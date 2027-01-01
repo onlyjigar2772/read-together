@@ -89,7 +89,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 ## Sections
 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
-- **Reading:** Letter sounds, Blend it (Group 1, 2 or 3; *Blend* says the word, shows its picture, pays a coin and moves to the next word), Word families, Tricky words (plus a Common words group that can be sounded out), Sight words, Read sentences, and Reading games.
+- **Reading:** Letter sounds, Blend it (Group 1, 2 or 3; *Blend* says the word, shows its picture, pays a coin; tap *Next word* to go on), Word families, Tricky words (plus a Common words group that can be sounded out), Sight words, Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings. Each word lights up as it is said (by the voice's word events, or timed by word length when a voice sends none); word buttons and clap buttons light as a whole. These two pages are spoken at 0.8 of the voice speed setting (never faster than the setting, never below 0.5).
 - **My world:** My school, My home, My food, My family, My friends, My toys, My activities and My calendar (see below).
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.
@@ -180,7 +180,7 @@ Days and time are set with **Edit** on an added item, or as `"days": ["Mon"], "t
 
 ### My food
 
-Vegetarian only, without root vegetables. Your own items and the phrases ("We eat vegetarian food.", "I am very hungry.", "I am very thirsty.", "Can I have some water, please?") come first, then one set each of fruits, vegetables, grains and bread, dairy, Indian food, and snacks and drinks. The page id in a details file is `food`.
+Vegetarian only. Your own items and the phrases ("We eat vegetarian food.", "I am very hungry.", "I am very thirsty.", "Can I have some water, please?") come first, then sets of six: fruits, vegetables (two sets, including root vegetables such as potato and carrot), grains and bread, dairy, Indian food, and snacks and drinks. The page id in a details file is `food`.
 
 ### My calendar
 
