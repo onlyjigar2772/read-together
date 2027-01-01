@@ -5,6 +5,8 @@
    Emoji are Unicode 13 or earlier, so iOS 14.2 and later draws each one as a single picture.
    Words are saved in progress and photos, so do not rename one. ===== */
 const worldWords=list=>list.map(([w,e,s,name,ask,tell])=>({w,e,s,ask:ask||`Where is ${name||'the '+w}?`,tell:tell||`Here is ${name||'the '+w}.`}));
+/* My food cards: g is the group, and each group starts a new set */
+const foodWords=(g,list)=>worldWords(list).map(x=>Object.assign(x,{g}));
 /* My calendar cards. g is the group (days, months, seasons, time words): each group starts a new set.
    kind marks days and months, which are listed in their real order for Find it "What comes after …?" */
 const calendarWords=(g,kind,list)=>list.map(([w,e,s])=>({w,e,s,g,kind,ask:`Find ${w}.`,tell:`This is ${w}.`}));
@@ -33,6 +35,57 @@ const WORLD_PAGES=[
   ['toothbrush','🪥','This is my toothbrush.'],
   ['light','💡','Turn on the light.']
  ])},
+ /* Vegetarian only, and no root vegetables. Each group of six starts a new set. */
+ {id:'food',name:'My food',icon:'🍎',grouped:true,words:[].concat(
+  foodWords(0,[ // fruits
+   ['apple','🍎','I like to eat apples.'],
+   ['banana','🍌','A banana is yellow.'],
+   ['mango','🥭','A mango is sweet.'],
+   ['grapes','🍇','I eat green grapes.','the grapes','Where are the grapes?','Here are the grapes.'],
+   ['orange','🍊','I peel my orange.'],
+   ['watermelon','🍉','Watermelon is red inside.']
+  ]),
+  foodWords(1,[ // vegetables
+   ['tomato','🍅','A tomato is red.'],
+   ['cucumber','🥒','A cucumber is green.'],
+   ['corn','🌽','I like to eat corn.'],
+   ['broccoli','🥦','Broccoli looks like a tree.'],
+   ['pepper','🫑','A pepper is crunchy.'],
+   ['spinach','🥬','Spinach makes me strong.']
+  ]),
+  foodWords(2,[ // grains and bread
+   ['rice','🍚','I eat my rice.'],
+   ['roti','🫓','The roti is warm.'],
+   ['bread','🍞','I eat soft bread.'],
+   ['pasta','🍝','I like to eat pasta.'],
+   ['oats','🌾','I eat oats for breakfast.','the oats','Where are the oats?','Here are the oats.'],
+   ['puri','🟠','A puri is round.']
+  ]),
+  foodWords(3,[ // dairy
+   ['milk','🥛','I drink my milk.'],
+   ['yogurt','🥣','Yogurt is cold and white.'],
+   ['cheese','🧀','I like to eat cheese.'],
+   ['paneer','⬜','Paneer is soft and white.'],
+   ['butter','🧈','I put butter on bread.'],
+   ['ghee','🥄','We put ghee on roti.']
+  ]),
+  foodWords(4,[ // Indian food at home
+   ['dal','🍲','We eat dal with rice.'],
+   ['khichdi','🍛','Khichdi is warm and soft.'],
+   ['dhokla','🟨','Dhokla is soft and yellow.'],
+   ['thepla','🟩','I like to eat thepla.'],
+   ['idli','⚪','An idli is round.'],
+   ['dosa','🫓','A dosa is thin and crispy.']
+  ]),
+  foodWords(5,[ // snacks and drinks
+   ['water','💧','I drink my water.'],
+   ['juice','🧃','I drink some juice.'],
+   ['lemonade','🍋','Lemonade is sweet and sour.'],
+   ['crackers','🍘','I eat some crackers.','the crackers','Where are the crackers?','Here are the crackers.'],
+   ['popcorn','🍿','Popcorn goes pop, pop, pop.'],
+   ['cookies','🍪','I like to eat cookies.','the cookies','Where are the cookies?','Here are the cookies.']
+  ])
+ )},
  {id:'family',name:'My family',icon:'👪',words:worldWords([
   ['mom','👩','I love my mom.','mom'],
   ['dad','👨','I love my dad.','dad'],
@@ -41,21 +94,15 @@ const WORLD_PAGES=[
   ['sister','👧','This is my sister.'],
   ['grandma','👵','Grandma reads to me.','grandma'],
   ['grandpa','👴','Grandpa plays with me.','grandpa'],
-  ['hug','🫂','I give a hug.'],
-  ['home','🏠','We are at home.','home'],
-  ['love','❤️','I love you.','love']
+  ['home','🏠','We are at home.','home']
  ])},
  {id:'friends',name:'My friends',icon:'🧑‍🤝‍🧑',words:worldWords([
   ['friend','🧑‍🤝‍🧑','This is my friend.'],
-  ['play','🎲','I play with my friend.','','Find play.','This is play.'],
-  ['share','🍪','We share the cookie.','','Find share.','This is share.'],
   ['hello','🙋','I say hello.','','Find hello.','This is hello.'],
-  ['bye','👋','I say bye.','','Find bye.','This is bye.'],
   ['run','🏃','I can run fast.','','Find run.','This is run.'],
   ['ball','⚽','Throw the ball.'],
   ['help','🤝','I can help you.','','Find help.','This is help.'],
-  ['smile','😊','I smile at you.'],
-  ['sorry','😔','I am sorry.','','Find sorry.','This is sorry.']
+  ['smile','😊','I smile at you.']
  ])},
  {id:'toys',name:'My toys',icon:'🧸',words:worldWords([
   ['ball','⚽','I kick the ball.'],
@@ -131,6 +178,12 @@ const WORLD_PAGES=[
    Each is [key word, emoji, sentence of 4 to 7 words]. {childName}, {teacher}, {musicTeacher}, {mom} and {dad}
    are filled for each child when shown or spoken, never saved. Progress is saved as say-<key word>, so do not rename one. */
 const WORLD_PHRASES={
+ food:[
+  ['veg','🥗','We eat vegetarian food.'],
+  ['hungry','😋','I am very hungry.'],
+  ['thirsty','🥵','I am very thirsty.'],
+  ['water','🚰','Can I have some water, please?']
+ ],
  school:[
   ['hello','🙋','Hello, good morning, {teacher}.'],
   ['help','🆘','I need help, please.'],

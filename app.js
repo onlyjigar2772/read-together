@@ -60,6 +60,7 @@ function mk(n,a,h){
   sight:{},
   ptNames:worldNoCalls(), // the names used in My world sentences
   sayHidden:{}, // My world pages with "Things I can say" hidden
+ general:{}, // My world pages where the parent chose to show (1) or hide (0) the general words
   stories:{},
   found:{},
   greetings:{},
@@ -3553,7 +3554,7 @@ document.addEventListener('click',async e=>{
   const k=kid();
   openConfirm({title:`Reset ${k.name}?`,message:`Reset all progress for ${k.name}? The sticker boards are kept, with the stickers on them. A backup snapshot is saved locally before resetting.`,confirmLabel:'Reset progress',danger:true,onConfirm:()=>{
    saveSnapshot(JSON.stringify(P));
-   const fresh=Object.assign(mk(k.name,k.av,k.hand),{ptNames:k.ptNames,sayHidden:k.sayHidden,boards:k.boards,boardAt:k.boardAt,bgV:k.bgV},k.wid?{wid:k.wid}:{});
+   const fresh=Object.assign(mk(k.name,k.av,k.hand),{ptNames:k.ptNames,sayHidden:k.sayHidden,general:k.general,boards:k.boards,boardAt:k.boardAt,bgV:k.bgV},k.wid?{wid:k.wid}:{});
    normCopies(fresh); // the stickers on the boards stay owned, one copy for each one placed
    P.kids[P.cur]=fresh;save();toast(`Reset ${k.name}`,true);go();
   }});
