@@ -75,7 +75,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 
 - **Tracing pays every time** a tracing item is finished, with no once-a-day limit. Undoing and redoing the last stroke, or tapping *Nice writing* twice, is not a new item; *Clear* or picking an item again is.
 - **Letter sounds:** tapping a letter says "S is for snake" twice. *I said it today* pays and moves to the next sound (after *Got it* on the same card it only moves on, as that card has paid).
-- **Single items pay every time** too: a letter sound, a sight word, a Tricky word, a Common word, a word card or a greeting card. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
+- **Single items pay every time** too: a letter sound, a blended word (the *Blend* button), a sight word, a Tricky word, a Common word, a word card or a greeting card. One coin for each attempt, and an attempt is one view of a card: a double tap pays once, and moving to another card and back (or to the next card) starts a new attempt. The daily limit still applies.
 - Everything else pays once a day for the same item.
 - Each child can earn up to 300 coins a day, so repeated tracing runs keep paying (A to Z, a to z and 1 to 20 is 72 coins a run). Change this in the Parent area (0 to 1000). A save still on an earlier default (20 or 100) moves to 300 once; any other limit is kept.
 - When the limit is reached the child sees "You have earned all your coins for today. Great practice!", and the Parent area coins tab shows today's total and a note that the limit was reached. Nothing pays 0 in silence.
@@ -89,7 +89,7 @@ Stars reward single items. **Coins reward finishing something.** The rules live 
 ## Sections
 
 - **Today:** Guided 15-minute daily plan (review due items, one new sound, blend & read, game or maths).
-- **Reading:** Letter sounds, Blend it, Word families, Tricky words (plus a Common words group that can be sounded out), Sight words, Read sentences, and Reading games.
+- **Reading:** Letter sounds, Blend it (Group 1, 2 or 3; *Blend* says the word, shows its picture, pays a coin and moves to the next word), Word families, Tricky words (plus a Common words group that can be sounded out), Sight words, Read sentences, and Reading games.
 - **Words & talk:** Words and meanings, Greetings. Each word lights up as it is said (by the voice's word events, or timed by word length when a voice sends none); word buttons and clap buttons light as a whole. These two pages are spoken at 0.8 of the voice speed setting (never faster than the setting, never below 0.5).
 - **My world:** My school, My home, My food, My family, My friends, My toys, My activities and My calendar (see below).
 - **Writing:** Guided tracing for uppercase, lowercase, Pre-K sight words, and numbers 0–20 (left- and right-hand layouts). Touching the pad always stops the voice and any demo. Tracing tips can be **short** (default), **full** or **off** per child (Parent area → Voice & reading); **Hear how** always gives the full tip.

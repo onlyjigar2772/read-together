@@ -415,7 +415,7 @@ function payTracing(){
    An attempt is one view of a card: go() starts a new one when another card or page is shown. */
 const ATT={view:'',paid:new Set()};
 function attemptSync(){
- const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='world'?worldView():pk==='vocab'?`${U.theme}:${U.vcard}`:pk==='greet'?U.gsel:'';
+ const pk=activePageKey(),card=pk==='letters'?U.letter:pk==='sight'?`${SW.all}:${SW.set}:${SW.i}`:pk==='tricky'?`${U.tl}:${U.ti}`:pk==='world'?worldView():pk==='vocab'?`${U.theme}:${U.vcard}`:pk==='greet'?U.gsel:pk==='blend'?U.word:'';
  const view=`${P.cur}|${pk}|${card}`;
  if(view!==ATT.view){ATT.view=view;ATT.paid.clear();}
 }
@@ -1344,39 +1344,36 @@ function rLetters(){
  return h;
 }
 
+/* One group at a time: only that group's words */
+const blendList=()=>BLENDW.filter(w=>w.grp===U.bgrp);
 function rBlend(){
- const list=BLENDW.filter(w=>U.bgrp===0||w.grp<=U.bgrp);
+ const list=blendList();
  if(!U.word||!list.find(w=>w.w===U.word))U.word=list[0].w;
  const w=U.word;
  return `<h2>Blend it</h2>${tip('blend')}
- <div class="chips" role="group" aria-label="Word groups">${[[0,'All'],[1,'Group 1'],[2,'Groups 1-2'],[3,'Groups 1-3']].map(c=>`<button type="button" class="chip ${U.bgrp===c[0]?'on':''}" data-a="bgrp" data-n="${c[0]}">${c[1]}</button>`).join('')}</div>
+ <div class="chips" role="group" aria-label="Word groups">${[1,2,3].map(n=>`<button type="button" class="chip ${U.bgrp===n?'on':''}" data-a="bgrp" data-n="${n}">Group ${n}</button>`).join('')}</div>
  <div class="chips" role="group" aria-label="Words">${list.map(x=>`<button type="button" class="chip ${x.w===w?'on':''}" data-a="bword" data-w="${x.w}">${x.w}</button>`).join('')}</div>
- <div class="panel"><p class="note" style="text-align:center">Tap a letter to hear its keyword word. Then press Blend or Say it slowly.</p>
+ <div class="panel"><p class="note" style="text-align:center">Tap a letter to hear its keyword word. Then press Blend.</p>
  <div class="tiles" id="tiles">${w.split('').map(c=>`<button type="button" class="tile" data-a="tile" data-c="${c}" aria-label="Letter ${c}, say ${LBY[c]?LBY[c].word:c}">${c}<small class="te" aria-hidden="true">${LBY[c]?LBY[c].emoji:''}</small></button>`).join('')}</div>
- <div class="row"><button type="button" class="big go" data-a="blend">Blend</button><button type="button" class="big alt" data-a="slowblend">Say it slowly</button><button type="button" class="spk" data-a="say" data-t="${w}" aria-label="Hear the word at normal speed">🔊 normal</button><button type="button" data-a="unblend">Again</button><button type="button" data-a="nextword" class="big">Next word</button></div>
+ <div class="row"><button type="button" class="big go" data-a="blend">Blend</button><button type="button" data-a="unblend">Again</button><button type="button" data-a="nextword" class="big">Next word</button></div>
  <div class="pic" id="pic" aria-live="polite"></div></div>`;
 }
-async function doBlend(slow){
+/* Blend: pay the coin, say the word, show its picture, then go on to the next word. Any other tap
+   while this runs stops the voice and also the move. */
+const BLEND_NEXT_MS=1500;
+async function doBlend(){
  const w=U.word,t=$('#tiles');if(!t)return;
- const tiles=[...t.querySelectorAll('.tile')];
  t.classList.add('joined');
- recordPractice('blend:'+w,'read');save();
- if(slow){
-  const my=++TOK;if(SS)speechSynthesis.cancel();await sleep(80);if(my!==TOK)return;
-  for(const tl of tiles){
-   if(my!==TOK)return;
-   tiles.forEach(x=>x.classList.remove('lit'));tl.classList.add('lit');
-   await sleep(220);
-  }
-  tiles.forEach(x=>x.classList.remove('lit'));
-  if(!SS||my!==TOK)return;
-  await say1(w,VS.rate*.55);if(my!==TOK)return;
-  await sleep(500);if(my!==TOK)return;
-  await say1(w,VS.rate);if(my!==TOK)return;
- }else{
-  if(SS){const ok=await speakSeq([{t:w,r:1}]);if(!ok)return;}
- }
- const p=$('#pic');if(p&&PIC[w])p.innerHTML=`<span aria-label="${w}">${PIC[w]}</span>`;
+ recordPractice('blend:'+w,'read');payItem('blendItem','blend:'+w);save();
+ if(SS){const ok=await speakSeq([{t:w,r:1}]);if(!ok)return;}
+ const my=TOK,p=$('#pic');
+ if(p&&PIC[w])p.innerHTML=`<span aria-label="${w}">${PIC[w]}</span>`;
+ await sleep(BLEND_NEXT_MS);
+ if(my===TOK&&U.word===w&&activePageKey()==='blend')nextBlend();
+}
+function nextBlend(){
+ const l=blendList(),i=l.findIndex(x=>x.w===U.word);
+ U.word=l[(i+1)%l.length].w;go();
 }
 
 function rFam(){
@@ -3387,10 +3384,9 @@ document.addEventListener('click',async e=>{
  case 'bgrp':U.bgrp=+d.n;U.word=null;go();break;
  case 'bword':U.word=d.w;go();autoSpeak([{t:U.word,r:1}]);break;
  case 'tile':speak(LBY[d.c].word);break;
- case 'blend':doBlend(false);break;
- case 'slowblend':doBlend(true);break;
+ case 'blend':doBlend();break;
  case 'unblend':stopSpeech();go();break;
- case 'nextword':{const l=BLENDW.filter(w=>U.bgrp===0||w.grp<=U.bgrp),i=l.findIndex(w=>w.w===U.word);U.word=l[(i+1)%l.length].w;go();break;}
+ case 'nextword':nextBlend();break;
  /* families */
  case 'fam':U.fam=+d.i;U.famres=null;go();break;
  case 'onset':{const f=FAMS[U.fam],real=f.real.split(' ').includes(d.c),w=d.c+f.e;U.famres={e:f.e,c:d.c,w,real};const fd=(kid().found[f.e]=kid().found[f.e]||[]);if(!fd.includes(d.c))fd.push(d.c);recordPractice('fam:'+w,'read');save();go();speakSeq([{t:w,r:.55},500,real?w:'silly word!']);break;}
